@@ -3,6 +3,7 @@
 #include "layout/chips.h"
 
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 #include "layout/text_runs.h"
@@ -43,10 +44,32 @@ void Flush(platform::RenderTarget& target,
            const std::vector<platform::Rect>& clips,
            const std::vector<Fragment>& group, float padX, float radius,
            const platform::Color& color) {
-    for (size_t i = 0; i < group.size(); ++i) {
+    // The fragments of one span are the pieces the engine laid it in: a code
+    // span that carries a space arrives as more than one painted piece, and
+    // a wrapped one as one piece per line. Pieces that sit on one line and
+    // touch are one pill and go out as one fill, so a reader's pill is one
+    // rectangle per line whatever the piece granularity is. A wrapped span
+    // still answers one fill per line it lands on, which is what the caps
+    // are drawn for.
+    std::vector<platform::Rect> runs;
+    for (const Fragment& fragment : group) {
+        if (!runs.empty()) {
+            platform::Rect& last = runs.back();
+            const bool sameLine = std::fabs(last.y - fragment.rect.y) < 0.01f &&
+                                  std::fabs(last.height - fragment.rect.height) <
+                                      0.01f;
+            const float end = last.x + last.width;
+            if (sameLine && std::fabs(fragment.rect.x - end) < 0.01f) {
+                last.width = fragment.rect.x + fragment.rect.width - last.x;
+                continue;
+            }
+        }
+        runs.push_back(fragment.rect);
+    }
+    for (size_t i = 0; i < runs.size(); ++i) {
         const bool first = i == 0;
-        const bool last = i + 1 == group.size();
-        platform::Rect drawn = group[i].rect;
+        const bool last = i + 1 == runs.size();
+        platform::Rect drawn = runs[i];
         drawn.x -= first ? padX : 0.0f;
         drawn.width += (first ? padX : 0.0f) + (last ? padX : 0.0f);
         platform::Rect visible;
