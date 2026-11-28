@@ -166,14 +166,70 @@ public:
 
     void BeginLayout() override { inner_->BeginLayout(); }
 
+    // The seam's wrap rule is "a run never breaks inside itself": a run is
+    // the unit an engine may move to the next line, never split. The shared
+    // modules hand one run per source span, so a plain paragraph or a table
+    // cell arrives as one unbreakable run, and an engine that honours the
+    // rule has to answer one line that runs past the column. The split at
+    // the spaces is the class's duty on both ports, and it is also what the
+    // painted pieces are: one per word, so the gaps between neighbouring
+    // pieces on a line are the word spaces, not a whole sentence.
+    //
+    // A newline ends its line and is not drawn; the space that closes a
+    // word rides the piece, so it overhangs the line's end instead of
+    // starting the next one. A piece with no space and no newline (a URL,
+    // a run of ideographs) stays whole, the same consensus the Windows
+    // walk spelled.
     std::vector<TextLine> MeasureWrapped(const std::vector<GlyphRun>& runs,
                                          float maxWidth,
                                          float lineSpacing) override {
-        std::vector<GlyphRun> scaled = runs;
-        if (zoom_ != 1.0f) {
-            for (GlyphRun& run : scaled) run.font.size *= zoom_;
+        std::vector<GlyphRun> words;
+        std::vector<TextLine> lines;
+        const auto flush = [&]() {
+            if (words.empty()) return;
+            std::vector<GlyphRun> scaled = words;
+            if (zoom_ != 1.0f) {
+                for (GlyphRun& run : scaled) run.font.size *= zoom_;
+            }
+            std::vector<TextLine> part =
+                inner_->MeasureWrapped(scaled, maxWidth, lineSpacing);
+            lines.insert(lines.end(), part.begin(), part.end());
+            words.clear();
+        };
+        for (const GlyphRun& run : runs) {
+            size_t at = 0;
+            while (at < run.text.size()) {
+                size_t end = at;
+                while (end < run.text.size() && run.text[end] != '\n' &&
+                       run.text[end] != ' ') {
+                    ++end;
+                }
+                GlyphRun piece = run;
+                const bool newline =
+                    end < run.text.size() && run.text[end] == '\n';
+                if (end >= run.text.size()) {
+                    piece.text = run.text.substr(at, end - at);
+                    at = end;
+                } else if (!newline) {
+                    piece.text = run.text.substr(at, end - at + 1);
+                    at = end + 1;
+                } else {
+                    piece.text = run.text.substr(at, end - at);
+                    at = end + 1;
+                }
+                if (!piece.text.empty()) words.push_back(std::move(piece));
+                if (newline) flush();
+            }
         }
-        return inner_->MeasureWrapped(scaled, maxWidth, lineSpacing);
+        flush();
+        if (lines.empty()) {
+            std::vector<GlyphRun> scaled = runs;
+            if (zoom_ != 1.0f) {
+                for (GlyphRun& run : scaled) run.font.size *= zoom_;
+            }
+            return inner_->MeasureWrapped(scaled, maxWidth, lineSpacing);
+        }
+        return lines;
     }
 
     uint32_t HitTestOffset(const TextLine& line, float x,
