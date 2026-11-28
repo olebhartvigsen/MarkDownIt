@@ -19,10 +19,6 @@
 #undef DrawText
 #endif
 #include "layout/document_layout.h"
-// The shared frame. It comes after the DrawText undef above, because it
-// reads the seam, and before the rest of the layout headers for the same
-// reason.
-#include "document_renderer.h"
 #include "windows/text_engine_win.h"
 #include "layoutcache.h"
 #include "svgdoc.h"
@@ -30,13 +26,6 @@
 #include "zoommodel.h"
 #include "searchreplace.h"
 #include "mermaid/layout_cache.h"
-
-namespace platform {
-// The Windows seam adapters the shared frame draws with; their headers
-// stay out of this one, which is included before the seam-reading ones.
-class WinSvgRaster;
-class WinImageSource;
-}  // namespace platform
 
 class Renderer {
 public:
@@ -108,10 +97,7 @@ public:
     // True when the document on screen is a standalone .svg file, not
     // markdown. Only then is a ```svg fence drawn as a picture; inside a
     // .md file a ```svg fence is code the author wrote, so it stays code.
-    void SetStandaloneSvg(bool v) {
-        standaloneSvg_ = v;
-        frame_.SetStandaloneSvg(v);
-    }
+    void SetStandaloneSvg(bool v) { standaloneSvg_ = v; }
     bool StandaloneSvg() const { return standaloneSvg_; }
 
     void SetLayoutCache(LayoutCache* cache) { cache_ = cache; }
@@ -135,10 +121,7 @@ public:
     // null pointer clears the highlighting.
     void SetSearchMatches(const std::vector<TextMatch>* matches,
                           int currentIndex);
-    void ClearSearchMatches() {
-        SetSearchMatches(nullptr, -1);
-        frame_.ClearSearchMatches();
-    }
+    void ClearSearchMatches() { SetSearchMatches(nullptr, -1); }
 
     // Marker (highlight annotation) layer. Same contract as the search
     // highlights: the pointer is borrowed and outlives the paint, and the
@@ -149,35 +132,23 @@ public:
     // the caret has a place to sit. While reading it renders as a thin
     // strip, so the blank lines in the source do not open wide holes
     // around lists in the text.
-    void SetEditing(bool v) {
-        editing_ = v;
-        frame_.SetEditing(v);
-    }
+    void SetEditing(bool v) { editing_ = v; }
     // True for a frame that only scrolled: the last layout may be reused.
-    void SetLayoutReuse(bool v) {
-        layoutReuse_ = v;
-        frame_.SetLayoutReuse(v);
-    }
+    void SetLayoutReuse(bool v) { layoutReuse_ = v; }
     const std::vector<TextMatch>* SearchMatches() const {
         return searchMatches_;
     }
     int SearchCurrentIndex() const { return searchCurrentIndex_; }
 
     // Set pointer to the source text for offset calculations.
-    void SetSourceText(const std::string* src) {
-        srcText_ = src;
-        frame_.SetSourceText(src);
-    }
+    void SetSourceText(const std::string* src) { srcText_ = src; }
 
     // The directory holding the open .md file, so a relative image or
     // SVG path resolves next to the document instead of against the
     // process's working directory. Empty for a new, unsaved document,
     // in which case a relative path is used exactly as written (the
     // behavior before this existed).
-    void SetBaseDir(const std::string& dir) {
-        baseDir_ = dir;
-        frame_.SetImageBaseDir(dir);
-    }
+    void SetBaseDir(const std::string& dir) { baseDir_ = dir; }
     const std::string* SourceText() const { return srcText_; }
     // Draw the document. scrollY is the vertical offset in DIPs.
     // widthDip is the client width in DIPs.
@@ -243,10 +214,7 @@ public:
     // appearance and hands the matching palette in; the renderer never
     // asks the OS and never builds a palette of its own, so measure and
     // paint cannot disagree about a colour.
-    void SetTheme(const Palette& palette) {
-        palette_ = palette;
-        ++themeRevision_;
-    }
+    void SetTheme(const Palette& palette) { palette_ = palette; }
     const Palette& ThemePalette() const { return palette_; }
 
     // The link under a document point, in the space the frame paints in
@@ -323,16 +291,11 @@ private:
     platform::DWriteEngine layoutEngine_;
 
 public:
-    void SetD2DDeviceContext5(ID2D1DeviceContext5* ctx) {
-        d2d_ctx5_ = ctx;
-        if (frameSvg_) frameSvg_->SetDevice(ctx, dw_factory_);
-    }
+    void SetD2DDeviceContext5(ID2D1DeviceContext5* ctx) { d2d_ctx5_ = ctx; }
     // The column whose filter button holds this document point, from the
     // buttons of the layout the last paint drew.
     bool TableFilterAt(float docX, float docY, size_t* column) const {
-        // The shared frame records the buttons where the reader sees
-        // them, which is the space the press arrives in.
-        return frame_.TableFilterAt(docX, docY, column);
+        return layout::FilterButtonAt(tableFilterButtons_, docX, docY, column);
     }
     void ClearSvgCache();
     svg::SvgDoc* GetSvgDoc(const Node& n, float availW);
@@ -617,45 +580,6 @@ private:
                    const std::vector<platform::Rect>& washRects = {},
                    const layout::LaidTable* record = nullptr,
                    float viewportH = 0.0f);
-
-    // The Direct2D frame's own body, kept alive behind the forwarder
-    // until the deletion step. It is the pass every earlier slice was
-    // verified against, so the comparison stays possible while the two
-    // bodies stand side by side.
-    float RenderDirect2D(platform::RenderTarget& rt, const Document& doc,
-                         float widthDip, float viewportHeightDip,
-                         float scrollY, float topOffsetDip, float scrollX,
-                         const Selection* sel);
-
-    // Pushes the shell's state into the shared frame: the engine, the
-    // theme, the zoom, the width mode, the wrap, the mode flags and the
-    // borrowed source text. Only what changed is re-applied, because a
-    // theme or a zoom setter drops caches the frame keeps.
-    void SyncFrame();
-
-    // The shared frame, and the Windows seam adapters it needs.
-    platform::DocumentRenderer frame_;
-    std::unique_ptr<platform::WinSvgRaster> frameSvg_;
-    std::unique_ptr<platform::WinImageSource> frameImages_;
-    bool frameAdapters_ = false;
-    float frameZoom_ = -1.0f;
-    int frameMode_ = -1;
-    bool frameWrap_ = true;
-    bool frameEditing_ = true;
-    bool frameStandalone_ = false;
-    int frameThemeRevision_ = -1;
-    std::string frameBaseDir_;
-    // Bumped by SetTheme and Init, so the frame's theme is re-applied
-    // only when the shell changed it.
-    int themeRevision_ = 0;
-    // The source view's Direct2D body, kept alive behind the forwarder
-    // until the deletion step, like RenderDirect2D.
-    float RenderSourceViewDirect2D(platform::RenderTarget& rt,
-                                   const std::string& src, float widthDip,
-                                   float viewportHeightDip, float scrollY,
-                                   float topOffsetDip, float scrollX,
-                                   const Selection* sel);
-
     std::shared_ptr<mermaid::LaidOutFlowchart> GetMermaidLayout(
         const Node& n) const;
 };
