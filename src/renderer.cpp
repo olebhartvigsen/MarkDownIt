@@ -917,11 +917,6 @@ platform::BlockStyle Renderer::BlockStyleOf(const BlockRole& role,
     return style;
 }
 
-void Renderer::SetD2DDeviceContext5(ID2D1DeviceContext5* ctx) {
-    d2d_ctx5_ = ctx;
-    if (frameSvg_) frameSvg_->SetDevice(ctx, dw_factory_);
-}
-
 void Renderer::Release() {
     // The roles carry the zoom in their sizes, so a re-init names new
     // ones; the caches are dropped with the old render.
@@ -1795,8 +1790,11 @@ float Renderer::Render(platform::RenderTarget& rt, const Document& doc,
         // The band a table keeps at the viewport's top edge, above the
         // page, the same call the mac view makes after its frame. The
         // visible top is the scroll in the page's own coordinates, which
-        // is also the space the filter buttons are answered in.
-        platform::OffsetTarget pinned(&rt, 0.0f, topOffsetDip);
+        // is also the space the filter buttons are answered in, so the
+        // target carries the scroll the page was drawn at: the band's own
+        // items are page coordinates and its top has to land on the
+        // caller's top offset, not at the scroll it was pinned from.
+        platform::OffsetTarget pinned(&rt, 0.0f, topOffsetDip - scrollY);
         frame_.DrawPinnedHeaders(&pinned, scrollY);
     }
     rt.PopClip();

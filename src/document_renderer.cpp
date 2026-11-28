@@ -677,8 +677,23 @@ void DocumentRenderer::LayoutSourceBlocks(float x, float width, float* y) {
     runs.push_back(std::move(run));
 
     block.lines = engine_->MeasureWrapped(runs, width, 0.0f);
-    ApplyLineSpacing(&block.lines, metrics_.codeFontSize,
-                     metrics_.codeLineHeight);
+    // The source view's line box is the code card's, which is the box the
+    // Windows view has always drawn: the engine's own line spacing times the
+    // theme's multiplier. ApplyLineSpacing multiplies the em instead, which
+    // sets the raw buffer a third of a line per line tighter than the card it
+    // copies, and the capture with the rendered page then no longer lines up.
+    {
+        const float natural = engine_->LineHeight(runs.front().font);
+        const float fontBox =
+            natural > 0.0f ? natural : runs.front().font.size;
+        const float height = metrics_.codeLineHeight * fontBox;
+        const float halfLeading = (height - fontBox) * 0.5f;
+        for (TextLine& line : block.lines) {
+            const float ascent = line.ascent > 0.0f ? line.ascent : fontBox;
+            line.height = height;
+            line.ascent = halfLeading + ascent;
+        }
+    }
     for (const TextLine& line : block.lines) {
         block.height += line.height;
     }
