@@ -917,6 +917,11 @@ platform::BlockStyle Renderer::BlockStyleOf(const BlockRole& role,
     return style;
 }
 
+void Renderer::SetD2DDeviceContext5(ID2D1DeviceContext5* ctx) {
+    d2d_ctx5_ = ctx;
+    if (frameSvg_) frameSvg_->SetDevice(ctx, dw_factory_);
+}
+
 void Renderer::Release() {
     // The roles carry the zoom in their sizes, so a re-init names new
     // ones; the caches are dropped with the old render.

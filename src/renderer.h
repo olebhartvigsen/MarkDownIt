@@ -323,10 +323,9 @@ private:
     platform::DWriteEngine layoutEngine_;
 
 public:
-    void SetD2DDeviceContext5(ID2D1DeviceContext5* ctx) {
-        d2d_ctx5_ = ctx;
-        if (frameSvg_) frameSvg_->SetDevice(ctx, dw_factory_);
-    }
+    // The device the shared frame's SVG scenes are read and drawn on.
+    // Defined in the source, where the adapter's type is complete.
+    void SetD2DDeviceContext5(ID2D1DeviceContext5* ctx);
     // The column whose filter button holds this document point, from the
     // buttons of the layout the last paint drew.
     bool TableFilterAt(float docX, float docY, size_t* column) const {
