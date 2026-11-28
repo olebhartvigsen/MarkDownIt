@@ -1,4 +1,7 @@
 #include "renderer.h"
+
+#include "windows/image_source_win.h"
+#include "windows/svg_raster_win.h"
 #include "blocktext.h"
 #include "itemspans.h"
 #include "mermaidrender.h"
@@ -217,6 +220,7 @@ void Renderer::SetSearchMatches(const std::vector<TextMatch>* matches,
     }
     searchMatches_ = matches;
     searchCurrentIndex_ = currentIndex;
+    frame_.SetSearchMatches(matches, currentIndex);
     // An index past the end, or one that only makes sense for a non-empty
     // list, would highlight nothing at all. Normalise it so every match still
     // gets the weaker fill instead of silently losing its highlight.
@@ -234,6 +238,7 @@ void Renderer::SetMarkers(const std::vector<TextMatch>* markers,
     // a hidden layer skips the pass entirely.
     markerRanges_ = markers;
     markersVisible_ = visible;
+    frame_.SetMarkers(visible ? markers : nullptr);
 }
 
 void Renderer::FillMatchHighlights(platform::RenderTarget& target,
@@ -835,6 +840,25 @@ bool Renderer::Init() {
     dw_factory_ = layoutEngine_.Factory();
     if (!engine_ || !dw_factory_) return false;
 
+    // The shared frame's adapters and its own diagram engine: the frame
+    // measures through the same engine the walk does, and the diagrams
+    // need an engine whose last measurement is theirs alone.
+    frameSvg_ = std::make_unique<platform::WinSvgRaster>();
+    frameImages_ = std::make_unique<platform::WinImageSource>();
+    frameSvg_->SetDevice(d2d_ctx5_, dw_factory_);
+    frame_.SetSvgRaster(frameSvg_.get());
+    frame_.SetImageSource(frameImages_.get());
+    frame_.SetDiagramTextEngine(std::make_unique<platform::DWriteEngine>());
+    // The Windows shell keeps the theme padding at every pane width; the
+    // capped and centred column is what narrows there instead.
+    frame_.SetNarrowPadSlide(false);
+    frameAdapters_ = true;
+    frameZoom_ = -1.0f;
+    frameMode_ = -1;
+    frameThemeRevision_ = -1;
+    frameBaseDir_.clear();
+    ++themeRevision_;
+
     LayoutMetrics base = BaseMetrics();
 
     // The roles the blocks are laid out in, in seam terms. A size already
@@ -899,6 +923,9 @@ void Renderer::Release() {
     lineHeightCache_.clear();
     DropSourceLayout();
     mermaid_layout_cache_.Clear();
+    // A bitmap belongs to the device that made it, so the shared
+    // frame's image cache goes with the device.
+    if (frameImages_) frameImages_->Clear();
 }
 
 // The key one face's line height is cached under: the family, the size
@@ -946,17 +973,9 @@ void Renderer::SetContentWidthMode(int mode) {
 }
 
 float Renderer::ContentWidthDip(float viewportWidthDip) const {
-    if (!wrapEnabled_) return kNoWrapContentWidthDip;
-    LayoutMetrics m = ComputeMetrics();
-    if (!(viewportWidthDip > 0.0f)) return m.maxContentWidth;
-    float width = viewportWidthDip - 2.0f * m.padX;
-    if (width > m.maxContentWidth) width = m.maxContentWidth;
-    if (!(width > 0.0f)) width = 1.0f;
-    // A picture wider than the column (a standalone .svg at natural size,
-    // or an image at high zoom) extends the scrollable area. Without this
-    // its right-hand part could not be reached.
-    if (widestBlockRight_ > width) width = widestBlockRight_;
-    return width;
+    // The shared frame holds the widest picture the last walk met, so it
+    // answers the scroll range for the same column.
+    return frame_.ContentWidthDip(viewportWidthDip);
 }
 
 float Renderer::BaseContentWidthDip() const {
@@ -1675,143 +1694,120 @@ void Renderer::AppendBlockRangeRects(
 std::vector<platform::Rect> Renderer::RectsForRange(
     const Document& doc, float widthDip,
     float topOffsetDip, uint32_t start, uint32_t end, const Selection* sel) {
+    (void)sel;
     std::vector<platform::Rect> rects;
-    if (!engine_ || widthDip <= 0.0f) return rects;
-
-    // The same frame the paint pass builds: the same metrics, the
-    // same content column, so the records answer with the geometry
-    // the last frame painted.
-    LayoutMetrics m = ComputeMetrics();
-    const Palette& pal = palette_;
-    float avail = widthDip - 2.0f * m.padX;
-    float contentWidth = wrapEnabled_ ? avail : kNoWrapContentWidthDip;
-    if (wrapEnabled_ && contentWidth > m.maxContentWidth) {
-        contentWidth = m.maxContentWidth;
-    }
-    if (contentWidth <= 0.0f) contentWidth = 1.0f;
-    const float originX = wrapEnabled_
-        ? (widthDip - contentWidth) * 0.5f
-        : m.padX;
-
-    std::vector<const layout::LaidBlock*> byNode;
-    const auto sharedHold =
-        SharedLayoutPass(doc, m, &pal, contentWidth, &byNode, sel);
-    const layout::DocumentLayout& shared = *sharedHold;
-
-    // The engine the records were measured through: the walk measures
-    // through the zooming adapter, so the rule's geometry questions
-    // go to the same adapter, the same pairing the mac rule keeps
-    // with its own engine.
-    WalkTextEngine engine(TextEngineForWalk(), zoom_);
-    const float frameTop = m.padTop + topOffsetDip;
-    for (const layout::LaidBlock& b : shared.blocks) {
-        if (b.nodeIndex >= doc.nodes.size()) continue;
-        const Node& n = doc.nodes[b.nodeIndex];
-        AppendBlockRangeRects(b, n, m, engine, originX, frameTop,
-                              start, end, &rects);
+    if (!engine_ || !frameAdapters_ || widthDip <= 0.0f) return rects;
+    SyncFrame();
+    frame_.Measure(doc, widthDip);
+    rects = frame_.RectsForRange(start, end);
+    if (topOffsetDip != 0.0f) {
+        for (platform::Rect& r : rects) r.y += topOffsetDip;
     }
     return rects;
 }
 
 float Renderer::Measure(const Document& doc, float widthDip,
                         float topOffsetDip) {
-    if (!engine_) return 0.0f;
-    LayoutMetrics m = ComputeMetrics();
-    widestBlockRight_ = 0.0f;
-    if (widthDip <= 0.0f) return m.padTop + topOffsetDip;
-
-    float avail = widthDip - 2.0f * m.padX;
-    float contentWidth = wrapEnabled_ ? avail : kNoWrapContentWidthDip;
-    if (wrapEnabled_ && contentWidth > m.maxContentWidth)
-        contentWidth = m.maxContentWidth;
-    if (contentWidth <= 0.0f) contentWidth = 1.0f;
-
-    float originX = wrapEnabled_
-        ? (widthDip - contentWidth) * 0.5f
-        : m.padX;
-
-    // Batch 3: every owned kind measures through the one shared pass.
-    // The walk runs the same gaps and band heights Render paints from,
-    // so the scroll range and the frame cannot drift apart anymore;
-    // its display items are built but not consumed, Measure is height
-    // only.
-    const Palette& measurePal = palette_;
-    const auto sharedHold =
-        SharedLayoutPass(doc, m, &measurePal, contentWidth, nullptr,
-                         nullptr);
-    const layout::DocumentLayout& shared = *sharedHold;
-    // The same layout and width give the same height and scroll range,
-    // so a scroll frame answers from the last walk instead of redoing
-    // the span merge and the block loop below.
-    if (sharedHold == measureHold_ && widthDip == measureWidth_ &&
-        topOffsetDip == measureTop_) {
-        widestBlockRight_ = measureWidest_;
-        return measureHeight_;
-    }
-    std::vector<layout::ItemSpan> spans;
-    layout::MergeItemSpans(shared.blocks, shared.list, 0.0f, nullptr,
-                           &spans, doc.nodes.size());
-
-    // The scrollable width: a picture can be wider than the column. A
-    // standalone .svg fence counts natural size times the zoom and the
-    // two code pads, the numbers its picture is drawn at; an inline
-    // image counts its fitted width, both plus the trailing pad the
-    // reader scrolls to. The reserved fallback rect of an image whose
-    // size is still unknown charges room but never widens the range.
-    for (size_t bi = 0; bi < shared.blocks.size(); ++bi) {
-        const layout::LaidBlock& b = shared.blocks[bi];
-        float right = 0.0f;
-        // A data table sizes its columns to their content and can be wider
-        // than the page column, so its own right edge is part of the
-        // horizontal range: without it a 33 column file scrolls to the
-        // frame's edge and stops, with two thirds of the table unreachable.
-        if (b.kind == BlockKind::Table && b.width > 0.0f) {
-            right = originX + b.x + b.width + m.padX;
-        }
-        if (b.kind == BlockKind::CodeBlock &&
-            b.nodeIndex < doc.nodes.size()) {
-            const Node& n = doc.nodes[b.nodeIndex];
-            if (n.lang == "svg" && standaloneSvg_) {
-                if (svg::SvgDoc* d = GetSvgDoc(n, contentWidth)) {
-                    if (d->Width() > 0.0f && d->Height() > 0.0f) {
-                        right = originX + d->Width() * zoom_ +
-                                2.0f * m.codePad + m.padX;
-                    }
-                }
-            }
-        }
-        if (right <= 0.0f && b.nodeIndex < doc.nodes.size()) {
-            for (uint32_t i = spans[b.nodeIndex].first;
-                 i < spans[b.nodeIndex].second; ++i) {
-                const auto* img = std::get_if<display::Image>(
-                    &shared.list.items[i]);
-                if (!img || img->naturalWidth <= 0.0f) continue;
-                const float r = originX + img->rect.x + img->rect.width +
-                                 m.padX;
-                if (r > right) right = r;
-            }
-        }
-        if (right > widestBlockRight_) widestBlockRight_ = right;
-    }
-
-    // The column starts one padTop under the top of the view and the
-    // shared walk measures from the column's own top, so the height is
-    // the pad, the walked height, and the doubled pad the bottom
-    // margin keeps.
-    const float height = m.padTop + topOffsetDip + shared.list.height +
-                         m.padTop * 2.0f;
-    measureHold_ = sharedHold;
-    measureWidth_ = widthDip;
-    measureTop_ = topOffsetDip;
-    measureWidest_ = widestBlockRight_;
-    measureHeight_ = height;
-    return height;
+    if (!engine_ || !frameAdapters_) return 0.0f;
+    SyncFrame();
+    const float height = frame_.Measure(doc, widthDip);
+    return height + topOffsetDip;
 }
 
+void Renderer::SyncFrame() {
+    if (!frameAdapters_) return;
+    frame_.SetTextEngine(TextEngineForWalk());
+    if (frameZoom_ != zoom_) {
+        frame_.SetZoom(zoom_);
+        frameZoom_ = zoom_;
+    }
+    if (frameMode_ != contentWidthMode_) {
+        frame_.SetContentWidthMode(contentWidthMode_);
+        frameMode_ = contentWidthMode_;
+    }
+    if (frameWrap_ != wrapEnabled_) {
+        frame_.SetWrap(wrapEnabled_);
+        frameWrap_ = wrapEnabled_;
+    }
+    if (frameEditing_ != editing_) {
+        frame_.SetEditing(editing_);
+        frameEditing_ = editing_;
+    }
+    if (frameStandalone_ != standaloneSvg_) {
+        frame_.SetStandaloneSvg(standaloneSvg_);
+        frameStandalone_ = standaloneSvg_;
+    }
+    if (frameThemeRevision_ != themeRevision_) {
+        frame_.SetTheme(BaseMetrics(), palette_);
+        frameThemeRevision_ = themeRevision_;
+    }
+    if (frameBaseDir_ != baseDir_) {
+        frame_.SetImageBaseDir(baseDir_);
+        frameBaseDir_ = baseDir_;
+    }
+    frame_.SetSourceText(srcText_);
+    frame_.SetSourceMode(false);
+    frame_.SetLayoutReuse(layoutReuse_);
+}
+
+// The frame the shell draws through: the shared one. The display list,
+// the washes, the pills, the selection and the overlay order are its
+// body, so both ports paint one list in one order. What stays here is
+// what a shell owns: the clip below the ribbon, the caller's top offset,
+// the target hand off, and the caret records the app's LayoutCache
+// reads.
 float Renderer::Render(platform::RenderTarget& rt, const Document& doc,
                        float widthDip, float viewportHeightDip, float scrollY,
                        float topOffsetDip, float scrollX,
                        const Selection* sel) {
+    if (!dw_factory_ || !frameAdapters_) return 0.0f;
+    if (widthDip <= 0.0f) return ComputeMetrics().padTop;
+
+    SyncFrame();
+    if (cache_) cache_->Clear();
+
+    // A bitmap belongs to the device that made it, so the image service
+    // gets the target of this frame before the layout asks for a size or
+    // the replay asks for a bitmap.
+    frameImages_->SetTarget(&rt);
+
+    // Clip to the content area (below the ribbon); the clip is in target
+    // coordinates, so it goes on before the top offset.
+    rt.PushClip(platform::Rect{0.0f, topOffsetDip, widthDip,
+                               viewportHeightDip});
+    float height = 0.0f;
+    {
+        platform::OffsetTarget top(&rt, 0.0f, topOffsetDip);
+        frame_.SetRenderTarget(&top);
+        height = frame_.Measure(doc, widthDip);
+        if (sel && !sel->Empty()) {
+            frame_.SetSelection(sel->Start(), sel->Start() + sel->Length(),
+                                layout::ToColor(palette_.selectionBg));
+        } else {
+            frame_.SetSelection(0, 0, platform::Color{});
+        }
+        frame_.Render(doc, scrollY, scrollX);
+        // The band a table keeps at the viewport's top edge, above the
+        // page, the same call the mac view makes after its frame. The
+        // visible top is the scroll in the page's own coordinates, which
+        // is also the space the filter buttons are answered in.
+        platform::OffsetTarget pinned(&rt, 0.0f, topOffsetDip);
+        frame_.DrawPinnedHeaders(&pinned, scrollY);
+    }
+    rt.PopClip();
+
+    // The app's caret cache reads the same records the frame answered
+    // its own caret questions from: one entry per drawn block and cell.
+    if (cache_) {
+        for (const BlockLayout& bl : frame_.CaretBlocks()) cache_->Add(bl);
+    }
+    return height + topOffsetDip;
+}
+
+float Renderer::RenderDirect2D(platform::RenderTarget& rt, const Document& doc,
+                               float widthDip, float viewportHeightDip,
+                               float scrollY, float topOffsetDip,
+                               float scrollX, const Selection* sel) {
     if (!dw_factory_) return 0.0f;
     LayoutMetrics m = ComputeMetrics();
     const Palette& pal = palette_;
@@ -2343,33 +2339,45 @@ bool Renderer::EnsureSourceLayout(const std::string& src, float widthDip,
 
 float Renderer::MeasureSourceView(const std::string& src, float widthDip,
                                   float topOffsetDip) {
-    if (!engine_) return 0.0f;
-
-    // The source view has no pictures, so it must not inherit the scroll
-    // range a rendered document left behind.
-    widestBlockRight_ = 0.0f;
-    LayoutMetrics m = ComputeMetrics();
-    float avail = widthDip - 2.0f * m.padX;
-    float contentWidth = wrapEnabled_ ? avail : kNoWrapContentWidthDip;
-    if (wrapEnabled_ && contentWidth > m.maxContentWidth)
-        contentWidth = m.maxContentWidth;
-    if (contentWidth <= 0.0f) contentWidth = 1.0f;
-    float originX = wrapEnabled_
-        ? (widthDip - contentWidth) * 0.5f
-        : m.padX;
-    float textW = SourceViewTextWidth(contentWidth, m);
-
-    // A scroll frame (reuse granted) keeps the last layout; every other
-    // frame builds it afresh, and the render that follows uses that one.
-    if (!EnsureSourceLayout(src, widthDip, textW, contentWidth,
-                            !layoutReuse_))
-        return topOffsetDip + 20.0f;
-    srcState_.fresh = true;
-    float totalH = m.padTop + topOffsetDip + srcState_.height + m.padTop;
-    return totalH;
+    if (!engine_ || !frameAdapters_) return 0.0f;
+    SyncFrame();
+    const float height = frame_.MeasureSourceView(src, widthDip);
+    return height + topOffsetDip;
 }
 
 float Renderer::RenderSourceView(platform::RenderTarget& rt,
+                                  const std::string& src, float widthDip,
+                                  float viewportHeightDip, float scrollY,
+                                  float topOffsetDip, float scrollX,
+                                  const Selection* sel) {
+    if (!dw_factory_ || !engine_ || !frameAdapters_) return topOffsetDip;
+    SyncFrame();
+    if (cache_) cache_->Clear();
+
+    rt.PushClip(platform::Rect{0.0f, topOffsetDip, widthDip,
+                               viewportHeightDip});
+    float height = 0.0f;
+    {
+        platform::OffsetTarget top(&rt, 0.0f, topOffsetDip);
+        frame_.SetRenderTarget(&top);
+        if (sel && !sel->Empty()) {
+            frame_.SetSelection(sel->Start(), sel->Start() + sel->Length(),
+                                layout::ToColor(palette_.selectionBg));
+        } else {
+            frame_.SetSelection(0, 0, platform::Color{});
+        }
+        height = frame_.RenderSourceView(src, widthDip, scrollY, 0.0f,
+                                         scrollX);
+    }
+    rt.PopClip();
+
+    if (cache_) {
+        for (const BlockLayout& bl : frame_.CaretBlocks()) cache_->Add(bl);
+    }
+    return height + topOffsetDip;
+}
+
+float Renderer::RenderSourceViewDirect2D(platform::RenderTarget& rt,
                                   const std::string& src, float widthDip,
                                   float viewportHeightDip, float scrollY,
                                   float topOffsetDip, float scrollX,
@@ -2498,6 +2506,8 @@ float Renderer::RenderSourceView(platform::RenderTarget& rt,
 // --- SVG block rendering ---
 
 void Renderer::ClearSvgCache() {
+    // The shell's own cache belongs to the Direct2D body that is still
+    // alive behind the forwarder; the shared frame keeps its own scenes.
     for (auto& e : svg_cache_) {
         e.doc.Release();
     }
@@ -2512,12 +2522,9 @@ void Renderer::ClearSvgCache() {
     // (or a file the watcher reloaded) can make them stale. Dropping them
     // costs one header read per picture on the next measure.
     img_size_cache_.clear();
+    frame_.ClearSvgCache();
 }
 
-// Intrinsic size of an inline image, cached per URL. Measure needs it before
-// the draw pass has run, so a local file is read here; a remote image stays
-// unknown until the draw pass has fetched it, and the placeholder height is
-// corrected on the next paint.
 bool Renderer::InlineImageSize(const std::string& url, float* w, float* h) {
     for (const auto& e : img_size_cache_) {
         if (e.url != url) continue;
@@ -2574,10 +2581,9 @@ void Renderer::RememberImageSize(const std::string& url, float w, float h) {
 }
 
 bool Renderer::SvgLinkAt(float docX, float docY, std::string* href) const {
-    const svg::LinkBox* hit = svg::LinkInAreas(svg_link_areas_, docX, docY);
-    if (!hit) return false;
-    if (href) *href = hit->href;
-    return true;
+    // The shared frame recorded the areas of the last paint, in the space
+    // it painted them in; it also knows the scroll it painted at.
+    return frame_.SvgLinkAt(docX, docY, href);
 }
 
 svg::SvgDoc* Renderer::GetSvgDoc(const Node& n, float availW) {
