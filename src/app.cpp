@@ -4379,29 +4379,51 @@ void AppWindow::QAAdvance() {
         }
         if (isJson) {
             // One node folded before the edit, so the frame proves the tree
-            // kept its folds across it.
+            // kept its folds across it. The caret sits just inside the root
+            // object's brace: offset 1 would be inside the synthetic fence,
+            // where no container holds the caret and the add would refuse.
             controller_.SetJsonNodeCollapsed("/service", true);
             OnReparseTimer();
+            const std::string& text = buffer_.Text();
+            const size_t open = text.find('{');
+            const uint32_t rootCaret = static_cast<uint32_t>(
+                open == std::string::npos ? 0 : open + 1);
+            // The member count is measured, not written down: a state whose
+            // add stopped happening must log zero and fail the smoke.
+            jsonedit::Container container;
+            size_t membersBefore = 0;
+            if (jsonedit::ContainerAt(text, rootCaret, &container)) {
+                membersBefore = container.children.size();
+            }
             const size_t bytesBefore = buffer_.Length();
-            sel_.Collapse({1});
-            // The keep of a named fold and the add both run through the
-            // shared planner: the caret sits in the root object, so the new
-            // member goes after the last one, and the caret lands in its
-            // empty key, which the next token edit names.
-            controller_.AddJsonMember();
-            controller_.InsertJsonValueText("build");
+            sel_.Collapse({rootCaret});
+            size_t membersAfter = membersBefore;
+            if (controller_.AddJsonMember()) {
+                // The new member's key is empty and the caret is in it, so
+                // one token edit names it.
+                controller_.InsertJsonValueText("build");
+                if (jsonedit::ContainerAt(buffer_.Text(),
+                                          sel_.active.offset, &container)) {
+                    membersAfter = container.children.size();
+                }
+            }
             OnReparseTimer();
             UpdateCaretPosition();
             Repaint();
+            const size_t added = membersAfter > membersBefore
+                                     ? membersAfter - membersBefore
+                                     : 0;
             char line[192];
             snprintf(line, sizeof(line),
-                     "qa json-edit: members=1 rows=%zu bytes=%zu->%zu",
+                     "qa json-edit: members=%zu rows=%zu bytes=%zu->%zu", added,
                      doc_.nodes.size(), bytesBefore, buffer_.Length());
             QALogLine(line);
         } else {
             // The caret goes to the end of a named cell's text: row 2 (the
             // record whose first field is "Office 02"), column 1, the city.
-            // The two typed characters are what the frame photographs.
+            // The two typed characters are what the frame photographs, and
+            // the count that is logged is the cell's own growth, so a state
+            // whose edit stopped happening logs zero and fails the smoke.
             size_t rows = 0;
             uint32_t caret = 0;
             size_t cellBefore = 0;
@@ -4429,10 +4451,11 @@ void AppWindow::QAAdvance() {
             }
             UpdateCaretPosition();
             Repaint();
+            const size_t typed = cellAfter > cellBefore ? cellAfter - cellBefore : 0;
             char line[192];
             snprintf(line, sizeof(line),
-                     "qa csv-edit: chars=2 rows=%zu cell=%zu->%zu", rows,
-                     cellBefore, cellAfter);
+                     "qa csv-edit: chars=%zu rows=%zu cell=%zu->%zu", typed,
+                     rows, cellBefore, cellAfter);
             QALogLine(line);
         }
     } else if (state == "diagram-sequence" || state == "diagram-gantt" ||

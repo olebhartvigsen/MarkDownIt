@@ -1750,20 +1750,43 @@ static std::string OcrPdfPage(void* data, const std::string& path,
         if (!app_->Editing()) [self OnToggleEditMode];
         if ([state isEqualToString:@"json-edit"]) {
             // One node folded before the edit, so the frame proves the tree
-            // kept its folds across it. The caret sits in the root object, so
-            // the new member goes after the last one and its empty key is
-            // where the next token edit types the name.
+            // kept its folds across it. The caret sits just inside the root
+            // object's brace, not inside the synthetic fence.
             app_->SetJsonNodeCollapsed("/service", true);
+            const std::string& body = app_->buffer().Text();
+            const size_t open = body.find('{');
+            const uint32_t rootCaret = static_cast<uint32_t>(
+                open == std::string::npos ? 0 : open + 1);
+            // The member count is measured, not written down: a state whose
+            // add stopped happening logs zero and fails the smoke.
+            jsonedit::Container container;
+            size_t membersBefore = 0;
+            if (jsonedit::ContainerAt(body, rootCaret, &container)) {
+                membersBefore = container.children.size();
+            }
             const size_t bytesBefore = app_->buffer().Length();
-            app_->SetCaret(1);
-            app_->controller().AddJsonMember();
-            app_->controller().InsertJsonValueText("build");
-            platform::TraceMac("qa json-edit: members=1 rows=%zu bytes=%zu->%zu",
-                               app_->GetDocument().nodes.size(), bytesBefore,
-                               app_->buffer().Length());
+            app_->SetCaret(rootCaret);
+            size_t membersAfter = membersBefore;
+            if (app_->controller().AddJsonMember()) {
+                // The new member's key is empty and the caret is in it, so
+                // one token edit names it. The root's brace has not moved.
+                app_->controller().InsertJsonValueText("build");
+                if (jsonedit::ContainerAt(app_->buffer().Text(), rootCaret,
+                                          &container)) {
+                    membersAfter = container.children.size();
+                }
+            }
+            const size_t added = membersAfter > membersBefore
+                                     ? membersAfter - membersBefore
+                                     : 0;
+            platform::TraceMac("qa json-edit: members=%zu rows=%zu bytes=%zu->%zu",
+                               added, app_->GetDocument().nodes.size(),
+                               bytesBefore, app_->buffer().Length());
         } else {
             // The caret goes to the end of a named cell's text: row 2 (the
             // record whose first field is "Office 02"), column 1, the city.
+            // The logged count is the cell's own growth, so a state whose
+            // edit stopped happening logs zero and fails the smoke.
             size_t rows = 0;
             uint32_t caret = 0;
             size_t cellBefore = 0;
@@ -1787,8 +1810,9 @@ static std::string OcrPdfPage(void* data, const std::string& path,
                 }
                 break;
             }
-            platform::TraceMac("qa csv-edit: chars=2 rows=%zu cell=%zu->%zu",
-                               rows, cellBefore, cellAfter);
+            const size_t typed = cellAfter > cellBefore ? cellAfter - cellBefore : 0;
+            platform::TraceMac("qa csv-edit: chars=%zu rows=%zu cell=%zu->%zu",
+                               typed, rows, cellBefore, cellAfter);
         }
         content_->SetScrollOffset(0.0f);
         NSClipView* clip = [scrollView_ contentView];
