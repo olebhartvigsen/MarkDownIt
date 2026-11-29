@@ -243,6 +243,36 @@ struct Parser {
         return false;
     }
 
+    // A bare, unquoted key: the tolerant form the owner's sample3.json uses
+    // (`color: "red"`). An identifier of letters, digits, underscore and
+    // dollar, at least one character, and it must end at a colon or at
+    // whitespace (the caller skips that and then demands the colon). A space
+    // inside a name therefore ends the identifier, and the missing colon is
+    // reported as one, so `first name: 1` still fails.
+    bool ParseBareKey(std::string& out, std::string& err) {
+        while (pos < text.size()) {
+            const char c = text[pos];
+            const bool identifier = (c >= 'a' && c <= 'z') ||
+                                    (c >= 'A' && c <= 'Z') ||
+                                    (c >= '0' && c <= '9') || c == '_' ||
+                                    c == '$';
+            if (!identifier) break;
+            out += c;
+            Advance();
+        }
+        if (out.empty()) {
+            err = ErrorAt("expected a string key");
+            return false;
+        }
+        const char next = pos < text.size() ? text[pos] : '\0';
+        if (next != ':' && next != ' ' && next != '\t' && next != '\n' &&
+            next != '\r') {
+            err = ErrorAt("expected ':' after a bare key");
+            return false;
+        }
+        return true;
+    }
+
     bool ParseObject(Value& out, std::size_t depth, std::string& err) {
         out.kind = Kind::Object;
         Advance();  // '{'
@@ -254,11 +284,13 @@ struct Parser {
         while (true) {
             SkipWhitespace();
             std::string key;
-            if (Peek() != '"') {
-                err = ErrorAt("expected a string key");
+            if (Peek() == '"') {
+                if (!ParseString(key, err)) return false;
+            } else if (!ParseBareKey(key, err)) {
+                // The tolerant form is a bare key only; a comment or any
+                // other token is still a syntax error (see json.h).
                 return false;
             }
-            if (!ParseString(key, err)) return false;
             SkipWhitespace();
             if (Peek() != ':') {
                 err = ErrorAt("expected ':'");

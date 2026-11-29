@@ -155,6 +155,44 @@ TEST(Json, TokenizeCoversEveryByteInOrderWithNoGap) {
     EXPECT_EQ(rebuilt, pretty);
 }
 
+// A bare, unquoted key is the one tolerance the parser carries (plan
+// 2026-11-29, decision D10): the owner's sample3.json writes `color: "red"`,
+// and refusing the whole document over the quotes would hide the data.
+TEST(Json, AcceptsABareKeyAndQuotesItOnTheWayOut) {
+    const std::string text =
+        "[\n\t{\n\t\tcolor: \"red\",\n\t\tvalue: \"#f00\"\n\t},\n"
+        "\t{\n\t\tcolor: \"green\",\n\t\tvalue: \"#0f0\"\n\t},\n"
+        "\t{\n\t\tcolor: \"blue\",\n\t\tvalue: \"#00f\"\n\t},\n"
+        "\t{\n\t\tcolor: \"black\",\n\t\tvalue: \"#000\"\n\t},\n"
+        "\t{\n\t\tcolor: \"white\",\n\t\tvalue: \"#fff\"\n\t},\n"
+        "\t{\n\t\tcolor: \"grey\",\n\t\tvalue: \"#888\"\n\t},\n"
+        "\t{\n\t\tcolor: \"yellow\",\n\t\tvalue: \"#ff0\"\n\t}\n]\n";
+    const json::ParseResult parsed = json::Parse(text);
+    ASSERT_TRUE(parsed.ok);
+    EXPECT_EQ(parsed.root.kind, json::Kind::Array);
+    EXPECT_EQ(parsed.root.array.size(), 7u);
+    EXPECT_EQ(parsed.root.array[0].kind, json::Kind::Object);
+    EXPECT_EQ(parsed.root.array[0].object.size(), 2u);
+    EXPECT_EQ(parsed.root.array[0].object[0].first, std::string("color"));
+    EXPECT_EQ(parsed.root.array[0].object[0].second.text,
+              std::string("red"));
+    // The one spelling inside the app is quoted, so the pretty text the
+    // viewer draws, and therefore the buffer, is valid JSON.
+    const std::string pretty = json::PrettyPrint(parsed.root);
+    EXPECT_NE(pretty.find("\"color\": \"red\""), std::string::npos);
+    EXPECT_EQ(pretty.find("\tcolor:"), std::string::npos);
+
+    // One identifier character, then a colon or whitespace, and nothing
+    // else: a name with a space, a missing colon and a stray dash all fail.
+    EXPECT_FALSE(json::Parse("{first name: 1}").ok);
+    EXPECT_FALSE(json::Parse("{nocolon 1}").ok);
+    EXPECT_FALSE(json::Parse("{a-b: 1}").ok);
+    EXPECT_FALSE(json::Parse("{: 1}").ok);
+    // A quoted key still works, and so does a dollar or an underscore.
+    EXPECT_TRUE(json::Parse("{\"a b\": 1}").ok);
+    EXPECT_TRUE(json::Parse("{$a_1: 1}").ok);
+}
+
 TEST(Json, TokenizeColorsKeysStringsNumbersAndLiteralsDistinctly) {
     auto r = json::Parse("{\"k\":\"v\",\"n\":1,\"b\":true,\"z\":null}");
     EXPECT_TRUE(r.ok);

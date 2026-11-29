@@ -11,9 +11,23 @@ a two-space `json::PrettyPrint`, a `json::Compact` re-serializer with no
 limits beyond `kMaxDepth = 64` and `kMaxBytes = 8 MiB`, and `json::Tokenize`,
 a second pass over already-printed text that splits it into coloured spans
 (key, string, number, true/false/null literal, or punctuation). No
-comments, no trailing commas, no unquoted keys: a strict parser, because
-this is a viewer for well-formed data, not a lenient one for hand-edited
-config.
+comments, no trailing commas.
+
+### Bare keys
+
+One tolerance is deliberate (plan 2026-11-29, decision D10): an object key
+may be unquoted when it is an identifier of letters, digits, underscore and
+dollar, at least one character, terminated by a colon or by whitespace. A
+real file the owner opened writes `color: "red"`, and refusing the whole
+document over the missing quotes would hide the data behind a code block.
+The tolerance is only that: a bare name with a space in it, a missing colon
+and any other stray token are still syntax errors, and a quoted key works
+as it always did.
+
+The pretty text the viewer draws quotes every key, so the buffer holds one
+canonical spelling and a save writes valid JSON with quoted keys rather
+than reproducing the bare form. Everything downstream (the tree scanner,
+the token colours, the JSON Editor Online hand-off) reads that spelling.
 
 `src/documentfile.cpp` detects a `.json` extension, pretty-prints the
 parsed tree and wraps it in a synthetic fence, the same pattern `.mmd` and

@@ -965,6 +965,23 @@ answer (Tab at the last cell stops, so a stray Tab cannot grow a file).
   (recommended, it matches the file's own order, which `json::Value` preserves)
   or into sorted position.
 
+**D10, decided by the owner after slice 6: a bare, unquoted object key is
+accepted.** The owner opened a real file, `sample3.json`, whose objects write
+`color: "red"` without quotes, and decided that it must open as a tree rather
+than fall back to a code block: refusing the whole document over the quotes
+hides the data it holds. `json::Parse` therefore takes an object key that is
+an identifier of letters, digits, underscore and dollar, at least one
+character, ended by a colon or by whitespace. A bare name with a space in it,
+a missing colon, a dash and every other stray token are still refused, so the
+tolerance cannot swallow a real syntax error. The pretty text quotes every
+key, which makes the buffer's one spelling valid JSON, and a save therefore
+writes quoted keys rather than reproducing the bare form: everything
+downstream (the tree scanner, the colours, the hand-off) assumes valid JSON.
+The same commit makes a key edit first class under the scalar rules: a caret
+in a key, a typed character, a backspace, one undo entry per edit, the
+planned body re-parsed before it is returned, and a rename that would give two
+members of one object the same name refused.
+
 D3 and D4 are what make the JSON half a real editor rather than a text field
 with colours, and both are now answered and built; slice 2 did not start before
 they were.

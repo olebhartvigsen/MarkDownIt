@@ -65,15 +65,17 @@ bool ValueTokenAt(const std::string& utf8Text, std::uint32_t at,
 // short or \u form.
 std::string EscapeFragment(const std::string& typed);
 
-// A typed string at the caret of a value token. False when the caret is not
-// in a scalar token, when the caret would split a character, or when the
-// typed bytes would leave the token (and so the body) unparsable.
+// A typed string at the caret of a value token or a key. False when the
+// caret is not in a scalar or key token, when the caret would split a
+// character, when the typed bytes would leave the body unparsable, or when
+// a key edit would leave two members of one object with the same name.
 bool Insert(const std::string& utf8Text, std::uint32_t caret,
             const std::string& typed, Splice* out);
 
-// One character before / after the caret, removed. Inside a string an escape
-// sequence is one character, so `\n` and `\u00e9` go as a unit and a UTF-8
-// code point is never split.
+// One character before / after the caret, removed. Inside a string or a key
+// an escape sequence is one character, so `\n` and `\u00e9` go as a unit and
+// a UTF-8 code point is never split. A key edit is held to the same two
+// rules Insert follows: the body parses and the object's keys stay distinct.
 bool DeleteBefore(const std::string& utf8Text, std::uint32_t caret,
                   Splice* out);
 bool DeleteAfter(const std::string& utf8Text, std::uint32_t caret,

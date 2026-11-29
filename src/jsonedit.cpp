@@ -31,6 +31,102 @@ std::string ApplySplice(const std::string& text, const Splice& splice) {
     return out;
 }
 
+bool BodyParses(const std::string& utf8Text);
+
+// Decodes the inner bytes of a key token so two spellings of one name
+// compare equal: `\u00e9` and the UTF-8 bytes are the same key.
+std::string DecodeKeyText(const std::string& inner) {
+    std::string out;
+    for (std::size_t i = 0; i < inner.size();) {
+        if (inner[i] != '\\' || i + 1 >= inner.size()) {
+            out += inner[i++];
+            continue;
+        }
+        const char e = inner[i + 1];
+        i += 2;
+        switch (e) {
+            case '"': out += '"'; break;
+            case '\\': out += '\\'; break;
+            case '/': out += '/'; break;
+            case 'b': out += '\b'; break;
+            case 'f': out += '\f'; break;
+            case 'n': out += '\n'; break;
+            case 'r': out += '\r'; break;
+            case 't': out += '\t'; break;
+            case 'u': {
+                if (i + 4 <= inner.size()) {
+                    unsigned int v = 0;
+                    for (int k = 0; k < 4; ++k) {
+                        const char h = inner[i + k];
+                        v <<= 4;
+                        if (h >= '0' && h <= '9') v |= static_cast<unsigned int>(h - '0');
+                        else if (h >= 'a' && h <= 'f') v |= static_cast<unsigned int>(h - 'a' + 10);
+                        else if (h >= 'A' && h <= 'F') v |= static_cast<unsigned int>(h - 'A' + 10);
+                    }
+                    i += 4;
+                    if (v <= 0x7F) out += static_cast<char>(v);
+                    else if (v <= 0x7FF) {
+                        out += static_cast<char>(0xC0 | (v >> 6));
+                        out += static_cast<char>(0x80 | (v & 0x3F));
+                    } else {
+                        out += static_cast<char>(0xE0 | (v >> 12));
+                        out += static_cast<char>(0x80 | ((v >> 6) & 0x3F));
+                        out += static_cast<char>(0x80 | (v & 0x3F));
+                    }
+                }
+                break;
+            }
+            default: out += e; break;
+        }
+    }
+    return out;
+}
+
+// Whether every direct member of the object has a distinct name. A rename
+// that would make two members share a name is refused: the tree would draw
+// two rows with one path, and the second value could never be reached
+// (owner requirement, plan 2026-11-29).
+bool KeysAreUnique(const std::string& utf8Text, const Container& container) {
+    if (!container.isObject || container.children.size() < 2) return true;
+    std::uint32_t bodyStart = 0;
+    const std::string body = BodyText(utf8Text, &bodyStart);
+    if (body.empty()) return true;
+    std::vector<json::Token> tokens = json::Tokenize(body);
+    for (json::Token& token : tokens) token.offset += bodyStart;
+    std::vector<std::string> keys;
+    for (const auto& child : container.children) {
+        for (const json::Token& token : tokens) {
+            if (token.kind != json::TokenKind::Key ||
+                token.offset != child.first) {
+                continue;
+            }
+            const std::string inner = utf8Text.substr(
+                token.offset + 1, token.length > 2 ? token.length - 2 : 0);
+            keys.push_back(DecodeKeyText(inner));
+            break;
+        }
+    }
+    for (std::size_t i = 0; i < keys.size(); ++i) {
+        for (std::size_t j = i + 1; j < keys.size(); ++j) {
+            if (keys[i] == keys[j]) return false;
+        }
+    }
+    return true;
+}
+
+// The rule that makes a key edit as safe as a scalar one: the edited body
+// must still parse, and the object it names must still have distinct keys.
+bool KeyEditIsLegal(const std::string& utf8Text, const Splice& splice,
+                    std::uint32_t caret) {
+    const std::string edited = ApplySplice(utf8Text, splice);
+    if (!BodyParses(edited)) return false;
+    Container container;
+    if (ContainerAt(edited, caret, &container) && container.isObject) {
+        if (!KeysAreUnique(edited, container)) return false;
+    }
+    return true;
+}
+
 bool BodyParses(const std::string& utf8Text) {
     return json::Parse(BodyText(utf8Text, nullptr)).ok;
 }
@@ -270,8 +366,12 @@ bool Insert(const std::string& utf8Text, std::uint32_t caret,
     }
 
     // The last word: the body must still parse, so a splice can never make
-    // the document unreadable.
-    if (!BodyParses(ApplySplice(utf8Text, splice))) return false;
+    // the document unreadable. A key edit additionally must not leave two
+    // members with one name.
+    const bool legal = token.kind == json::TokenKind::Key
+                           ? KeyEditIsLegal(utf8Text, splice, splice.caret)
+                           : BodyParses(ApplySplice(utf8Text, splice));
+    if (!legal) return false;
     *out = splice;
     return true;
 }
@@ -308,7 +408,10 @@ bool DeleteBefore(const std::string& utf8Text, std::uint32_t caret,
         // how one becomes another.
         return false;
     }
-    if (!BodyParses(ApplySplice(utf8Text, splice))) return false;
+    const bool legal = token.kind == json::TokenKind::Key
+                           ? KeyEditIsLegal(utf8Text, splice, splice.caret)
+                           : BodyParses(ApplySplice(utf8Text, splice));
+    if (!legal) return false;
     *out = splice;
     return true;
 }
@@ -342,7 +445,10 @@ bool DeleteAfter(const std::string& utf8Text, std::uint32_t caret,
     } else {
         return false;
     }
-    if (!BodyParses(ApplySplice(utf8Text, splice))) return false;
+    const bool legal = token.kind == json::TokenKind::Key
+                           ? KeyEditIsLegal(utf8Text, splice, splice.caret)
+                           : BodyParses(ApplySplice(utf8Text, splice));
+    if (!legal) return false;
     *out = splice;
     return true;
 }

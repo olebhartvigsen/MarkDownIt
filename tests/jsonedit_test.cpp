@@ -601,3 +601,122 @@ TEST(JsonEdit, TheControllerRefusesTheWrongContainerAndReadMode) {
     EXPECT_TRUE(controller.AddJsonMember());
     EXPECT_FALSE(controller.AddJsonElement());
 }
+
+// ---------------------------------------------------------------------------
+// Owner requirements: a rename is a first class edit, and a real file with
+// bare keys opens as a tree.
+// ---------------------------------------------------------------------------
+
+TEST(JsonEdit, TheControllerRenamesAKeyWithOneUndoEntryAndASavedFile) {
+    DocumentController controller;
+    controller.LoadFile("{\"a\": 1, \"b\": 2}", "sample.json");
+    controller.SetEditing(true);
+    // A caret inside the key's text, one typed character, one undo entry.
+    const std::uint32_t caret = At(controller.buffer().Text(), "\"a\"") + 1;
+    controller.selection().Collapse(CaretPos{caret});
+    ASSERT_TRUE(controller.InsertJsonValueText("c"));
+    EXPECT_EQ(controller.buffer().Text(),
+              std::string("```json\n{\n  \"ca\": 1,\n  \"b\": 2\n}\n```\n"));
+    EXPECT_EQ(controller.BytesForSaving(),
+              std::string("{\n  \"ca\": 1,\n  \"b\": 2\n}\n"));
+
+    UndoEntry entry{};
+    ASSERT_TRUE(controller.editor().Undo(&entry));
+    EXPECT_EQ(controller.buffer().Text(),
+              std::string("```json\n{\n  \"a\": 1,\n  \"b\": 2\n}\n```\n"));
+    EXPECT_FALSE(controller.undo().CanUndo());
+}
+
+TEST(JsonEdit, ABackspaceInAKeyIsOneCharacterAndOneUndoEntry) {
+    DocumentController controller;
+    controller.LoadFile("{\"ab\": 1}", "sample.json");
+    controller.SetEditing(true);
+    const std::uint32_t caret = At(controller.buffer().Text(), "\"ab\"") + 3;
+    controller.selection().Collapse(CaretPos{caret});
+    ASSERT_TRUE(controller.DeleteJsonValueText(false));
+    EXPECT_EQ(controller.buffer().Text(),
+              std::string("```json\n{\n  \"a\": 1\n}\n```\n"));
+    EXPECT_EQ(controller.BytesForSaving(), std::string("{\n  \"a\": 1\n}\n"));
+    UndoEntry entry{};
+    ASSERT_TRUE(controller.editor().Undo(&entry));
+    EXPECT_EQ(controller.buffer().Text(),
+              std::string("```json\n{\n  \"ab\": 1\n}\n```\n"));
+    EXPECT_FALSE(controller.undo().CanUndo());
+}
+
+TEST(JsonEdit, ARenameThatWouldDuplicateASiblingKeyIsRefused) {
+    // `{"a": 1, "": 2}`: the empty key typed as `a` would make two members
+    // share a name, so the keystroke never reaches the buffer.
+    const std::string text = "```json\n{\n  \"a\": 1,\n  \"\": 2\n}\n```\n";
+    const std::uint32_t caret = At(text, "\"\": 2") + 1;
+    jsonedit::Splice splice;
+    EXPECT_FALSE(jsonedit::Insert(text, caret, "a", &splice));
+    // A name no sibling has still goes in.
+    ASSERT_TRUE(jsonedit::Insert(text, caret, "c", &splice));
+    EXPECT_EQ(Apply(text, splice),
+              std::string("```json\n{\n  \"a\": 1,\n  \"c\": 2\n}\n```\n"));
+
+    // The controller refuses the same edit and records nothing.
+    DocumentController controller;
+    controller.LoadFile("{\"a\": 1, \"\": 2}", "sample.json");
+    controller.SetEditing(true);
+    controller.selection().Collapse(
+        CaretPos{At(controller.buffer().Text(), "\"\": 2") + 1});
+    EXPECT_FALSE(controller.InsertJsonValueText("a"));
+    EXPECT_FALSE(controller.undo().CanUndo());
+}
+
+TEST(JsonEdit, AKeyEditThatWouldBreakTheDocumentIsRefused) {
+    // The re-parse guard is what makes a key edit safe: a body that does not
+    // parse stays exactly as it was, so no keystroke can leave an
+    // unterminated string or a dangling token behind.
+    const std::string broken = "```json\n{\n  \"a\": 1\n} trailing\n```\n";
+    const std::uint32_t caret = At(broken, "\"a\"") + 1;
+    jsonedit::Splice splice;
+    EXPECT_FALSE(jsonedit::Insert(broken, caret, "b", &splice));
+    EXPECT_FALSE(jsonedit::DeleteBefore(broken, caret + 1, &splice));
+    std::string error;
+    EXPECT_FALSE(jsonedit::Validate(broken, &error));
+    EXPECT_NE(error.find("line"), std::string::npos);
+}
+
+TEST(JsonEdit, ABareKeyFileOpensAsATreeAndSavesWithQuotedKeys) {
+    const std::string file =
+        "[\n\t{\n\t\tcolor: \"red\",\n\t\tvalue: \"#f00\"\n\t},\n"
+        "\t{\n\t\tcolor: \"green\",\n\t\tvalue: \"#0f0\"\n\t},\n"
+        "\t{\n\t\tcolor: \"blue\",\n\t\tvalue: \"#00f\"\n\t},\n"
+        "\t{\n\t\tcolor: \"black\",\n\t\tvalue: \"#000\"\n\t},\n"
+        "\t{\n\t\tcolor: \"white\",\n\t\tvalue: \"#fff\"\n\t},\n"
+        "\t{\n\t\tcolor: \"grey\",\n\t\tvalue: \"#888\"\n\t},\n"
+        "\t{\n\t\tcolor: \"yellow\",\n\t\tvalue: \"#ff0\"\n\t}\n]\n";
+    DocumentController controller;
+    controller.LoadFile(file, "sample3.json");
+    ASSERT_TRUE(controller.InJsonDocument());
+    // The buffer holds the one canonical spelling: quoted keys.
+    EXPECT_NE(controller.buffer().Text().find("\"color\": \"red\""),
+              std::string::npos);
+
+    // The document is a tree, not the raw fence: one row per value, seven
+    // elements at the root.
+    controller.document() = Document{};
+    ASSERT_TRUE(ParseDocument(controller.buffer().Text(), "sample3.json",
+                              csvfilter::State{}, controller.jsonView(),
+                              controller.document(), 0));
+    std::size_t rows = 0;
+    bool sawKeySpan = false;
+    for (const Node& node : controller.document().nodes) {
+        if (node.block != BlockKind::JsonRow) continue;
+        ++rows;
+        for (const JsonSpan& span : node.jsonSpans) {
+            if (span.ink == JsonInk::Key && span.text == "\"color\"") {
+                sawKeySpan = true;
+            }
+        }
+    }
+    EXPECT_TRUE(rows >= 22u);
+    EXPECT_TRUE(sawKeySpan);
+    // A save writes valid JSON with quoted keys, never the bare form.
+    const std::string saved = controller.BytesForSaving();
+    EXPECT_NE(saved.find("{\"color\":\"red\""), std::string::npos);
+    EXPECT_EQ(saved.find("color:"), std::string::npos);
+}

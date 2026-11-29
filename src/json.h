@@ -1,10 +1,12 @@
 // Reading a JSON file into a tree
 // (plan: .hermes/plans/2026-11-16_140000-json-viewer-support.md).
 //
-// RFC 8259 only: no comments, no trailing commas, no unquoted keys. A
-// standalone .json file is read, not edited, so a strict parser is the
-// honest choice; a lenient one would hide a syntax error the file
-// actually has.
+// Mostly RFC 8259: no comments and no trailing commas. One tolerance was
+// added on the owner's instruction (plan 2026-11-29, decision D10): an
+// object key may be bare, an identifier of letters, digits, underscore and
+// dollar, because a real file the owner opened writes `color: "red"`. The
+// pretty text the viewer draws quotes every key, so the buffer and every
+// save carry one canonical spelling and valid JSON leaves the app.
 //
 // No file API, no window and no platform header, so the parser runs in
 // the portable tests and in both ports unchanged, the same discipline
