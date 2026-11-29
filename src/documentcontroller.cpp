@@ -934,6 +934,25 @@ bool DocumentController::DeleteTableCellText(bool forward) {
     return true;
 }
 
+// The Return key's one body (decision D7): a table record and a JSON body
+// refuse it outside the source view, and the source view inserts the byte.
+bool DocumentController::InsertReturn(bool sourceView, bool softBreak) {
+    if (!editing_) return false;
+    if (!sourceView && (fileFormat_.isTable || fileFormat_.isJson)) {
+        return false;
+    }
+    if (sourceView) {
+        editor_.InsertText("\n");
+        NotifyDocumentChanged();
+        return true;
+    }
+    const bool changed = softBreak ? editor_.InsertSoftBreak(document_)
+                                  : editor_.InsertParagraphBreak(document_);
+    if (!changed) return false;
+    NotifyDocumentChanged();
+    return true;
+}
+
 // A selection inside one field, deleted as one splice. The quote rule is the
 // field's own, so a deletion never changes how the field is written.
 bool DocumentController::DeleteCsvSelection() {

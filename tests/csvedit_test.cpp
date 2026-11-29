@@ -516,6 +516,52 @@ TEST(CsvEdit, TheControllerRefusesATypedByteInReadMode) {
 // not UTF-8 is refused at the save.
 // ---------------------------------------------------------------------------
 
+TEST(CsvEdit, ReturnIsRefusedInACellAndAQuotedBreakStaysReadable) {
+    // Decision D7 (plan 2026-11-29): Return in a CSV cell is refused. A
+    // quoted field holding a line break is still read as one cell, so such
+    // a file opens and reads correctly; it just cannot be typed, and the
+    // key is a no-op rather than a paragraph break inside a record.
+    DocumentController controller;
+    const std::string bytes = "a,b\n\"x\ny\",2\n";
+    controller.LoadFile(bytes, "sample.csv");
+    ASSERT_TRUE(controller.InTableDocument());
+    controller.document() = Document{};
+    ASSERT_TRUE(ParseDocument(controller.buffer().Text(), "sample.csv",
+                              csvfilter::State{}, jsontree::ViewState{},
+                              controller.document(), ','));
+    const Node* table = nullptr;
+    for (const Node& node : controller.document().nodes) {
+        if (node.block == BlockKind::Table) {
+            table = &node;
+            break;
+        }
+    }
+    ASSERT_TRUE(table != nullptr);
+    ASSERT_TRUE(table->rows.size() >= 2);
+    ASSERT_TRUE(table->rows[1].cells.size() >= 1);
+    // The multi line quoted cell is readable: one cell, one field, the break
+    // inside its text.
+    EXPECT_EQ(table->rows[1].cells[0].text, std::u32string(U"x\ny"));
+    EXPECT_FALSE(table->rows[1].cells[0].padded);
+
+    controller.SetEditing(true);
+    const uint32_t inside = table->rows[1].cells[0].srcOffset + 1;
+    controller.selection().Collapse(CaretPos{inside});
+    EXPECT_FALSE(controller.InsertReturn(/*sourceView=*/false,
+                                         /*softBreak=*/false));
+    EXPECT_FALSE(controller.InsertReturn(/*sourceView=*/false,
+                                         /*softBreak=*/true));
+    EXPECT_EQ(controller.buffer().Text(), bytes);
+    EXPECT_FALSE(controller.undo().CanUndo());
+
+    // The source view is the escape hatch: there the reader edits the file's
+    // bytes, and the byte goes in.
+    EXPECT_TRUE(controller.InsertReturn(/*sourceView=*/true,
+                                        /*softBreak=*/false));
+    EXPECT_NE(controller.buffer().Text(), bytes);
+    EXPECT_TRUE(controller.undo().CanUndo());
+}
+
 TEST(CsvEdit, EnteringEditModeClearsTheColumnFilters) {
     DocumentController controller;
     controller.LoadFile("a,b\n1,2\n3,4\n", "sample.csv");

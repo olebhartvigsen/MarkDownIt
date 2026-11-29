@@ -1303,22 +1303,10 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
         case VK_RETURN:
             pending_run_active_ = false;
             pending_run_suffix_bytes_ = 0;
-            // A CSV record ends at a line break, so Return is not a
-            // paragraph break there: until a quoted field can take one, the
-            // key does nothing. Markdown paragraph rules must never see a
-            // table document's bytes.
-            if (controller_.InTableDocument() && !source_view_) break;
-            // The same holds for a JSON body: a paragraph break would split
-            // a value across lines and stop the document parsing.
-            if (controller_.InJsonDocument() && !source_view_) break;
-            // In source view the parsed model may be stale (the reparse
-            // timer does not run there), so Return inserts plain text
-            // instead of deciding structure from stale offsets.
-            if (source_view_) {
-                editor_.InsertText("\n");
-            } else if ((shift ? editor_.InsertSoftBreak(doc_)
-                       : editor_.InsertParagraphBreak(doc_))) {
-                OnBufferChanged();
+            // The shared body owns the whole answer (decision D7): a CSV
+            // record and a JSON body refuse the key, the source view inserts
+            // the byte, and markdown gets its paragraph rules.
+            if (controller_.InsertReturn(source_view_, shift)) {
                 // Force immediate visual update after Enter; don't wait
                 // for the debounced reparse timer.
                 ForceRepaintNow();

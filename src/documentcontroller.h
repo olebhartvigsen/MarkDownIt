@@ -296,6 +296,16 @@ public:
     bool InsertJsonValueText(const std::string& typed);
     bool DeleteJsonValueText(bool forward);
 
+    // The Return key, once, for both ports (decision D7, plan 2026-11-29).
+    // A CSV record ends at a line break, so Return is not a paragraph break
+    // in a table document, and a JSON value cannot be split across lines:
+    // both refuse the key outside the source view. In the source view the
+    // reader edits the file's own bytes, so the byte goes in plainly. In a
+    // markdown document the markdown paragraph rules run, except in the
+    // source view, which inserts the byte there too. Returns false when the
+    // key does nothing, so a refused keystroke is never a change.
+    bool InsertReturn(bool sourceView, bool softBreak);
+
     // A member or an element added to the object or array the caret is in,
     // as one splice and one undo entry (plan 2026-11-29, slice 6). Adding
     // leaves the caret in the new key's text, or on the new element's

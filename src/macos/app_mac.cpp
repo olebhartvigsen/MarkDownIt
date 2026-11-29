@@ -1395,16 +1395,10 @@ void App::InsertSoftBreak() {
 }
 
 void App::InsertParagraphBreak() {
-    if (!editing_) return;
-    // A CSV record ends at a line break: Return is not a paragraph break
-    // there, and markdown paragraph rules must never see a table's bytes.
-    if (controller_.InTableDocument()) return;
-    // The same holds for a JSON body: a paragraph break would split a value
-    // across lines and stop the document parsing.
-    if (controller_.InJsonDocument()) return;
-    // The shared controller refuses the break the table model has no
-    // place for; a refused edit is not a change.
-    if (editor_.InsertParagraphBreak(document_)) OnTextChanged();
+    // The shared body owns the whole answer (decision D7): a CSV record and
+    // a JSON body refuse the key, the source view inserts the byte, and
+    // markdown gets its paragraph rules. A refused edit is not a change.
+    controller_.InsertReturn(sourceView_, /*softBreak=*/false);
 }
 
 void App::Undo() {

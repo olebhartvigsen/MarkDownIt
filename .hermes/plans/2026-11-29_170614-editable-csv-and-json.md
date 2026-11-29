@@ -26,7 +26,7 @@ splice, plus the gates that currently refuse the mode.
 | 3. Truth and safety | decided here, D3 and D4 taken as recommended |
 | 4. Interaction and command state | decided here |
 | 5. Slices 1 to 7 | slices 1 to 6 and the safety half of 7 landed, the QA states stand |
-| 6. Risks and standing decisions | D1 to D5 decided and built, D6 to D9 open, D10 decided by the owner |
+| 6. Risks and standing decisions | D1 to D5 decided and built, D6, D7, D9 decided by the owner on 2026-11-29, D8 shipped as recommended, D10 decided by the owner |
 | 7. Test plan | filled in per landed slice |
 
 Slice 1 landed in `f53a5b2`: a .csv cell takes a typed character and a
@@ -67,12 +67,14 @@ refused at the save with its reason, and `references/csv-view.md` and
 `references/json-view.md` describe the editable documents. The two QA capture
 states (`csv-edit`, `json-edit`) are not built; see section 8.
 
-**The owner did not answer, so D1 to D5 are decided as the plan's own
-recommendation.** The recommendations this plan makes are now the standing
-answer to each of those five questions; §6.3 records that, question by
-question. D6 to D9 stay open, and nothing in slices 1 to 5 depended on them
-except D8, whose recommended answer (no record from a stray Tab) is what slice
-3 implemented.
+**The owner did not answer D1 to D5, so each is decided as the plan's own
+recommendation.** The recommendations this plan makes are the standing answer
+to each of those five questions; §6.3 records that, question by question. **The
+owner answered D6, D7 and D9 on 2026-11-29, and those three are decisions, not
+options:** the source view is editable on both platforms (D6), Return in a CSV
+cell is refused (D7), and a new JSON member goes after the last one (D9). §6.3
+carries the owner's wording beside each answer. D8's recommended answer (no
+record from a stray Tab) shipped in slice 3.
 
 ---
 
@@ -516,9 +518,16 @@ lay it out; see the slice 2 note.
   a blank row" branch (`AppWindow::HandleKeyDown`, `case VK_TAB`) must not run
   for a table document (it writes a Markdown row), and the caret after a tab
   move must break undo coalescing, which the same branch already does.
-- **Enter.** Refused in a table document for slice 1 (no-op) and implemented as
-  a quoted newline inside a quoted field in slice 5. `InsertParagraphBreak`
-  would apply Markdown paragraph rules to a CSV record and is the wrong body.
+- **Enter.** Refused in a table document, and that is decision D7, taken by the
+  owner on 2026-11-29: "Return in a CSV cell is REFUSED. Keep today's behaviour
+  and make sure a test says so, including the multi line quoted cell, which
+  stays readable but not typable." So a quoted field holding a line break is
+  read as one cell and reads correctly, and there is no key that adds one:
+  `DocumentController::InsertReturn` (`src/documentcontroller.cpp`) answers
+  false for a table record outside the source view, and
+  `CsvEdit.ReturnIsRefusedInACellAndAQuotedBreakStaysReadable` pins it on both
+  runners. `InsertParagraphBreak` would apply Markdown paragraph rules to a CSV
+  record and is never reached for one.
 - **Typing.** A typed character goes through a new shared body, not through
   `EscapeForInsert`: the shell asks the controller
   (`InsertTableCellText`), which plans the splice with `csvedit` and records it.
@@ -630,9 +639,15 @@ reader goes when the grid or the tree cannot express what they need.
   keystroke to `InsertTableCellText`; in the source view the caret is a raw
   buffer offset and the plain path applies. A repaired file is re-parsed when
   the view is left.
-- The mac has no source view today (`Context::sourceView` is documented as
-  Windows only). If the escape hatch is part of the promise, the mac needs one,
-  and that is a ledgered difference until it gets one. This is D6 for the owner.
+- **D6, decided by the owner on 2026-11-29: the source view must be editable on
+  both platforms.** "The mac has no editable source view today, so this is a
+  real new feature on mac, not a parity tweak: the same shared editing model,
+  one implementation, both shells." The mac source view draws the buffer
+  (`-OnToggleSourceView` calls `SetSourceMode`), and its caret is navigable, but
+  its typing, delete and Return paths still run the rendered-page bodies, so a
+  keystroke in it is escaped as markdown or routed into the cell and token
+  planners. The work is therefore the shared route, not a second editor: §8
+  carries what has landed and what is next.
 
 ---
 
@@ -950,10 +965,15 @@ as the option this plan recommended, and recorded here as the standing answer:
 | D3 JSON save shape | The pretty body is saved after an edit | `DocumentController::BytesForSaving` passes `edited` to `EncodeFileText`, which compacts only while the buffer still equals what was loaded |
 | D4 Invalid JSON at save | Refused with the parser's own error, line and column | `DocumentController::CanSave` calls `jsonedit::Validate`; `AppWindow::DoSave` and the mac save methods ask it before writing |
 | D5 Filters while editing a CSV | The column filters are cleared when edit mode is entered | `DocumentController::SetEditing`, with a controller test in `tests/csvedit_test.cpp` |
+| D6 The editable source view | Required on both platforms: the same shared editing model, one implementation, both shells | `DocumentController::InsertReturn` and the source view route, both shells; recorded 2026-11-29 |
+| D7 Return in a CSV cell | Refused; a multi line quoted cell stays readable but cannot be typed | `DocumentController::InsertReturn`; `CsvEdit.ReturnIsRefusedInACellAndAQuotedBreakStaysReadable` |
+| D9 JSON member placement | After the last member, which is what the code does | `jsonedit::AddMember`'s `AddToList`, slice 6 (`1175a49`) |
 | D10 Bare JSON keys | An identifier key may be unquoted and is quoted on the way in | `json::Parse`'s `ParseBareKey`, slice 6b (`05e3202`) |
 
-D6, D7, D8 and D9 are still open, except that slice 3 shipped D8's recommended
-answer (Tab at the last cell stops, so a stray Tab cannot grow a file).
+D8's recommended answer (Tab at the last cell stops, so a stray Tab cannot grow
+a file) shipped in slice 3; it is a recommendation, not an owner answer. The
+three questions the owner answered on 2026-11-29 (D6, D7, D9) are decisions and
+are written below with the owner's own wording.
 
 - **D1. CSV edit granularity. Decided: minimal quoting, and a field the file
   quoted stays quoted.** The rejected option, rewriting every field re-quoted,
@@ -974,17 +994,30 @@ answer (Tab at the last cell stops, so a stray Tab cannot grow a file).
   mid keystroke. Built in `SetEditing`; the table is rebuilt on the same
   handler every command body ends with, so the rows come back before a caret
   can land in one.
-- **D6. The source view escape hatch.** Is the editable source view part of the
-  promise on both ports? If yes, the mac needs one (a ledgered difference
-  today).
-- **D7. Enter in a CSV cell.** Refuse it (slice 1 default), or treat it as a
-  line break inside a quoted field, quoting the field if it was bare.
+- **D6. The source view escape hatch. Decided by the owner on 2026-11-29: it is
+  part of the promise on both ports, and the mac one is built rather than
+  ledgered away.** The owner's wording: "the SOURCE VIEW MUST BE EDITABLE ON
+  BOTH PLATFORMS. The mac has no editable source view today, so this is a real
+  new feature on mac, not a parity tweak: the same shared editing model, one
+  implementation, both shells." That rules out a mac copy of the Windows
+  branches: the answer to "what does this keystroke do in this view" moves into
+  shared code and both shells call it. §8 records which step of that build
+  stands.
+- **D7. Enter in a CSV cell. Decided by the owner on 2026-11-29: refused.** The
+  owner's wording: "Return in a CSV cell is REFUSED. Keep today's behaviour and
+  make sure a test says so, including the multi line quoted cell, which stays
+  readable but not typable." So the keystroke stays a no-op outside the source
+  view, and the test above is the proof; the source view is where a reader who
+  really wants a break in a quoted field writes one.
 - **D8. Tab at the last cell.** Append a new record (spreadsheet habit) or stop
   and leave row creation to the Add Row command (recommended, because a stray
-  Tab then cannot grow a file).
-- **D9. JSON member placement.** A new member goes after the last member
-  (recommended, it matches the file's own order, which `json::Value` preserves)
-  or into sorted position.
+  Tab then cannot grow a file). The recommendation shipped in slice 3.
+- **D9. JSON member placement. Decided by the owner on 2026-11-29: after the
+  last member.** The owner's wording: "a new JSON member is placed AFTER THE
+  LAST member, which is what the code does today; record it as decided rather
+  than assumed." `jsonedit::AddToList` already appends after the last child, so
+  nothing changes in code; the decision is recorded so a later reader does not
+  treat the placement as an accident and "fix" it into sorted order.
 
 **D10, decided by the owner after slice 6: a bare, unquoted object key is
 accepted.** The owner opened a real file, `sample3.json`, whose objects write
@@ -1026,7 +1059,7 @@ they were.
 | `tests/editcontroller_test.cpp` | The CSV delete bodies are cell bounded and remove a doubled quote as one unit. |
 | `tests/inputfilter_test.cpp` | A CSV keystroke is never Markdown escaped. |
 | `tests/find_table_test.cpp` | Find still counts an edited cell's text, and a replacement that would cross a delimiter is refused. |
-| `tests/filewatch_model_test.cpp` | An unsaved CSV edit plus a disk change asks, as a markdown edit does. |
+| `tests/filewatch_model_test.cpp` | An unsaved CSV or JSON edit plus a disk change asks, as a markdown edit does. |
 | `tests/documentcontroller_transcript_test.cpp` (or a controller case in `csvedit_test.cpp`) | The whole chain: load, edit, dirty, undo, save bytes. |
 
 ### 7.2 QA captures that should photograph an edit in progress
@@ -1084,6 +1117,12 @@ ending pass, D3 the pretty body saved after an edit, D4 the parse refusal,
 D5 the filters cleared on edit. D8's recommended answer (a stray Tab cannot
 grow a file) shipped in slice 3. D10 was decided by the owner and is built.
 
+**Decided by the owner on 2026-11-29 (their wording in §6.3):** D7, Return in a
+CSV cell is refused, kept and pinned by
+`CsvEdit.ReturnIsRefusedInACellAndAQuotedBreakStaysReadable`; D9, a new JSON
+member goes after the last member, which is what slice 6 already does; D6, the
+source view must be editable on both platforms on one shared editing model.
+
 Deliberately left standing:
 
 - **The two QA capture states.** `csv-edit` and `json-edit` are not built, so
@@ -1103,9 +1142,12 @@ Deliberately left standing:
   not built, so a new container or string value starts from the source view
   instead. The planner can take a kind without changing shape when that UI is
   wanted.
-- **Enter in a CSV cell** (D7) still refuses, so a quoted newline can only
-  arrive by paste.
-- **The source view escape hatch on the mac** (D6) is still a ledgered
-  difference.
-- **Sorted member placement** (D9) stays as the plan recommended: a new member
-  goes after the last one.
+- **Enter in a CSV cell** (D7) refuses by decision, pinned by
+  `CsvEdit.ReturnIsRefusedInACellAndAQuotedBreakStaysReadable`; a quoted
+  newline arrives only by paste or through the source view.
+- **The source view escape hatch on the mac** (D6): the Return path is shared
+  (`DocumentController::InsertReturn`, both shells). The typed-character and
+  delete routes are still the rendered-page bodies on the mac, so the mac
+  source view is not yet a byte editor; that is the next step in §D6's build.
+- **Sorted member placement** (D9) is decided against: a new member goes after
+  the last one.

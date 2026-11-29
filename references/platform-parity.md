@@ -117,6 +117,24 @@ itself is built by one function, `caret::Record` in `src/caretrecords.h`, and
 the class fills it in the append pass (`SetCaretRecords` lets a shell hand in
 its own), so the record shape is not a mac spelling either (2026-11-28).
 
+## Decisions that shape parity, 2026-11-29
+
+The repo owner answered the three open questions of the editable CSV and JSON
+plan (`.hermes/plans/2026-11-29_170614-editable-csv-and-json.md`) on this date.
+They are decisions, not options, and two of the three are parity rulings, so
+they are recorded here beside the code they govern.
+
+| Decision | Ruling (the owner's wording) | Where it lives |
+|---|---|---|
+| D6 The editable source view | "the SOURCE VIEW MUST BE EDITABLE ON BOTH PLATFORMS. The mac has no editable source view today, so this is a real new feature on mac, not a parity tweak: the same shared editing model, one implementation, both shells." | One shared answer to a keystroke in the source view, in `src/documentcontroller.*`, called by `src/app.cpp` and `src/macos/app_mac.cpp`. The shared Return body (`DocumentController::InsertReturn`) landed first; the typed-character and delete routes follow in the same class, not as a second mac editor. No standing difference is added for the source view. |
+| D7 Return in a CSV cell | "Return in a CSV cell is REFUSED. Keep today's behaviour and make sure a test says so, including the multi line quoted cell, which stays readable but not typable." | `DocumentController::InsertReturn`; the row `CsvEdit.ReturnIsRefusedInACellAndAQuotedBreakStaysReadable` runs on both runners. |
+| D9 A new JSON member's place | "a new JSON member is placed AFTER THE LAST member, which is what the code does today; record it as decided rather than assumed." | `jsonedit::AddToList`'s append, built in slice 6. Placement is a decision, so a later change to sorted order is a decision to reopen, not a cleanup. |
+
+The file watch needs no parity row for the new kinds: the policy in
+`src/filewatch_model.h` reads the buffer's dirty flag and not the file kind, so a
+CSV or JSON edit asks the same question a markdown edit asks, and the shared
+`FileWatch` suite (`tests/filewatch_model_test.cpp`) runs on both runners.
+
 ## Hit targets that exist only on screen
 
 One rule governs every target that exists only as pixels drawn from the
