@@ -35,6 +35,8 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "json.h"
 
@@ -49,10 +51,12 @@ struct Splice {
     std::uint32_t caret = 0;
 };
 
-// The scalar token the caret sits in: a string (not a key), a number or a
-// literal. A string owns the bytes between its quotes, so the caret must be
-// strictly inside them; a number and a literal also own their edges, so a
-// caret at the end of `1` appends to it.
+// The token the caret sits in: a string, a number, a literal or an object
+// key. A string and a key own the bytes between their quotes, so the caret
+// must be strictly inside them; a number and a literal also own their edges,
+// so a caret at the end of `1` appends to it. A key is a string that names a
+// member, so typing in one is a rename, planned and validated like any other
+// token edit.
 bool ValueTokenAt(const std::string& utf8Text, std::uint32_t at,
                   json::Token* out);
 
@@ -74,6 +78,46 @@ bool DeleteBefore(const std::string& utf8Text, std::uint32_t caret,
                   Splice* out);
 bool DeleteAfter(const std::string& utf8Text, std::uint32_t caret,
                  Splice* out);
+
+// One container the planner can act on: an object or an array, with the byte
+// range of each member (from its key's quote) or element, in file order.
+struct Container {
+    bool isObject = false;
+    std::uint32_t open = 0;   // the { or [
+    std::uint32_t close = 0;  // the matching } or ]
+    int depth = 0;            // 0 for the root
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> children;
+};
+
+// The innermost object or array that holds `at` in the buffer, with its
+// members and elements. False when the caret is not inside a container (a
+// document whose body is one scalar). This is the planner's addressing: it
+// reads the same tokens the view does, so a structural edit names a place in
+// the pretty text and nothing else.
+bool ContainerAt(const std::string& utf8Text, std::uint32_t at, Container* out);
+
+// A member added after the last one of the object that holds the caret, or the
+// array's twin. Both start the new value as `null`, and each puts the caret
+// where the reader's next keystroke goes: a member starts with an empty key
+// and the caret between its quotes, so the name is typed in one run, and an
+// element puts the caret on the value, where a typed number or keyword names
+// it. An empty `{}` or `[]` becomes a two line container. One splice, and the
+// body re-parses before the splice is handed back (plan slice 6).
+bool AddMember(const std::string& utf8Text, std::uint32_t at, Splice* out);
+bool AddElement(const std::string& utf8Text, std::uint32_t at, Splice* out);
+
+// The member or element the caret is in, removed with the comma that keeps the
+// remaining list valid: the line goes, and with the last of two or more, the
+// comma before it does. The only child leaves an empty container on one line.
+bool RemoveMember(const std::string& utf8Text, std::uint32_t at, Splice* out);
+bool RemoveElement(const std::string& utf8Text, std::uint32_t at, Splice* out);
+
+// The key token of the member the caret is in, so a rename can start: the
+// command puts the caret just inside the key's first quote and the reader
+// types, which is the same planned token edit a scalar gets. False when the
+// caret is in an array, on the object's own braces, or outside a container.
+bool MemberKey(const std::string& utf8Text, std::uint32_t at,
+               json::Token* out);
 
 // Whether a .json buffer may be written: the fence body parses. When it does
 // not, `error` is the parser's own sentence, line and column included, and

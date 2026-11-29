@@ -198,6 +198,15 @@ public:
     // A CSV column added to or removed from every record.
     void CsvAddColumn(bool right);
     void CsvRemoveColumn();
+    // A JSON member or element added to or removed from the container the
+    // caret is in, and the caret put in a key so the reader can rename it
+    // (plan 2026-11-29, slice 6). The controller answers for the kind, the
+    // mode and the caret's container.
+    void JsonAddMember();
+    void JsonRemoveMember();
+    void JsonAddElement();
+    void JsonRemoveElement();
+    void JsonRenameKey();
     bool AddTableColumn(bool right = true);
     bool RemoveTableColumn();
     // Write an alignment marker into the caret column's delimiter cell.

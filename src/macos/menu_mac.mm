@@ -341,6 +341,14 @@ NSMenu* BuildMainMenu() {
              {"Align Center", @selector(alignCenter:)},
              {"Align Right", @selector(alignRight:)},
              {"Delete Table", @selector(removeTable:)}});
+        AddSubmenu(
+            tableMenu, "JSON",
+            BuildSubmenu("JSON",
+                         {{"Add Member", @selector(jsonAddMember:)},
+                          {"Remove Member", @selector(jsonRemoveMember:)},
+                          {"Add Element", @selector(jsonAddElement:)},
+                          {"Remove Element", @selector(jsonRemoveElement:)},
+                          {"Rename Key", @selector(jsonRenameKey:)}}));
         AddTopLevel(mainMenu, "Table", tableMenu);
     }
 

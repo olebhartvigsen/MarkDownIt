@@ -407,6 +407,29 @@ void App::CsvRemoveColumn() {
     controller_.RemoveCsvColumn();
 }
 
+// JSON members and elements: one splice into the pretty body, recorded by
+// the controller, and the shared document-changed handler reparses.
+void App::JsonAddMember() {
+    controller_.AddJsonMember();
+}
+
+void App::JsonRemoveMember() {
+    controller_.RemoveJsonMember();
+}
+
+void App::JsonAddElement() {
+    controller_.AddJsonElement();
+}
+
+void App::JsonRemoveElement() {
+    controller_.RemoveJsonElement();
+}
+
+// The caret into the key of the member it is in; typing does the rename.
+void App::JsonRenameKey() {
+    controller_.BeginJsonRename();
+}
+
 // Adds a column to the left or the right of the caret's column.
 void App::AddTableColumn(bool right) {
     controller_.AddTableColumn(right);

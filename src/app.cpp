@@ -6007,6 +6007,29 @@ void AppWindow::CsvRemoveColumn() {
     controller_.RemoveCsvColumn();
 }
 
+// JSON members and elements: the controller plans one splice into the pretty
+// body, records it, and the document-changed handler reparses and redraws.
+// Rename only moves the caret into a key, so typing does the rest.
+void AppWindow::JsonAddMember() {
+    controller_.AddJsonMember();
+}
+
+void AppWindow::JsonRemoveMember() {
+    controller_.RemoveJsonMember();
+}
+
+void AppWindow::JsonAddElement() {
+    controller_.AddJsonElement();
+}
+
+void AppWindow::JsonRemoveElement() {
+    controller_.RemoveJsonElement();
+}
+
+void AppWindow::JsonRenameKey() {
+    controller_.BeginJsonRename();
+}
+
 bool AppWindow::AddTableColumn(bool right) {
     return controller_.AddTableColumn(right);
 }

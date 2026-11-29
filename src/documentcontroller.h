@@ -292,6 +292,28 @@ public:
     bool InsertJsonValueText(const std::string& typed);
     bool DeleteJsonValueText(bool forward);
 
+    // A member or an element added to the object or array the caret is in,
+    // as one splice and one undo entry (plan 2026-11-29, slice 6). Adding
+    // leaves the caret in the new key's text, or on the new element's
+    // value, so the reader names it with the same planned token edit every
+    // scalar gets. Removing takes the comma that keeps the list valid, and
+    // the only child leaves an empty container on one line. Both refuse in
+    // read mode, and each refuses the container kind it does not own.
+    bool AddJsonMember();
+    bool RemoveJsonMember();
+    bool AddJsonElement();
+    bool RemoveJsonElement();
+
+    // Starts a rename: one splice clears the key's text and leaves the caret
+    // between the quotes of the now empty key, so the reader types the new
+    // name in one run. One undo entry, and the body parses at every step.
+    bool BeginJsonRename();
+
+    // What the caret is inside in the .json body, for the command gates:
+    // an object, an array, and key text of one member. All three come from
+    // one walk, and all three are false for anything but a .json document.
+    void JsonCaretFacts(bool* inObject, bool* inArray, bool* inKey) const;
+
     // Whether the document may be written, and the reason when it may not:
     // a .json whose fence body no longer parses is refused with the parser's
     // own error, line and column included (decision D4). Every other kind
@@ -435,6 +457,11 @@ private:
     // The shared insert of a table block at the caret (grid insert and
     // paste): separator lines, trailing break, one splice.
     bool InsertTableBlock(const std::string& table, uint32_t firstCellCaret);
+
+    // Drops the fold paths a removed member or a renamed key left behind.
+    // A body that no longer scans keeps the reader's folds, because the
+    // page is the raw fence and there is nothing to fold yet.
+    void PruneJsonFolds();
 
     // One undo step for a pending toggle, recorded by the toggle
     // body above (text guide, bold and italic at an empty caret,

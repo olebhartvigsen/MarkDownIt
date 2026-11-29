@@ -286,6 +286,11 @@ bool OpenExternalUrl(const std::string& url) {
 - (void)csvAddColumnLeft:(id)sender;
 - (void)csvAddColumnRight:(id)sender;
 - (void)csvRemoveColumn:(id)sender;
+- (void)jsonAddMember:(id)sender;
+- (void)jsonRemoveMember:(id)sender;
+- (void)jsonAddElement:(id)sender;
+- (void)jsonRemoveElement:(id)sender;
+- (void)jsonRenameKey:(id)sender;
 - (void)addColumnLeft:(id)sender;
 - (void)addColumnRight:(id)sender;
 - (void)removeColumn:(id)sender;
@@ -3174,6 +3179,11 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 - (void)csvAddColumnLeft:(id)sender { (void)sender; [self OnCsvAddColumn:NO]; }
 - (void)csvAddColumnRight:(id)sender { (void)sender; [self OnCsvAddColumn:YES]; }
 - (void)csvRemoveColumn:(id)sender { (void)sender; [self OnCsvRemoveColumn]; }
+- (void)jsonAddMember:(id)sender { (void)sender; [self OnJsonAddMember]; }
+- (void)jsonRemoveMember:(id)sender { (void)sender; [self OnJsonRemoveMember]; }
+- (void)jsonAddElement:(id)sender { (void)sender; [self OnJsonAddElement]; }
+- (void)jsonRemoveElement:(id)sender { (void)sender; [self OnJsonRemoveElement]; }
+- (void)jsonRenameKey:(id)sender { (void)sender; [self OnJsonRenameKey]; }
 - (void)addColumnLeft:(id)sender { (void)sender; [self OnAddTableColumn:NO]; }
 - (void)addColumnRight:(id)sender { (void)sender; [self OnAddTableColumn:YES]; }
 - (void)removeColumn:(id)sender { (void)sender; [self OnRemoveTableColumn]; }
@@ -4384,6 +4394,34 @@ static const commands::CommandSpec* ToolbarCommand(NSString* identifier) {
 
 - (void)OnCsvRemoveColumn {
     app_->CsvRemoveColumn();
+    [view_ setNeedsDisplay:YES];
+}
+
+// JSON members and elements: one planned splice into the pretty body, and
+// the controller's document-changed handler reparses and redraws. Rename
+// only moves the caret into a key, so the typing path does the rest.
+- (void)OnJsonAddMember {
+    app_->JsonAddMember();
+    [view_ setNeedsDisplay:YES];
+}
+
+- (void)OnJsonRemoveMember {
+    app_->JsonRemoveMember();
+    [view_ setNeedsDisplay:YES];
+}
+
+- (void)OnJsonAddElement {
+    app_->JsonAddElement();
+    [view_ setNeedsDisplay:YES];
+}
+
+- (void)OnJsonRemoveElement {
+    app_->JsonRemoveElement();
+    [view_ setNeedsDisplay:YES];
+}
+
+- (void)OnJsonRenameKey {
+    app_->JsonRenameKey();
     [view_ setNeedsDisplay:YES];
 }
 

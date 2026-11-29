@@ -715,6 +715,11 @@ STDMETHODIMP CRibbonCommandHandler::Execute(
     case IDC_CMD_CSV_ADD_COLUMN:    m_pApp->CsvAddColumn(true); break;
     case IDC_CMD_CSV_ADD_COLUMN_LEFT: m_pApp->CsvAddColumn(false); break;
     case IDC_CMD_CSV_REMOVE_COLUMN: m_pApp->CsvRemoveColumn(); break;
+    case IDC_CMD_JSON_ADD_MEMBER:    m_pApp->JsonAddMember(); break;
+    case IDC_CMD_JSON_REMOVE_MEMBER: m_pApp->JsonRemoveMember(); break;
+    case IDC_CMD_JSON_ADD_ELEMENT:   m_pApp->JsonAddElement(); break;
+    case IDC_CMD_JSON_REMOVE_ELEMENT: m_pApp->JsonRemoveElement(); break;
+    case IDC_CMD_JSON_RENAME_KEY:    m_pApp->JsonRenameKey(); break;
     case IDC_CMD_CLEARFORMAT: m_pApp->ClearFormat();  break;
     case IDC_CMD_H1:      m_pApp->SetHeading(1);       break;
     case IDC_CMD_H2:      m_pApp->SetHeading(2);       break;

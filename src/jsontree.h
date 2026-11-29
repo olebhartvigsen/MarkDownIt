@@ -92,6 +92,17 @@ struct ViewState {
     }
     void Clear() { collapsed.clear(); }
     bool Empty() const { return collapsed.empty(); }
+    // Drops every path that is no longer in the tree, after an edit that
+    // removed a member or renamed a key. A dead path left in the set would
+    // reopen a container the reader had closed if a later edit recreated
+    // the same path (plan 2026-11-29, §2.2). A new path is simply absent,
+    // so it starts open, which is what a renamed key should do.
+    void PruneTo(const std::set<std::string>& livePaths) {
+        for (auto it = collapsed.begin(); it != collapsed.end();) {
+            if (livePaths.count(*it) == 0) it = collapsed.erase(it);
+            else ++it;
+        }
+    }
 };
 
 }  // namespace jsontree

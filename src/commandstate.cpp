@@ -59,6 +59,23 @@ bool CsvEditCommand(CommandId id) {
     }
 }
 
+// The commands that add, remove or rename a JSON member, element or key
+// (plan 2026-11-29, slice 6). They are live in a .json document in edit
+// mode, narrowed by the caret's container, and the markdown and CSV
+// structure commands stay down there.
+bool JsonStructureCommand(CommandId id) {
+    switch (id) {
+    case CommandId::JsonAddMember:
+    case CommandId::JsonRemoveMember:
+    case CommandId::JsonAddElement:
+    case CommandId::JsonRemoveElement:
+    case CommandId::JsonRenameKey:
+        return true;
+    default:
+        return false;
+    }
+}
+
 // A row helper keeps the table below one line per command.
 constexpr Requirements Doc(bool editing = false) {
     Requirements r;
@@ -173,6 +190,24 @@ const Requirements& RequirementsOf(CommandId id) {
     static const Requirements kCsvRecord = [] {
         Requirements r = Doc(true);
         r.needsCellRecord = true;
+        return r;
+    }();
+    // One JSON member, element or key. The kind, the mode and the caret's
+    // container are checked by the three flags in Enabled, so a CSV or a
+    // markdown document can never borrow one of them.
+    static const Requirements kJsonMember = [] {
+        Requirements r = Doc(true);
+        r.needsJsonMember = true;
+        return r;
+    }();
+    static const Requirements kJsonElement = [] {
+        Requirements r = Doc(true);
+        r.needsJsonElement = true;
+        return r;
+    }();
+    static const Requirements kJsonKey = [] {
+        Requirements r = Doc(true);
+        r.needsJsonKey = true;
         return r;
     }();
     // One entry per TableNeed, in declaration order, so the table rows
@@ -329,6 +364,15 @@ const Requirements& RequirementsOf(CommandId id) {
     case CommandId::CsvAddColumnLeft:
     case CommandId::CsvRemoveColumn:
         return kCsvRecord;
+    // JSON members, elements and keys, gated by the caret's container.
+    case CommandId::JsonAddMember:
+    case CommandId::JsonRemoveMember:
+        return kJsonMember;
+    case CommandId::JsonAddElement:
+    case CommandId::JsonRemoveElement:
+        return kJsonElement;
+    case CommandId::JsonRenameKey:
+        return kJsonKey;
     case CommandId::AlignLeft:
     case CommandId::AlignCenter:
     case CommandId::AlignRight:
@@ -359,6 +403,21 @@ bool Enabled(CommandId id, const Context& ctx) {
         !(ctx.tableDocument && ctx.editing && ctx.inTable)) {
         return false;
     }
+    // The JSON structure flags read like the CSV record one: the kind, the
+    // mode and the caret's own place. They run before the kind blocks, so a
+    // CSV table can never borrow a JSON member command or the other way.
+    if (req.needsJsonMember &&
+        !(ctx.jsonDocument && ctx.editing && ctx.jsonInObject)) {
+        return false;
+    }
+    if (req.needsJsonElement &&
+        !(ctx.jsonDocument && ctx.editing && ctx.jsonInArray)) {
+        return false;
+    }
+    if (req.needsJsonKey &&
+        !(ctx.jsonDocument && ctx.editing && ctx.jsonInKey)) {
+        return false;
+    }
     if (ctx.jsonDocument) {
         // A .json file is edited one scalar at a time (plan 2026-11-29,
         // slice 2). Markdown and the table commands stay down, and of the
@@ -367,7 +426,7 @@ bool Enabled(CommandId id, const Context& ctx) {
         if (req.needsMarkdown) return false;
         if (req.table != TableNeed::None) return false;
         if ((req.needsEditing || req.needsWritable) &&
-            !CellDocumentCommand(id)) {
+            !CellDocumentCommand(id) && !JsonStructureCommand(id)) {
             return false;
         }
     }
@@ -456,6 +515,15 @@ Context FromDocument(DocumentController& controller) {
         }
     }
     ctx.inTable = controller.CaretInTable();
+    if (ctx.jsonDocument) {
+        bool inObject = false;
+        bool inArray = false;
+        bool inKey = false;
+        controller.JsonCaretFacts(&inObject, &inArray, &inKey);
+        ctx.jsonInObject = inObject;
+        ctx.jsonInArray = inArray;
+        ctx.jsonInKey = inKey;
+    }
     if (ctx.inTable) {
         const TableCapabilities caps = controller.CaretTableCapabilities();
         ctx.tableAddRowBelow = caps.addRowBelow;

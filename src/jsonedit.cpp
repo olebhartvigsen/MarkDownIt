@@ -131,15 +131,13 @@ bool ValueTokenAt(const std::string& utf8Text, std::uint32_t at,
     std::vector<json::Token> tokens = json::Tokenize(body);
     for (json::Token& token : tokens) token.offset += bodyStart;
     for (const json::Token& token : tokens) {
-        if (token.kind == json::TokenKind::Punct ||
-            token.kind == json::TokenKind::Key) {
-            continue;
-        }
+        if (token.kind == json::TokenKind::Punct) continue;
         const std::uint32_t first = token.offset;
         const std::uint32_t last = token.offset + token.length;
-        if (token.kind == json::TokenKind::String) {
-            // A string owns the bytes between its quotes: a caret on a quote
-            // is outside the text the reader can change.
+        if (token.kind == json::TokenKind::String ||
+            token.kind == json::TokenKind::Key) {
+            // A string and a key own the bytes between their quotes: a caret
+            // on a quote is outside the text the reader can change.
             if (at <= first || at >= last) continue;
         } else if (at < first || at > last) {
             continue;
@@ -185,7 +183,8 @@ bool Insert(const std::string& utf8Text, std::uint32_t caret,
 
     Splice splice;
     switch (token.kind) {
-        case json::TokenKind::String: {
+        case json::TokenKind::String:
+        case json::TokenKind::Key: {
             const std::uint32_t begin = token.offset + 1;
             const std::uint32_t end = token.offset + token.length - 1;
             if (!IsUnitBoundary(utf8Text, begin, end, caret)) return false;
@@ -222,6 +221,18 @@ bool Insert(const std::string& utf8Text, std::uint32_t caret,
             // The same retype rule a number follows: a complete literal
             // typed at the token's first byte is the new value.
             if (caret == token.offset && IsLiteralText(typed)) {
+                splice.offset = token.offset;
+                splice.length = token.length;
+                splice.text = typed;
+                splice.caret =
+                    token.offset + static_cast<std::uint32_t>(typed.size());
+                break;
+            }
+            // A complete number at the token's first byte names a number,
+            // which is how a value the reader just added as `null` becomes
+            // one: the literal has no intermediate spelling either, so the
+            // choice retypes the whole token (plan slice 6, the add path).
+            if (caret == token.offset && IsNumber(typed)) {
                 splice.offset = token.offset;
                 splice.length = token.length;
                 splice.text = typed;
@@ -272,7 +283,8 @@ bool DeleteBefore(const std::string& utf8Text, std::uint32_t caret,
     if (!ValueTokenAt(utf8Text, caret, &token)) return false;
 
     Splice splice;
-    if (token.kind == json::TokenKind::String) {
+    if (token.kind == json::TokenKind::String ||
+        token.kind == json::TokenKind::Key) {
         const std::uint32_t begin = token.offset + 1;
         const std::uint32_t end = token.offset + token.length - 1;
         if (caret <= begin || caret > end) return false;
@@ -308,7 +320,8 @@ bool DeleteAfter(const std::string& utf8Text, std::uint32_t caret,
     if (!ValueTokenAt(utf8Text, caret, &token)) return false;
 
     Splice splice;
-    if (token.kind == json::TokenKind::String) {
+    if (token.kind == json::TokenKind::String ||
+        token.kind == json::TokenKind::Key) {
         const std::uint32_t begin = token.offset + 1;
         const std::uint32_t end = token.offset + token.length - 1;
         if (caret < begin || caret >= end) return false;
@@ -342,6 +355,307 @@ bool Validate(const std::string& utf8Text, std::string* error) {
         return false;
     }
     return true;
+}
+
+namespace {
+
+bool IsSpaceToken(const std::string& text, const json::Token& token) {
+    for (std::size_t i = 0; i < token.length; ++i) {
+        const char c = text[token.offset + i];
+        if (c != ' ' && c != '\t' && c != '\r' && c != '\n') return false;
+    }
+    return true;
+}
+
+bool IsPunct(const std::string& text, const json::Token& token, char c) {
+    return token.length == 1 && text[token.offset] == c;
+}
+
+// Walks the token list and records the innermost container that holds the
+// caret. Children are parsed before their parent, so the first match is the
+// deepest one.
+class ContainerWalk {
+public:
+    ContainerWalk(const std::string& text, const std::vector<json::Token>& tokens,
+                  std::uint32_t at, Container* best, bool* found)
+        : text_(text), tokens_(tokens), at_(at), best_(best), found_(found) {}
+
+    bool Run() {
+        std::size_t i = 0;
+        std::uint32_t start = 0;
+        std::uint32_t end = 0;
+        if (!Value(i, 0, &start, &end)) return false;
+        return *found_;
+    }
+
+private:
+    void SkipSpace(std::size_t* i) const {
+        while (*i < tokens_.size() && IsSpaceToken(text_, tokens_[*i])) ++*i;
+    }
+
+    // One value at tokens_[i]; start and end are the first and the last byte.
+    bool Value(std::size_t& i, int depth, std::uint32_t* start,
+               std::uint32_t* end) {
+        SkipSpace(&i);
+        if (i >= tokens_.size()) return false;
+        const json::Token token = tokens_[i];
+        if (IsPunct(text_, token, '{') || IsPunct(text_, token, '[')) {
+            Container container;
+            container.isObject = IsPunct(text_, token, '{');
+            container.open = static_cast<std::uint32_t>(token.offset);
+            container.depth = depth;
+            ++i;
+            SkipSpace(&i);
+            if (i >= tokens_.size()) return false;
+            const char closer = container.isObject ? '}' : ']';
+            if (IsPunct(text_, tokens_[i], closer)) {
+                container.close = static_cast<std::uint32_t>(tokens_[i].offset);
+                ++i;
+            } else {
+                while (true) {
+                    SkipSpace(&i);
+                    if (i >= tokens_.size()) return false;
+                    std::uint32_t childStart = 0;
+                    if (container.isObject) {
+                        if (tokens_[i].kind != json::TokenKind::Key) return false;
+                        childStart = static_cast<std::uint32_t>(tokens_[i].offset);
+                        ++i;
+                        SkipSpace(&i);
+                        if (i >= tokens_.size() || !IsPunct(text_, tokens_[i], ':')) {
+                            return false;
+                        }
+                        ++i;
+                    }
+                    std::uint32_t valueStart = 0;
+                    std::uint32_t valueEnd = 0;
+                    if (!Value(i, depth + 1, &valueStart, &valueEnd)) return false;
+                    container.children.push_back(
+                        std::make_pair(container.isObject ? childStart : valueStart,
+                                       valueEnd));
+                    SkipSpace(&i);
+                    if (i >= tokens_.size()) return false;
+                    if (IsPunct(text_, tokens_[i], ',')) {
+                        ++i;
+                        continue;
+                    }
+                    if (IsPunct(text_, tokens_[i], closer)) {
+                        container.close = static_cast<std::uint32_t>(tokens_[i].offset);
+                        ++i;
+                        break;
+                    }
+                    return false;
+                }
+            }
+            if (!*found_ && at_ >= container.open && at_ <= container.close) {
+                *best_ = container;
+                *found_ = true;
+            }
+            *start = container.open;
+            *end = container.close;
+            return true;
+        }
+        if (token.kind == json::TokenKind::Punct) return false;
+        *start = static_cast<std::uint32_t>(token.offset);
+        *end = static_cast<std::uint32_t>(token.offset + token.length - 1);
+        ++i;
+        return true;
+    }
+
+    const std::string& text_;
+    const std::vector<json::Token>& tokens_;
+    std::uint32_t at_;
+    Container* best_;
+    bool* found_;
+};
+
+std::string LineEndingOf(const std::string& text) {
+    return text.find("\r\n") != std::string::npos ? "\r\n" : "\n";
+}
+
+std::uint32_t LineStartOf(const std::string& text, std::uint32_t at) {
+    std::uint32_t i = at;
+    while (i > 0 && text[i - 1] != '\n') --i;
+    return i;
+}
+
+// The byte just past the line break that ends the line holding `at`.
+std::uint32_t LineBreakEnd(const std::string& text, std::uint32_t at) {
+    const std::size_t found = text.find('\n', at);
+    if (found == std::string::npos) return 0;
+    return static_cast<std::uint32_t>(found + 1);
+}
+
+bool AddToList(const std::string& utf8Text, std::uint32_t at, bool member,
+               Splice* out) {
+    if (!out) return false;
+    Container container;
+    if (!ContainerAt(utf8Text, at, &container)) return false;
+    if (container.isObject != member) return false;
+    const std::string ending = LineEndingOf(utf8Text);
+    const std::uint32_t lineStart = LineStartOf(utf8Text, container.open);
+    std::uint32_t indentEnd = lineStart;
+    while (indentEnd < utf8Text.size() && utf8Text[indentEnd] == ' ') ++indentEnd;
+    const std::string outer(indentEnd - lineStart, ' ');
+    const std::string childIndent = outer + "  ";
+    // A new member starts with an empty key and a null value, so the caret
+    // lands between the key's quotes and the reader types the name in one
+    // run. Every intermediate body parses, which is what lets one splice be
+    // the whole operation.
+    const std::string item = member ? "\"\"" + std::string(": null") : "null";
+    const std::string opener = container.isObject ? "{" : "[";
+    const std::string closer = container.isObject ? "}" : "]";
+
+    Splice splice;
+    if (container.children.empty()) {
+        // An empty container on one line becomes a two line one, so the
+        // scanner keeps its one value per line shape.
+        splice.offset = container.open;
+        splice.length = container.close - container.open + 1;
+        splice.text = opener + ending + childIndent + item + ending + outer +
+                      closer;
+        splice.caret = container.open + 1 +
+                       static_cast<std::uint32_t>(ending.size() +
+                                                  childIndent.size()) +
+                       (member ? 1u : 0u);
+    } else {
+        // After the last member's bytes, before its line ending.
+        const std::uint32_t pos = container.children.back().second + 1;
+        splice.offset = pos;
+        splice.length = 0;
+        splice.text = "," + ending + childIndent + item;
+        splice.caret = pos + 1 +
+                       static_cast<std::uint32_t>(ending.size() +
+                                                  childIndent.size()) +
+                       (member ? 1u : 0u);
+    }
+    if (!BodyParses(ApplySplice(utf8Text, splice))) return false;
+    *out = splice;
+    return true;
+}
+
+bool RemoveFromList(const std::string& utf8Text, std::uint32_t at, bool member,
+                    Splice* out) {
+    if (!out) return false;
+    Container container;
+    if (!ContainerAt(utf8Text, at, &container)) return false;
+    if (container.isObject != member) return false;
+    if (container.children.empty()) return false;
+    int index = -1;
+    for (std::size_t i = 0; i < container.children.size(); ++i) {
+        // The caret one byte past a value is where typing leaves it, and
+        // that byte still belongs to the member's own line.
+        if (at >= container.children[i].first &&
+            at <= container.children[i].second + 1) {
+            index = static_cast<int>(i);
+        }
+    }
+    if (index < 0) return false;
+
+    Splice splice;
+    if (container.children.size() == 1) {
+        // The only child: the container keeps its line, empty.
+        splice.offset = container.open;
+        splice.length = container.close - container.open + 1;
+        splice.text = container.isObject ? "{}" : "[]";
+        splice.caret = container.open + 1;
+    } else if (static_cast<std::size_t>(index) + 1 ==
+               container.children.size()) {
+        // The last child: the comma before it goes with it, so the member
+        // before becomes the last one.
+        const std::uint32_t from = container.children[static_cast<std::size_t>(index) - 1].second + 1;
+        const std::uint32_t to = LineBreakEnd(
+            utf8Text, container.children[static_cast<std::size_t>(index)].second);
+        if (to == 0 || to <= from || to < 2) return false;
+        // The comma goes, the child's line goes, and one line break stays so
+        // the container's closing line keeps its own line.
+        const std::string ending =
+            (utf8Text[to - 1] == '\n' && utf8Text[to - 2] == '\r') ? "\r\n"
+                                                                    : "\n";
+        splice.offset = from;
+        splice.length = to - from;
+        splice.text = ending;
+        splice.caret = from;
+    } else {
+        // A middle child: its line goes, indentation and comma included, and
+        // the line after it moves up.
+        const std::uint32_t from = LineStartOf(
+            utf8Text, container.children[static_cast<std::size_t>(index)].first);
+        const std::uint32_t to = LineStartOf(
+            utf8Text, container.children[static_cast<std::size_t>(index) + 1].first);
+        if (to <= from) return false;
+        splice.offset = from;
+        splice.length = to - from;
+        splice.text.clear();
+        splice.caret = from;
+    }
+    if (!BodyParses(ApplySplice(utf8Text, splice))) return false;
+    *out = splice;
+    return true;
+}
+
+}  // namespace
+
+bool ContainerAt(const std::string& utf8Text, std::uint32_t at,
+                 Container* out) {
+    if (!out) return false;
+    std::uint32_t bodyStart = 0;
+    const std::string body = BodyText(utf8Text, &bodyStart);
+    if (body.empty()) return false;
+    std::vector<json::Token> tokens = json::Tokenize(body);
+    for (json::Token& token : tokens) token.offset += bodyStart;
+    Container best;
+    bool found = false;
+    ContainerWalk walk(utf8Text, tokens, at, &best, &found);
+    if (!walk.Run() || !found) return false;
+    *out = best;
+    return true;
+}
+
+bool AddMember(const std::string& utf8Text, std::uint32_t at, Splice* out) {
+    return AddToList(utf8Text, at, true, out);
+}
+
+bool AddElement(const std::string& utf8Text, std::uint32_t at, Splice* out) {
+    return AddToList(utf8Text, at, false, out);
+}
+
+bool RemoveMember(const std::string& utf8Text, std::uint32_t at, Splice* out) {
+    return RemoveFromList(utf8Text, at, true, out);
+}
+
+bool RemoveElement(const std::string& utf8Text, std::uint32_t at, Splice* out) {
+    return RemoveFromList(utf8Text, at, false, out);
+}
+
+bool MemberKey(const std::string& utf8Text, std::uint32_t at,
+               json::Token* out) {
+    if (!out) return false;
+    Container container;
+    if (!ContainerAt(utf8Text, at, &container)) return false;
+    if (!container.isObject || container.children.empty()) return false;
+    std::uint32_t keyAt = 0;
+    bool found = false;
+    for (const auto& child : container.children) {
+        // One byte past the value counts too: that is where typing leaves
+        // the caret, and it is still the member's own line.
+        if (at >= child.first && at <= child.second + 1) {
+            keyAt = child.first;
+            found = true;
+        }
+    }
+    if (!found) return false;
+    std::uint32_t bodyStart = 0;
+    const std::string body = BodyText(utf8Text, &bodyStart);
+    if (body.empty()) return false;
+    for (const json::Token& token : json::Tokenize(body)) {
+        if (token.kind == json::TokenKind::Key &&
+            token.offset + bodyStart == keyAt) {
+            *out = token;
+            out->offset += bodyStart;
+            return true;
+        }
+    }
+    return false;
 }
 
 }  // namespace jsonedit

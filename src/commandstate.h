@@ -74,6 +74,13 @@ struct Context {
     // The caret sits in a code-like block: a fence, an indented block or
     // a diagram inside a markdown document.
     bool inCode = false;
+    // The caret's JSON context (plan 2026-11-29, slice 6): the innermost
+    // container it is in, and whether it is inside a key's text. A member
+    // command needs an object, an element command needs an array, and a
+    // rename needs key text.
+    bool jsonInObject = false;
+    bool jsonInArray = false;
+    bool jsonInKey = false;
     bool hasSelection = false;
     bool canUndo = false;
     bool canRedo = false;
@@ -112,6 +119,12 @@ struct Requirements {
     // and the caret is in the grid. The row commands of a markdown table are
     // a different thing and are gated by their TableNeed.
     bool needsCellRecord = false;
+    // Acts inside a .json container of one kind: a member needs an object,
+    // an element needs an array, and a rename needs the caret in key text.
+    // All three also need the .json kind and the mode.
+    bool needsJsonMember = false;
+    bool needsJsonElement = false;
+    bool needsJsonKey = false;
     bool needsSelection = false;
     bool needsQuery = false;
     bool needsUndo = false;

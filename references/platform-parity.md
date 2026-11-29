@@ -186,6 +186,11 @@ ribbon command needs a row here or a row in the next section.
 | cmdIndent | indentBlock |
 | cmdInsertTable | insertTable |
 | cmdItalic | toggleItalic |
+| cmdJsonAddElement | jsonAddElement |
+| cmdJsonAddMember | jsonAddMember |
+| cmdJsonRemoveElement | jsonRemoveElement |
+| cmdJsonRemoveMember | jsonRemoveMember |
+| cmdJsonRenameKey | jsonRenameKey |
 | cmdLink | toggleLink |
 | cmdLineNumbers | toggleLineNumbers |
 | cmdMark | toggleMark |

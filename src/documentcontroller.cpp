@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <set>
 
 #include "csv.h"
 #include "csvdocument.h"
@@ -1032,12 +1033,23 @@ bool DocumentController::InsertJsonValueText(const std::string& typed) {
     // Slice 2 edits one scalar token: a selection would have to be deleted
     // and re-escaped across tokens, and that is its own slice.
     if (!sel_.Empty()) return false;
+    // A rename is the one token edit that changes a row's path, so the fold
+    // set may hold a path that no longer exists. Asked before the splice and
+    // only while the reader has folds to lose (plan 2026-11-29, §2.2).
+    bool renamingKey = false;
+    if (!jsonView_.Empty()) {
+        json::Token token;
+        renamingKey = jsonedit::ValueTokenAt(buffer_.Text(),
+                                            sel_.active.offset, &token) &&
+                      token.kind == json::TokenKind::Key;
+    }
     jsonedit::Splice splice;
     if (!jsonedit::Insert(buffer_.Text(), sel_.active.offset, typed, &splice)) {
         return false;
     }
     ApplyTextSplice(splice.offset, splice.length, splice.text, splice.caret,
                     false);
+    if (renamingKey) PruneJsonFolds();
     return true;
 }
 
@@ -1054,6 +1066,116 @@ bool DocumentController::DeleteJsonValueText(bool forward) {
     ApplyTextSplice(splice.offset, splice.length, splice.text, splice.caret,
                     true);
     return true;
+}
+
+// A rename starts by clearing the key's text in one splice, leaving `""`
+// with the caret between the quotes. The reader then types the new name in
+// one run, and every intermediate body parses, which is the same rule the
+// add path follows. One undo entry takes the old name back.
+bool DocumentController::BeginJsonRename() {
+    if (!editing_ || !fileFormat_.isJson) return false;
+    if (!sel_.Empty()) return false;
+    json::Token key;
+    if (!jsonedit::MemberKey(buffer_.Text(), sel_.active.offset, &key)) {
+        return false;
+    }
+    const std::uint32_t open = static_cast<std::uint32_t>(key.offset);
+    const std::uint32_t inner = static_cast<std::uint32_t>(key.length) - 2;
+    if (inner > 0) {
+        ApplyTextSplice(open + 1, inner, std::string(), open + 1, true);
+        PruneJsonFolds();
+    } else {
+        sel_.Collapse({open + 1});
+        NotifySelectionChanged();
+    }
+    return true;
+}
+
+// A member added to the object that holds the caret. The planner puts the
+// caret in the new key's text, so the reader names it and then types its
+// value through the scalar path, and the start value is always null: a
+// valid value in one splice is what keeps the body parsing at every step.
+bool DocumentController::AddJsonMember() {
+    if (!editing_ || !fileFormat_.isJson) return false;
+    if (!sel_.Empty()) return false;
+    jsonedit::Splice splice;
+    if (!jsonedit::AddMember(buffer_.Text(), sel_.active.offset, &splice)) {
+        return false;
+    }
+    ApplyTextSplice(splice.offset, splice.length, splice.text, splice.caret,
+                    false);
+    return true;
+}
+
+// A member removed with the comma that keeps the remaining list valid. The
+// fold paths the member carried die with it (plan 2026-11-29, §2.2).
+bool DocumentController::RemoveJsonMember() {
+    if (!editing_ || !fileFormat_.isJson) return false;
+    if (!sel_.Empty()) return false;
+    jsonedit::Splice splice;
+    if (!jsonedit::RemoveMember(buffer_.Text(), sel_.active.offset, &splice)) {
+        return false;
+    }
+    ApplyTextSplice(splice.offset, splice.length, splice.text, splice.caret,
+                    true);
+    PruneJsonFolds();
+    return true;
+}
+
+// The array twins of the two bodies above. An added element starts as null
+// with the caret on it, which is the first keystroke of its value.
+bool DocumentController::AddJsonElement() {
+    if (!editing_ || !fileFormat_.isJson) return false;
+    if (!sel_.Empty()) return false;
+    jsonedit::Splice splice;
+    if (!jsonedit::AddElement(buffer_.Text(), sel_.active.offset, &splice)) {
+        return false;
+    }
+    ApplyTextSplice(splice.offset, splice.length, splice.text, splice.caret,
+                    false);
+    return true;
+}
+
+bool DocumentController::RemoveJsonElement() {
+    if (!editing_ || !fileFormat_.isJson) return false;
+    if (!sel_.Empty()) return false;
+    jsonedit::Splice splice;
+    if (!jsonedit::RemoveElement(buffer_.Text(), sel_.active.offset, &splice)) {
+        return false;
+    }
+    ApplyTextSplice(splice.offset, splice.length, splice.text, splice.caret,
+                    true);
+    PruneJsonFolds();
+    return true;
+}
+
+void DocumentController::JsonCaretFacts(bool* inObject, bool* inArray,
+                                        bool* inKey) const {
+    if (inObject) *inObject = false;
+    if (inArray) *inArray = false;
+    if (inKey) *inKey = false;
+    if (!fileFormat_.isJson || !editing_) return;
+    jsonedit::Container container;
+    if (jsonedit::ContainerAt(buffer_.Text(), sel_.active.offset, &container)) {
+        if (inObject) *inObject = container.isObject;
+        if (inArray) *inArray = !container.isObject;
+    }
+    json::Token token;
+    if (inKey &&
+        jsonedit::ValueTokenAt(buffer_.Text(), sel_.active.offset, &token)) {
+        *inKey = token.kind == json::TokenKind::Key;
+    }
+}
+
+void DocumentController::PruneJsonFolds() {
+    if (jsonView_.Empty()) return;
+    const jsontree::Tree tree = jsontree::Scan(buffer_.Text());
+    // A body that no longer scans is drawn as the raw fence, so there is no
+    // tree to prune against and the reader's set is left as it was.
+    if (!tree.ok) return;
+    std::set<std::string> live;
+    for (const jsontree::Row& row : tree.rows) live.insert(row.path);
+    jsonView_.PruneTo(live);
 }
 
 bool DocumentController::CanSave(std::string* reason) const {

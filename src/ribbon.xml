@@ -559,6 +559,76 @@
         <Image Source="icons/table-remove-column_16.png" MinDPI="96"/>
       </Command.SmallImages>
     </Command>
+    <Command Name="cmdJsonAddMember" Symbol="IDC_CMD_JSON_ADD_MEMBER" Id="10236">
+      <Command.LabelTitle>
+        <String>Add JSON Member</String>
+      </Command.LabelTitle>
+      <Command.TooltipTitle>
+        <String>Add JSON Member</String>
+      </Command.TooltipTitle>
+      <Command.TooltipDescription>
+        <String>Add a null member to the object the cursor is in, with the cursor in its key</String>
+      </Command.TooltipDescription>
+      <Command.SmallImages>
+        <Image Source="icons/table-add-row_16.png" MinDPI="96"/>
+      </Command.SmallImages>
+    </Command>
+    <Command Name="cmdJsonRemoveMember" Symbol="IDC_CMD_JSON_REMOVE_MEMBER" Id="10237">
+      <Command.LabelTitle>
+        <String>Remove JSON Member</String>
+      </Command.LabelTitle>
+      <Command.TooltipTitle>
+        <String>Remove JSON Member</String>
+      </Command.TooltipTitle>
+      <Command.TooltipDescription>
+        <String>Remove the member the cursor is in, with the comma that keeps the object valid</String>
+      </Command.TooltipDescription>
+      <Command.SmallImages>
+        <Image Source="icons/table-remove-row_16.png" MinDPI="96"/>
+      </Command.SmallImages>
+    </Command>
+    <Command Name="cmdJsonAddElement" Symbol="IDC_CMD_JSON_ADD_ELEMENT" Id="10238">
+      <Command.LabelTitle>
+        <String>Add JSON Element</String>
+      </Command.LabelTitle>
+      <Command.TooltipTitle>
+        <String>Add JSON Element</String>
+      </Command.TooltipTitle>
+      <Command.TooltipDescription>
+        <String>Add a null element to the array the cursor is in, with the cursor on it</String>
+      </Command.TooltipDescription>
+      <Command.SmallImages>
+        <Image Source="icons/table-add-row_16.png" MinDPI="96"/>
+      </Command.SmallImages>
+    </Command>
+    <Command Name="cmdJsonRemoveElement" Symbol="IDC_CMD_JSON_REMOVE_ELEMENT" Id="10239">
+      <Command.LabelTitle>
+        <String>Remove JSON Element</String>
+      </Command.LabelTitle>
+      <Command.TooltipTitle>
+        <String>Remove JSON Element</String>
+      </Command.TooltipTitle>
+      <Command.TooltipDescription>
+        <String>Remove the element the cursor is in, with the comma that keeps the array valid</String>
+      </Command.TooltipDescription>
+      <Command.SmallImages>
+        <Image Source="icons/table-remove-row_16.png" MinDPI="96"/>
+      </Command.SmallImages>
+    </Command>
+    <Command Name="cmdJsonRenameKey" Symbol="IDC_CMD_JSON_RENAME_KEY" Id="10240">
+      <Command.LabelTitle>
+        <String>Rename JSON Key</String>
+      </Command.LabelTitle>
+      <Command.TooltipTitle>
+        <String>Rename JSON Key</String>
+      </Command.TooltipTitle>
+      <Command.TooltipDescription>
+        <String>Put the cursor in the key of the member it is in, ready to type a new name</String>
+      </Command.TooltipDescription>
+      <Command.SmallImages>
+        <Image Source="icons/edit_16.png" MinDPI="96"/>
+      </Command.SmallImages>
+    </Command>
     <Command Name="cmdRemoveTable" Symbol="IDC_CMD_REMOVE_TABLE" Id="10216">
       <Command.LabelTitle>
         <String>Delete Table</String>
@@ -1075,6 +1145,13 @@
                 <Button CommandName="cmdCsvAddColumn" />
                 <Button CommandName="cmdCsvAddColumnLeft" />
                 <Button CommandName="cmdCsvRemoveColumn" />
+              </MenuGroup>
+              <MenuGroup>
+                <Button CommandName="cmdJsonAddMember" />
+                <Button CommandName="cmdJsonRemoveMember" />
+                <Button CommandName="cmdJsonAddElement" />
+                <Button CommandName="cmdJsonRemoveElement" />
+                <Button CommandName="cmdJsonRenameKey" />
               </MenuGroup>
               <MenuGroup>
                 <Button CommandName="cmdAlignLeft" />

@@ -13,6 +13,7 @@
 #include "gtest_lite.h"
 #include "jsontree.h"
 
+#include <cstddef>
 #include <string>
 
 namespace {
@@ -57,8 +58,10 @@ TEST(JsonEdit, ValueTokenAtFindsTheScalarTheCaretIsIn) {
     // the text a string can change; the bytes between them are its own.
     EXPECT_FALSE(jsonedit::ValueTokenAt(text, At(text, "hi") - 1, &token));
     EXPECT_FALSE(jsonedit::ValueTokenAt(text, At(text, "hi") + 3, &token));
-    // A key belongs to a rename, not to a scalar edit.
-    EXPECT_FALSE(jsonedit::ValueTokenAt(text, At(text, "\"a\"") + 1, &token));
+    // A key is a rename token: the caret inside its quotes names it, and the
+    // planned edit is the same token replacement a scalar gets (slice 6).
+    ASSERT_TRUE(jsonedit::ValueTokenAt(text, At(text, "\"a\"") + 1, &token));
+    EXPECT_TRUE(token.kind == json::TokenKind::Key);
     // Punctuation is not a value.
     EXPECT_FALSE(jsonedit::ValueTokenAt(text, At(text, "{\n"), &token));
 }
@@ -281,4 +284,320 @@ TEST(JsonEdit, TheControllerRefusesATypedByteInReadModeAndOutsideAToken) {
         CaretPos{At(controller.buffer().Text(), "{")});
     EXPECT_FALSE(controller.InsertJsonValueText("x"));
     EXPECT_FALSE(controller.undo().CanUndo());
+}
+
+// ---------------------------------------------------------------------------
+// Slice 6: members, elements and keys. Every case states the bytes the splice
+// produces, and the "every planned splice" case re-scans what each operation
+// writes, so a plan that would stop the document parsing cannot pass.
+// ---------------------------------------------------------------------------
+
+TEST(JsonEdit, ContainerAtFindsTheInnermostContainerHoldingTheCaret) {
+    const std::string text =
+        "```json\n"
+        "{\n"
+        "  \"a\": 1,\n"
+        "  \"o\": {\n"
+        "    \"xs\": [\n"
+        "      1,\n"
+        "      2\n"
+        "    ]\n"
+        "  }\n"
+        "}\n"
+        "```\n";
+    jsonedit::Container container;
+    // A root member's value: the root object, which holds two members.
+    ASSERT_TRUE(jsonedit::ContainerAt(text, At(text, "1,"), &container));
+    EXPECT_TRUE(container.isObject);
+    EXPECT_EQ(container.depth, 0);
+    EXPECT_EQ(container.children.size(), 2u);
+    EXPECT_EQ(container.open, At(text, "{\n"));
+    // The array inside the nested object is the innermost container there,
+    // because the walk parses children before their parent.
+    ASSERT_TRUE(jsonedit::ContainerAt(text, At(text, "      2\n"), &container));
+    EXPECT_FALSE(container.isObject);
+    EXPECT_EQ(container.depth, 2);
+    EXPECT_EQ(container.children.size(), 2u);
+    // The fence is outside every container.
+    EXPECT_FALSE(jsonedit::ContainerAt(text, 0, &container));
+}
+
+TEST(JsonEdit, AddMemberAppendsAfterTheLastMemberWithTheCaretInTheKey) {
+    const std::string text = "```json\n{\n  \"a\": 1\n}\n```\n";
+    jsonedit::Splice splice;
+    ASSERT_TRUE(jsonedit::AddMember(text, At(text, "\"a\""), &splice));
+    // One splice, nothing removed: a comma, a line, and a null member whose
+    // key is empty so the reader types the name in one run.
+    EXPECT_EQ(splice.length, 0u);
+    const std::string added = Apply(text, splice);
+    EXPECT_EQ(added, std::string("```json\n{\n  \"a\": 1,\n  \"\": null\n}\n```\n"));
+    // The caret is between the new key's quotes: one keystroke names it.
+    EXPECT_EQ(added[splice.caret], '"');
+    jsonedit::Splice typed;
+    ASSERT_TRUE(jsonedit::Insert(added, splice.caret, "n", &typed));
+    EXPECT_EQ(Apply(added, typed),
+              std::string("```json\n{\n  \"a\": 1,\n  \"n\": null\n}\n```\n"));
+}
+
+TEST(JsonEdit, AddMemberTurnsAnEmptyObjectIntoTwoLines) {
+    const std::string text = "```json\n{}\n```\n";
+    jsonedit::Splice splice;
+    const std::uint32_t inside = At(text, "{}") + 1;
+    ASSERT_TRUE(jsonedit::AddMember(text, inside, &splice));
+    // The empty container is replaced as a whole, so the object keeps the one
+    // value per line shape the scanner needs.
+    const std::string added = Apply(text, splice);
+    EXPECT_EQ(added, std::string("```json\n{\n  \"\": null\n}\n```\n"));
+    EXPECT_EQ(added[splice.caret], '"');
+}
+
+TEST(JsonEdit, AddElementAppendsToTheLastElementAndPutsTheCaretOnTheValue) {
+    const std::string text = "```json\n[\n  1,\n  2\n]\n```\n";
+    jsonedit::Splice splice;
+    ASSERT_TRUE(jsonedit::AddElement(text, At(text, "2\n"), &splice));
+    const std::string added = Apply(text, splice);
+    EXPECT_EQ(added, std::string("```json\n[\n  1,\n  2,\n  null\n]\n```\n"));
+    // The caret is on the new value's first byte, so one digit or keyword
+    // names it.
+    EXPECT_EQ(added.substr(splice.caret, 4), std::string("null"));
+    jsonedit::Splice typed;
+    ASSERT_TRUE(jsonedit::Insert(added, splice.caret, "7", &typed));
+    EXPECT_EQ(Apply(added, typed),
+              std::string("```json\n[\n  1,\n  2,\n  7\n]\n```\n"));
+}
+
+TEST(JsonEdit, AddingRefusesTheOtherContainerKind) {
+    const std::string object = "```json\n{\n  \"a\": 1\n}\n```\n";
+    const std::string array = "```json\n[\n  1\n]\n```\n";
+    jsonedit::Splice splice;
+    EXPECT_FALSE(jsonedit::AddElement(object, At(object, "\"a\""), &splice));
+    EXPECT_FALSE(jsonedit::AddMember(array, At(array, "1\n"), &splice));
+    // An empty container is still the kind it is: `[]` takes elements only.
+    const std::string emptyArray = "```json\n[]\n```\n";
+    EXPECT_FALSE(jsonedit::AddMember(emptyArray, At(emptyArray, "[]") + 1,
+                                     &splice));
+    EXPECT_TRUE(jsonedit::AddElement(emptyArray, At(emptyArray, "[]") + 1,
+                                     &splice));
+}
+
+TEST(JsonEdit, RemoveMemberTakesTheCommaThatKeepsTheListValid) {
+    const std::string three =
+        "```json\n{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3\n}\n```\n";
+    jsonedit::Splice splice;
+    // The first of three: its line and the comma after it go.
+    ASSERT_TRUE(jsonedit::RemoveMember(three, At(three, "\"a\""), &splice));
+    EXPECT_EQ(Apply(three, splice),
+              std::string("```json\n{\n  \"b\": 2,\n  \"c\": 3\n}\n```\n"));
+    // The last of three: the comma before it goes with it.
+    ASSERT_TRUE(jsonedit::RemoveMember(three, At(three, "\"c\""), &splice));
+    EXPECT_EQ(Apply(three, splice),
+              std::string("```json\n{\n  \"a\": 1,\n  \"b\": 2\n}\n```\n"));
+    // The first of two: what is left is the last member, so no comma remains.
+    const std::string two = "```json\n{\n  \"a\": 1,\n  \"b\": 2\n}\n```\n";
+    ASSERT_TRUE(jsonedit::RemoveMember(two, At(two, "\"a\""), &splice));
+    EXPECT_EQ(Apply(two, splice),
+              std::string("```json\n{\n  \"b\": 2\n}\n```\n"));
+}
+
+TEST(JsonEdit, TheOnlyChildLeavesAnEmptyContainerOnOneLine) {
+    const std::string object = "```json\n{\n  \"a\": 1\n}\n```\n";
+    const std::string array = "```json\n[\n  1\n]\n```\n";
+    jsonedit::Splice splice;
+    ASSERT_TRUE(jsonedit::RemoveMember(object, At(object, "\"a\""), &splice));
+    EXPECT_EQ(Apply(object, splice), std::string("```json\n{}\n```\n"));
+    ASSERT_TRUE(jsonedit::RemoveElement(array, At(array, "1"), &splice));
+    EXPECT_EQ(Apply(array, splice), std::string("```json\n[]\n```\n"));
+}
+
+TEST(JsonEdit, RemoveElementShapesMatchRemoveMember) {
+    const std::string array = "```json\n[\n  \"x\",\n  \"y\",\n  \"z\"\n]\n```\n";
+    jsonedit::Splice splice;
+    ASSERT_TRUE(jsonedit::RemoveElement(array, At(array, "\"y\""), &splice));
+    EXPECT_EQ(Apply(array, splice),
+              std::string("```json\n[\n  \"x\",\n  \"z\"\n]\n```\n"));
+    ASSERT_TRUE(jsonedit::RemoveElement(array, At(array, "\"z\""), &splice));
+    EXPECT_EQ(Apply(array, splice),
+              std::string("```json\n[\n  \"x\",\n  \"y\"\n]\n```\n"));
+    // A caret on the container's own bracket names no element.
+    EXPECT_FALSE(jsonedit::RemoveElement(array, At(array, "[") , &splice));
+}
+
+TEST(JsonEdit, EveryPlannedSpliceReparsesAndScans) {
+    // Each structural operation writes bytes that must both parse as JSON and
+    // keep the one-value-per-line shape the tree draws, so the page can never
+    // fall back to the raw fence after a command.
+    struct Case {
+        const char* label;
+        std::string text;
+        std::uint32_t at;
+        bool member;
+        bool add;
+        std::size_t rows;
+        const char* lastPath;
+    };
+    const std::string object = "```json\n{\n  \"a\": 1\n}\n```\n";
+    const std::string two = "```json\n{\n  \"a\": 1,\n  \"b\": 2\n}\n```\n";
+    const std::string nested =
+        "```json\n{\n  \"o\": {\n    \"k\": 1\n  }\n}\n```\n";
+    const std::string array = "```json\n[\n  1,\n  2\n]\n```\n";
+    const std::string emptyObject = "```json\n{}\n```\n";
+    const Case cases[] = {
+        {"add member", object, At(object, "\"a\""), true, true, 3, "/"},
+        {"add member, empty object", emptyObject,
+         At(emptyObject, "{}") + 1, true, true, 2, "/"},
+        {"add member, nested object", nested, At(nested, "\"k\""), true, true,
+         4, "/o/"},
+        {"add element", array, At(array, "2\n"), false, true, 4, "[2]"},
+        {"remove member, last", two, At(two, "\"b\""), true, false, 2, "/a"},
+        {"remove member, only", object, At(object, "\"a\""), true, false, 1,
+         ""},
+        {"remove element, first", array, At(array, "1,"), false, false, 2,
+         "[0]"},
+    };
+    for (const Case& item : cases) {
+        jsonedit::Splice splice;
+        const bool planned =
+            item.member ? (item.add ? jsonedit::AddMember(item.text, item.at, &splice)
+                                    : jsonedit::RemoveMember(item.text, item.at, &splice))
+                        : (item.add ? jsonedit::AddElement(item.text, item.at, &splice)
+                                    : jsonedit::RemoveElement(item.text, item.at, &splice));
+        ASSERT_TRUE(planned);
+        const std::string edited = Apply(item.text, splice);
+        std::string error;
+        EXPECT_TRUE(jsonedit::Validate(edited, &error));
+        const jsontree::Tree tree = jsontree::Scan(edited);
+        EXPECT_TRUE(tree.ok);
+        EXPECT_EQ(tree.rows.size(), item.rows);
+        if (!tree.rows.empty()) {
+            EXPECT_EQ(tree.rows.back().path, std::string(item.lastPath));
+        }
+    }
+}
+
+TEST(JsonEdit, ACRLFFileKeepsItsOwnLineEnding) {
+    const std::string text =
+        "```json\r\n{\r\n  \"a\": 1,\r\n  \"b\": 2\r\n}\r\n```\r\n";
+    jsonedit::Splice splice;
+    ASSERT_TRUE(jsonedit::RemoveMember(text, At(text, "\"b\""), &splice));
+    EXPECT_EQ(Apply(text, splice),
+              std::string("```json\r\n{\r\n  \"a\": 1\r\n}\r\n```\r\n"));
+    const std::string one = "```json\r\n{\r\n  \"a\": 1\r\n}\r\n```\r\n";
+    ASSERT_TRUE(jsonedit::AddMember(one, At(one, "\"a\""), &splice));
+    EXPECT_EQ(Apply(one, splice),
+              std::string(
+                  "```json\r\n{\r\n  \"a\": 1,\r\n  \"\": null\r\n}\r\n```\r\n"));
+}
+
+TEST(JsonEdit, MemberKeyFindsTheKeyOfTheMemberTheCaretIsIn) {
+    const std::string text =
+        "```json\n{\n  \"a\": 1,\n  \"b\": \"x\"\n}\n```\n";
+    json::Token key;
+    // A caret in the value names the key of that member.
+    ASSERT_TRUE(jsonedit::MemberKey(text, At(text, "1,"), &key));
+    EXPECT_TRUE(key.kind == json::TokenKind::Key);
+    EXPECT_EQ(key.offset, At(text, "\"a\""));
+    ASSERT_TRUE(jsonedit::MemberKey(text, At(text, "\"x\""), &key));
+    EXPECT_EQ(key.offset, At(text, "\"b\""));
+    // An array's element has no key, and neither does the object's bracket.
+    const std::string array = "```json\n[\n  1\n]\n```\n";
+    EXPECT_FALSE(jsonedit::MemberKey(array, At(array, "1"), &key));
+    EXPECT_FALSE(jsonedit::MemberKey(text, At(text, "{\n"), &key));
+}
+
+TEST(JsonEdit, TheControllerAddsAMemberInOneUndoStepWithTheSavedBytes) {
+    DocumentController controller;
+    controller.LoadFile("{\"a\": 1}", "sample.json");
+    controller.SetEditing(true);
+    controller.document() = Document{};
+    ASSERT_TRUE(ParseDocument(controller.buffer().Text(), "sample.json",
+                              csvfilter::State{}, jsontree::ViewState{},
+                              controller.document(), 0));
+    const std::uint32_t caret = At(controller.buffer().Text(), "\"a\"");
+    controller.selection().Collapse(CaretPos{caret});
+    ASSERT_TRUE(controller.AddJsonMember());
+    EXPECT_EQ(controller.buffer().Text(),
+              std::string("```json\n{\n  \"a\": 1,\n  \"\": null\n}\n```\n"));
+    // The caret is in the new key's text, and the saved bytes are the pretty
+    // body with the fence off.
+    const std::string keyCaret =
+        controller.buffer().Text().substr(controller.selection().active.offset,
+                                          6);
+    EXPECT_EQ(keyCaret, std::string("\": nul"));
+    EXPECT_EQ(controller.BytesForSaving(),
+              std::string("{\n  \"a\": 1,\n  \"\": null\n}\n"));
+    EXPECT_TRUE(controller.undo().CanUndo());
+
+    UndoEntry entry{};
+    ASSERT_TRUE(controller.editor().Undo(&entry));
+    EXPECT_EQ(controller.buffer().Text(),
+              std::string("```json\n{\n  \"a\": 1\n}\n```\n"));
+    // One operation, one entry.
+    EXPECT_FALSE(controller.undo().CanUndo());
+}
+
+TEST(JsonEdit, TheControllerRemovesAMemberAndPrunesItsFold) {
+    DocumentController controller;
+    controller.LoadFile("{\"a\": {\"k\": 1}, \"b\": 2}", "sample.json");
+    controller.SetEditing(true);
+    // Fold the member that is about to go.
+    controller.SetJsonNodeCollapsed("/a", true);
+    EXPECT_TRUE(controller.jsonView().Collapsed("/a"));
+    const std::uint32_t caret = At(controller.buffer().Text(), "\"a\"");
+    controller.selection().Collapse(CaretPos{caret});
+    ASSERT_TRUE(controller.RemoveJsonMember());
+    EXPECT_EQ(controller.buffer().Text(),
+              std::string("```json\n{\n  \"b\": 2\n}\n```\n"));
+    // The path is gone from the tree, so it is gone from the fold set.
+    EXPECT_FALSE(controller.jsonView().Collapsed("/a"));
+    EXPECT_EQ(controller.BytesForSaving(), std::string("{\n  \"b\": 2\n}\n"));
+}
+
+TEST(JsonEdit, AFoldSurvivesAScalarEditAndARenameDropsTheOldPath) {
+    DocumentController controller;
+    controller.LoadFile("{\"a\": 1, \"b\": {\"k\": 2}}", "sample.json");
+    controller.SetEditing(true);
+    controller.SetJsonNodeCollapsed("/a", true);
+    controller.SetJsonNodeCollapsed("/b", true);
+
+    // A scalar edit keeps every fold: the paths still name the same values.
+    controller.selection().Collapse(
+        CaretPos{At(controller.buffer().Text(), "1,")});
+    ASSERT_TRUE(controller.InsertJsonValueText("7"));
+    EXPECT_TRUE(controller.jsonView().Collapsed("/a"));
+    EXPECT_TRUE(controller.jsonView().Collapsed("/b"));
+
+    // A rename changes the path: the old one dies and the new one starts
+    // open, which is what the prune rule gives. The untouched fold stays.
+    controller.selection().Collapse(
+        CaretPos{At(controller.buffer().Text(), "7")});
+    ASSERT_TRUE(controller.BeginJsonRename());
+    // The key is emptied in one splice, with the caret between its quotes,
+    // so the new name is typed in one run.
+    EXPECT_TRUE(controller.buffer().Text().find("\"\": 7") != std::string::npos);
+    EXPECT_EQ(controller.buffer().Text()[controller.selection().active.offset],
+              '"');
+    ASSERT_TRUE(controller.InsertJsonValueText("x"));
+    EXPECT_TRUE(controller.buffer().Text().find("\"x\": 7") !=
+                std::string::npos);
+    EXPECT_FALSE(controller.jsonView().Collapsed("/a"));
+    EXPECT_FALSE(controller.jsonView().Collapsed("/x"));
+    EXPECT_TRUE(controller.jsonView().Collapsed("/b"));
+}
+
+TEST(JsonEdit, TheControllerRefusesTheWrongContainerAndReadMode) {
+    DocumentController controller;
+    controller.LoadFile("{\"a\": 1}", "sample.json");
+    const std::uint32_t caret = At(controller.buffer().Text(), "\"a\"");
+    controller.selection().Collapse(CaretPos{caret});
+    // Read mode is a no-op for every structural body.
+    EXPECT_FALSE(controller.AddJsonMember());
+    EXPECT_FALSE(controller.RemoveJsonMember());
+    EXPECT_FALSE(controller.AddJsonElement());
+    EXPECT_FALSE(controller.RemoveJsonElement());
+    EXPECT_FALSE(controller.BeginJsonRename());
+
+    controller.SetEditing(true);
+    // An object takes a member and refuses an element.
+    EXPECT_TRUE(controller.AddJsonMember());
+    EXPECT_FALSE(controller.AddJsonElement());
 }

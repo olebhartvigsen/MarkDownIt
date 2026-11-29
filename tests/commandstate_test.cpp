@@ -519,6 +519,74 @@ TEST(CommandState, AJsonDocumentCarriesOnlyTheScalarEditCommands) {
     EXPECT_FALSE(Enabled(CommandId::OpenInJsonEditor, welcome));
 }
 
+// The JSON structure commands (plan 2026-11-29, slice 6) follow the caret's
+// container: a member needs an object, an element needs an array, and a
+// rename needs key text. Each of the three is a fact in the context, so a
+// shell never decides by file kind.
+TEST(CommandState, JsonStructureCommandsFollowTheCaretContainer) {
+    using commands::CommandId;
+    commands::Context editing = Editing();
+    editing.jsonDocument = true;
+
+    // In edit mode but with no container fact, all five stand down.
+    EXPECT_FALSE(Enabled(CommandId::JsonAddMember, editing));
+    EXPECT_FALSE(Enabled(CommandId::JsonRemoveMember, editing));
+    EXPECT_FALSE(Enabled(CommandId::JsonAddElement, editing));
+    EXPECT_FALSE(Enabled(CommandId::JsonRemoveElement, editing));
+    EXPECT_FALSE(Enabled(CommandId::JsonRenameKey, editing));
+
+    // In an object: the two member commands only.
+    editing.jsonInObject = true;
+    EXPECT_TRUE(Enabled(CommandId::JsonAddMember, editing));
+    EXPECT_TRUE(Enabled(CommandId::JsonRemoveMember, editing));
+    EXPECT_FALSE(Enabled(CommandId::JsonAddElement, editing));
+    EXPECT_FALSE(Enabled(CommandId::JsonRemoveElement, editing));
+    EXPECT_FALSE(Enabled(CommandId::JsonRenameKey, editing));
+
+    // In an array: the two element commands only.
+    editing.jsonInObject = false;
+    editing.jsonInArray = true;
+    EXPECT_FALSE(Enabled(CommandId::JsonAddMember, editing));
+    EXPECT_TRUE(Enabled(CommandId::JsonAddElement, editing));
+    EXPECT_TRUE(Enabled(CommandId::JsonRemoveElement, editing));
+    EXPECT_FALSE(Enabled(CommandId::JsonRenameKey, editing));
+
+    // In a key's text: the rename only.
+    editing.jsonInArray = false;
+    editing.jsonInKey = true;
+    EXPECT_TRUE(Enabled(CommandId::JsonRenameKey, editing));
+    EXPECT_FALSE(Enabled(CommandId::JsonAddMember, editing));
+    EXPECT_FALSE(Enabled(CommandId::JsonAddElement, editing));
+
+    // Read mode stands the five down even with a container fact.
+    commands::Context reading = Reading();
+    reading.jsonDocument = true;
+    reading.jsonInObject = true;
+    reading.jsonInArray = true;
+    reading.jsonInKey = true;
+    EXPECT_FALSE(Enabled(CommandId::JsonAddMember, reading));
+    EXPECT_FALSE(Enabled(CommandId::JsonRemoveMember, reading));
+    EXPECT_FALSE(Enabled(CommandId::JsonAddElement, reading));
+    EXPECT_FALSE(Enabled(CommandId::JsonRemoveElement, reading));
+    EXPECT_FALSE(Enabled(CommandId::JsonRenameKey, reading));
+
+    // A CSV table cannot borrow any of them, and a .json document cannot
+    // borrow the CSV record commands.
+    commands::Context table = Editing();
+    table.tableDocument = true;
+    table.inTable = true;
+    table.jsonInObject = true;
+    table.jsonInArray = true;
+    table.jsonInKey = true;
+    EXPECT_FALSE(Enabled(CommandId::JsonAddMember, table));
+    EXPECT_FALSE(Enabled(CommandId::JsonAddElement, table));
+    EXPECT_FALSE(Enabled(CommandId::JsonRenameKey, table));
+    EXPECT_TRUE(Enabled(CommandId::CsvAddRow, table));
+    EXPECT_FALSE(Enabled(CommandId::CsvAddRow, editing));
+    // The markdown table commands stay down in both kinds.
+    EXPECT_FALSE(Enabled(CommandId::AddRowAbove, editing));
+}
+
 TEST(CommandState, FromDocumentReadsJsonFileKind) {
     DocumentController json;
     json.LoadFile("{\"a\":1}", "e.json");
@@ -527,6 +595,33 @@ TEST(CommandState, FromDocumentReadsJsonFileKind) {
     EXPECT_TRUE(jctx.jsonDocument);
     EXPECT_TRUE(Enabled(commands::CommandId::OpenInJsonEditor, jctx));
     EXPECT_FALSE(Enabled(commands::CommandId::Bold, jctx));
+
+    // The caret facts come from the controller's own walk of the body, so a
+    // shell never guesses them: read mode reports none, a caret in the
+    // object reports the object, and a caret in key text reports the key.
+    EXPECT_FALSE(jctx.jsonInObject);
+    json.SetEditing(true);
+    json.selection().Collapse(
+        CaretPos{static_cast<std::uint32_t>(json.buffer().Text().find("\"a\""))});
+    const commands::Context inObject = commands::FromDocument(json);
+    EXPECT_TRUE(inObject.jsonInObject);
+    EXPECT_TRUE(Enabled(commands::CommandId::JsonAddMember, inObject));
+    json.selection().Collapse(CaretPos{
+        static_cast<std::uint32_t>(json.buffer().Text().find("\"a\"")) + 1});
+    const commands::Context inKey = commands::FromDocument(json);
+    EXPECT_TRUE(inKey.jsonInKey);
+    EXPECT_TRUE(Enabled(commands::CommandId::JsonRenameKey, inKey));
+
+    DocumentController array;
+    array.LoadFile("[1, 2]", "e.json");
+    array.SetEditing(true);
+    array.selection().Collapse(
+        CaretPos{static_cast<std::uint32_t>(array.buffer().Text().find("1"))});
+    const commands::Context inArray = commands::FromDocument(array);
+    EXPECT_TRUE(inArray.jsonInArray);
+    EXPECT_FALSE(inArray.jsonInObject);
+    EXPECT_TRUE(Enabled(commands::CommandId::JsonAddElement, inArray));
+    EXPECT_FALSE(Enabled(commands::CommandId::JsonAddMember, inArray));
 }
 
 // The line-number switch is a preference, like the statistics switch: it
