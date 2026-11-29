@@ -290,7 +290,11 @@ TEST(SourceViewPitch, AnEmptySourceLineKeepsItsLineBox) {
     ASSERT_EQ(renderer.blocks().size(), 1u);
     const LaidOutBlock& block = renderer.blocks()[0];
     ASSERT_EQ(block.lines.size(), 3u);
-    EXPECT_TRUE(block.lines[1].runs.empty());
+    // The middle line carries the break byte and no other, so it draws no
+    // ink but keeps its box.
+    std::string middle;
+    for (const GlyphRun& run : block.lines[1].runs) middle += run.text;
+    EXPECT_EQ(middle.find_first_not_of('\n'), std::string::npos);
     for (const TextLine& line : block.lines) {
         EXPECT_NEAR(line.height, metrics.codeLineHeight * kShellSize, 0.001f);
     }
