@@ -250,6 +250,7 @@ bool OpenExternalUrl(const std::string& url) {
 - (void)toggleSourceView:(id)sender;
 - (void)toggleOutline:(id)sender;
 - (void)toggleUsageStatistics:(id)sender;
+- (void)toggleLineNumbers:(id)sender;
 - (void)toggleWrap:(id)sender;
 - (void)toggleTheme:(id)sender;
 - (void)applyThemeMode;
@@ -2835,6 +2836,10 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     (void)sender;
     [self OnToggleUsageStatistics];
 }
+- (void)toggleLineNumbers:(id)sender {
+    (void)sender;
+    [self OnToggleLineNumbers];
+}
 - (void)toggleWrap:(id)sender { (void)sender; [self OnToggleWrap]; }
 // The appearance. The system is adopted by default; choosing Light or
 // Dark pins the app and survives a restart, and the item is the same
@@ -3073,6 +3078,14 @@ static std::string OcrPdfPage(void* data, const std::string& path,
         // window reads the same field when it opens, so the checkbox and
         // this item cannot disagree.
         [item setState:(settings_.settings().analyticsEnabled
+                            ? NSControlStateValueOn
+                            : NSControlStateValueOff)];
+        return [self canRunAction:action context:context];
+    }
+    if (action == @selector(toggleLineNumbers:)) {
+        // The stored choice is the state the item shows, and the
+        // settings window checkbox reads the same field.
+        [item setState:(settings_.settings().documentLineNumbers
                             ? NSControlStateValueOn
                             : NSControlStateValueOff)];
         return [self canRunAction:action context:context];
@@ -3917,6 +3930,18 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     settings_.Save();
 }
 
+// The line-number switch for the rendered document. It is the same
+// stored field the View menu item flips, and the settings file is
+// written the moment it changes.
+- (BOOL)settingsDocumentLineNumbers {
+    return settings_.settings().documentLineNumbers ? YES : NO;
+}
+
+- (void)applyDocumentLineNumbers:(BOOL)enabled {
+    settings_.settings().documentLineNumbers = enabled != NO;
+    settings_.Save();
+}
+
 // The command behind a toolbar item, by the identifier the toolbar gave
 // it. Null for an item with no command row (the sidebar toggle reads the
 // pane, not a document). An if chain rather than a table: this file is
@@ -4150,6 +4175,15 @@ static const commands::CommandSpec* ToolbarCommand(NSString* identifier) {
 - (void)OnToggleUsageStatistics {
     settings_.settings().analyticsEnabled =
         !settings_.settings().analyticsEnabled;
+    settings_.Save();
+}
+
+// The line numbers in the rendered document, the same stored field the
+// settings window checkbox edits. The source view has no setting and
+// keeps its numbers either way.
+- (void)OnToggleLineNumbers {
+    settings_.settings().documentLineNumbers =
+        !settings_.settings().documentLineNumbers;
     settings_.Save();
 }
 

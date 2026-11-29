@@ -221,8 +221,10 @@ const Requirements& RequirementsOf(CommandId id) {
     case CommandId::TabBar:
         // These are available on every surface: an empty page on the
         // welcome screen is exactly where a glare hurts most, and the
-        // statistics switch is a preference that never needs a document.
+        // statistics and line-number switches are preferences that never
+        // need a document.
     case CommandId::UsageStatistics:
+    case CommandId::LineNumbers:
     case CommandId::Theme:
         return kAlways;
 

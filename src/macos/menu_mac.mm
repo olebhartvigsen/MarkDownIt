@@ -241,6 +241,7 @@ NSMenu* BuildMainMenu() {
              {"Edit Mode", @selector(editMode:)},
              {"Outline", @selector(toggleOutline:)},
              {"Usage Statistics", @selector(toggleUsageStatistics:)},
+             {"Line Numbers", @selector(toggleLineNumbers:)},
              {"Dark Mode", @selector(toggleTheme:)},
              {"Home", @selector(showRecents:)},
              {"Show Tab Bar", @selector(toggleTabBar:)},

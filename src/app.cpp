@@ -6405,6 +6405,18 @@ void AppWindow::ToggleUsageStatistics() {
             UI_INVALIDATIONS_PROPERTY, &UI_PKEY_BooleanValue);
 }
 
+// Line numbers in the rendered document, the same stored field the mac
+// checkbox writes (DocumentLineNumbers in the registry). It is off by
+// default, so the ribbon reflects the setting and nothing else; the
+// source view keeps its numbers either way.
+void AppWindow::ToggleLineNumbers() {
+    settings_.documentLineNumbers = !settings_.documentLineNumbers;
+    SaveSettings(settings_);
+    if (g_pRibbonFramework)
+        g_pRibbonFramework->InvalidateUICommand(IDC_CMD_LINE_NUMBERS,
+            UI_INVALIDATIONS_PROPERTY, &UI_PKEY_BooleanValue);
+}
+
 void AppWindow::NavigateToHeading(uint32_t offset) {
     // The OpenLink anchor precedent (walk + BlockForOffset +
     // StartSpring), composed into the outline jump. Both modes scroll

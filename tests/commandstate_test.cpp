@@ -418,3 +418,19 @@ TEST(CommandState, FromDocumentReadsJsonFileKind) {
     EXPECT_TRUE(Enabled(commands::CommandId::OpenInJsonEditor, jctx));
     EXPECT_FALSE(Enabled(commands::CommandId::Bold, jctx));
 }
+
+// The line-number switch is a preference, like the statistics switch: it
+// can act on every surface, including the welcome screen, because the
+// setting is not a property of a document. The source view keeps its own
+// numbers either way.
+TEST(CommandState, TheLineNumberSwitchIsAlwaysAvailable) {
+    commands::Context welcome;
+    EXPECT_TRUE(welcome.welcome);
+    EXPECT_TRUE(Enabled(commands::CommandId::LineNumbers, welcome));
+
+    commands::Context reading = Reading();
+    EXPECT_TRUE(Enabled(commands::CommandId::LineNumbers, reading));
+
+    commands::Context editing = Editing();
+    EXPECT_TRUE(Enabled(commands::CommandId::LineNumbers, editing));
+}

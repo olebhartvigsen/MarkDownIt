@@ -152,6 +152,7 @@ ribbon command needs a row here or a row in the next section.
 | cmdInsertTable | insertTable |
 | cmdItalic | toggleItalic |
 | cmdLink | toggleLink |
+| cmdLineNumbers | toggleLineNumbers |
 | cmdMark | toggleMark |
 | cmdNew | newDocument |
 | cmdNumbering | toggleNumbering |
@@ -179,11 +180,13 @@ ribbon command needs a row here or a row in the next section.
 | cmdZoomIn | zoomIn |
 | cmdZoomOut | zoomOut |
 
-`cmdUsageStatistics` is the one preference command the mac carries twice:
+`cmdUsageStatistics` and `cmdLineNumbers` are the preference commands the
+mac carries twice:
 Windows has no settings dialog, so it is a ribbon toggle in the View
 group there, while macOS has both the View-menu item and the checkbox in
 the settings window. Both mac surfaces edit the same stored field, so
-they cannot disagree.
+they cannot disagree. The same shape carries the line-number switch, and
+the two ports store it as one shared field.
 
 ## Commands without a mac counterpart
 

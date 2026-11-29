@@ -77,6 +77,12 @@ public:
     void ToggleUsageStatistics();
     bool AnalyticsEnabled() const { return settings_.analyticsEnabled; }
 
+    // Line numbers in the normal document view. Off by default; the
+    // toggle flips the shared setting, writes it and repaints the ribbon
+    // button. The source view ignores it and always numbers its lines.
+    void ToggleLineNumbers();
+    bool DocumentLineNumbers() const { return settings_.documentLineNumbers; }
+
     // The appearance. System follows the OS and is the default; Light and
     // Dark are the user's own choice and outrank the OS until System is
     // chosen again. The switch is presentation only: it repaints, and it

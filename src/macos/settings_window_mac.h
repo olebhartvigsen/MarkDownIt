@@ -26,6 +26,13 @@
 // Stores the analytics choice and writes the settings file.
 - (void)applyAnalyticsEnabled:(BOOL)enabled;
 
+// Whether the normal document view draws line numbers.
+- (BOOL)settingsDocumentLineNumbers;
+
+// Stores the line-number choice and writes the settings file. The
+// source view is not affected: it always numbers its lines.
+- (void)applyDocumentLineNumbers:(BOOL)enabled;
+
 @end
 
 // The settings window controller. One instance, kept by the delegate.

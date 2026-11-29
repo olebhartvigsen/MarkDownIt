@@ -228,6 +228,24 @@
         <Image Source="icons/about_16.png" MinDPI="96"/>
       </Command.SmallImages>
     </Command>
+    <Command Name="cmdLineNumbers" Symbol="IDC_CMD_LINE_NUMBERS" Id="10609">
+      <Command.LabelTitle>
+        <String>Line numbers</String>
+      </Command.LabelTitle>
+      <Command.TooltipTitle>
+        <String>Show line numbers in the document</String>
+      </Command.TooltipTitle>
+      <Command.TooltipDescription>
+        <String>Number every source line left of the text in the normal document view. Off by default; the source view always shows its numbers.</String>
+      </Command.TooltipDescription>
+      <Command.LargeImages>
+        <Image Source="icons/numbering_32.png" MinDPI="96"/>
+        <Image Source="icons/numbering_64.png" MinDPI="192"/>
+      </Command.LargeImages>
+      <Command.SmallImages>
+        <Image Source="icons/numbering_16.png" MinDPI="96"/>
+      </Command.SmallImages>
+    </Command>
     <Command Name="cmdTheme" Symbol="IDC_CMD_THEME" Id="10607">
       <Command.LabelTitle>
         <String>Theme</String>
@@ -912,12 +930,13 @@
             <Button CommandName="cmdUndo" />
             <Button CommandName="cmdRedo" />
           </Group>
-          <Group CommandName="cmdGroupView" SizeDefinition="SixButtons">
+          <Group CommandName="cmdGroupView" SizeDefinition="SevenButtons">
             <Button CommandName="cmdZoomIn" />
             <Button CommandName="cmdZoomOut" />
             <ToggleButton CommandName="cmdWrap" />
             <ToggleButton CommandName="cmdOutline" />
             <ToggleButton CommandName="cmdUsageStatistics" />
+            <ToggleButton CommandName="cmdLineNumbers" />
             <ToggleButton CommandName="cmdTheme" />
           </Group>
           <Group CommandName="cmdGroupFind" SizeDefinition="OneButton">

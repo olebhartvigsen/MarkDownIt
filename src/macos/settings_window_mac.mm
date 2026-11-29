@@ -11,13 +11,14 @@
     id<MacSettingsHost> host_;
     NSButton* outlineCheckbox_;
     NSButton* analyticsCheckbox_;
+    NSButton* lineNumbersCheckbox_;
 }
 
 - (instancetype)initWithHost:(id<MacSettingsHost>)host {
     // A settings window does not resize, so the style mask carries
     // only the title and the close button.
     NSWindow* window = [[NSWindow alloc]
-        initWithContentRect:NSMakeRect(0, 0, 380, 130)
+        initWithContentRect:NSMakeRect(0, 0, 380, 160)
                   styleMask:(NSWindowStyleMaskTitled |
                              NSWindowStyleMaskClosable)
                     backing:NSBackingStoreBuffered
@@ -30,10 +31,10 @@
     [window setTitle:macstrings::kSettingsWindowTitle];
     [window setReleasedWhenClosed:NO];
 
-    // The rows: a section header, the outline switch and the analytics
-    // switch. The document width row is gone on purpose: the pane always
-    // fits the window with the margin the padding leaves, so there is
-    // nothing to set.
+    // The rows: a section header, the outline switch, the line-number
+    // switch and the analytics switch. The document width row is gone
+    // on purpose: the pane always fits the window with the margin the
+    // padding leaves, so there is nothing to set.
     NSTextField* section =
         [NSTextField labelWithString:macstrings::kSettingsViewSection];
     [section setFont:[NSFont systemFontOfSize:0
@@ -43,6 +44,11 @@
                                             target:self
                                             action:@selector(outlineChanged:)];
 
+    lineNumbersCheckbox_ =
+        [NSButton checkboxWithTitle:macstrings::kSettingsLineNumbersLabel
+                             target:self
+                             action:@selector(lineNumbersChanged:)];
+
     analyticsCheckbox_ =
         [NSButton checkboxWithTitle:macstrings::kSettingsAnalyticsLabel
                              target:self
@@ -50,6 +56,7 @@
 
     NSStackView* stack =
         [NSStackView stackViewWithViews:@[ section, outlineCheckbox_,
+                                           lineNumbersCheckbox_,
                                            analyticsCheckbox_ ]];
     [stack setOrientation:NSUserInterfaceLayoutOrientationVertical];
     [stack setAlignment:NSLayoutAttributeLeading];
@@ -61,7 +68,7 @@
     // spacing.
     NSSize fit = [stack fittingSize];
     if (fit.width < 240.0 || fit.height < 100.0) {
-        fit = NSMakeSize(380.0, 130.0);
+        fit = NSMakeSize(380.0, 160.0);
     }
     [window setContentSize:fit];
     return self;
@@ -74,6 +81,9 @@
     [outlineCheckbox_
         setState:[host_ settingsOutlineVisible] ? NSControlStateValueOn
                                                 : NSControlStateValueOff];
+    [lineNumbersCheckbox_
+        setState:[host_ settingsDocumentLineNumbers] ? NSControlStateValueOn
+                                                     : NSControlStateValueOff];
     [analyticsCheckbox_
         setState:[host_ settingsAnalyticsEnabled] ? NSControlStateValueOn
                                                   : NSControlStateValueOff];
@@ -89,6 +99,14 @@
     (void)sender;
     [host_ applyOutlineVisible:[outlineCheckbox_ state] ==
                                NSControlStateValueOn];
+}
+
+// The line-number row: the checkbox state is the stored choice, and the
+// app writes the settings file when it changes.
+- (void)lineNumbersChanged:(id)sender {
+    (void)sender;
+    [host_ applyDocumentLineNumbers:[lineNumbersCheckbox_ state] ==
+                                    NSControlStateValueOn];
 }
 
 // The analytics row: the checkbox state is the stored choice, and the

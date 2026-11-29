@@ -50,6 +50,10 @@ enum class CommandId : uint8_t {
     // outline toggle: Windows has no settings dialog, so the ribbon is
     // where a Windows reader turns the statistics off.
     UsageStatistics,
+    // Line numbers in the normal document view. A preference like the
+    // one above: both surfaces show it, and the source view keeps its
+    // numbers whatever it says.
+    LineNumbers,
     ZoomIn, ZoomOut, ZoomReset, ViewRecent, Share, TabBar, WidthMenu, Theme,
     WidthStandard, Width960, Width1600, WidthFull,
     // Find.
@@ -223,6 +227,12 @@ inline constexpr CommandSpec kCommands[] = {
     // key: nobody turns statistics off often enough to want one.
     {CommandId::UsageStatistics, "Usage statistics", "cmdUsageStatistics",
      10608, "toggleUsageStatistics:", false, NoWin, NoMac},
+    // Line numbers in the rendered document, a View group toggle on
+    // Windows and a View menu item plus a settings window checkbox on
+    // the mac, the same pair the statistics switch carries. No key: a
+    // preference that changes nothing until the reader asks for it.
+    {CommandId::LineNumbers, "Line numbers", "cmdLineNumbers", 10609,
+     "toggleLineNumbers:", false, NoWin, NoMac},
     // The appearance toggle. A toggle has two states, so it moves between
     // Light and Dark; System is a settings choice, not a third stop. On
     // Windows the ribbon button carries it, on macOS the View menu item.
