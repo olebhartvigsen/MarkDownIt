@@ -237,6 +237,19 @@ public:
     }
     bool inSourceMode() const { return sourceMode_; }
 
+    // Line numbers in the normal document view: one setting, off by
+    // default, so a rendered document looks exactly as it does without
+    // it. When it is on the shared gutter draws one number per source
+    // line left of the text, with the column's width taken from the
+    // buffer's largest line number. The source view ignores the switch
+    // and always numbers its lines.
+    void SetDocumentLineNumbers(bool on) {
+        if (documentLineNumbers_ == on) return;
+        documentLineNumbers_ = on;
+        ++themeEpoch_;
+    }
+    bool documentLineNumbers() const { return documentLineNumbers_; }
+
     // The theme. The mac theme variant supplies macOS font names, the
     // shared one supplies the spacing.
     void SetTheme(const LayoutMetrics& metrics, const Palette& palette) {
@@ -533,6 +546,15 @@ private:
     // The numbers of the source view's column, above its text.
     void PaintSourceLineNumbers(float scrollOffset);
 
+    // One mark per source line the rendered document draws, read from
+    // the display list's per line source spans. Called when the
+    // line-number setting is on.
+    void BuildDocumentLineMarks();
+
+    // The numbers of the rendered document's column, when the setting
+    // is on, painted left of the text.
+    void PaintDocumentLineNumbers(float scrollOffset);
+
     // The mermaid layout of a block, with flowcharts laid out again
     // through the diagram text engine and cached by source and zoom,
     // the way the Windows renderer does it with DirectWrite.
@@ -781,6 +803,13 @@ private:
     linegutter::Metrics sourceGutter_;
     LayoutMetrics sourceGutterMetrics_{};
     std::vector<linegutter::Mark> sourceMarks_;
+    // The line-number column of the normal document view when the
+    // setting is on: the same metrics and marks the source view keeps,
+    // measured from the buffer and painted left of the text column.
+    bool documentLineNumbers_ = false;
+    linegutter::Metrics documentGutter_;
+    LayoutMetrics documentGutterMetrics_{};
+    std::vector<linegutter::Mark> documentMarks_;
     // The numbers drawn by the last layout, the QA walk's count: the
     // source view's column, or the CSV and JSON tables' columns.
     uint32_t lineNumbersDrawn_ = 0;

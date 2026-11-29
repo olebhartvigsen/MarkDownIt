@@ -116,10 +116,13 @@ The owner settled how the column is exposed, after the wiring above:
   document must render exactly as it does today, proven by the capture
   states.
 
-Status: not implemented. It lands as its own commit after the wiring,
-with tests for the default-off read, the absent-value read, and the
-gutter appearing when the value is on. Nothing in this plan depends on
-it: the source view and a CSV table show their numbers either way.
+Status: done, in three commits. The first stores the shared field on
+both ports, the second adds the checkbox and the command rows on both
+surfaces, and the third draws the column in the normal document view
+when the value is on. Tests cover the default-off read, the absent-value
+read, the stored-on read, and the column itself. Nothing in this plan
+depends on it: the source view and a CSV table show their numbers either
+way.
 
 ## Work left
 
@@ -140,4 +143,11 @@ it: the source view and a CSV table show their numbers either way.
    walk logs the source view's line count and the CSV table's row count
    with its first and last source line, and both smoke scripts assert
    them the way they assert the csv-find and json-find match counts.
-4. The setting for the rendered document (above) is the one piece left.
+4. Done. The setting for the rendered document (above) is a shared
+   field, `AppSettings::documentLineNumbers`, stored as
+   `DocumentLineNumbers` in the registry and `documentLineNumbers` in the
+   JSON file, off by default. When it is on, `DocumentRenderer::Measure`
+   narrows the text column by the shared gutter's width and
+   `BuildDocumentLineMarks` numbers every source line the display list
+   draws, from each line's own source span. With it off the frame is the
+   frame it was, and capture parity holds without a tolerance change.

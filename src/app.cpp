@@ -618,6 +618,7 @@ void AppWindow::EnsureRenderer() {
     renderer_.SetD2DDeviceContext5(d2d_ctx5_);
     layout_cache_.SetSourceText(&buffer_.Text());
     renderer_.SetSourceText(&buffer_.Text());
+    renderer_.SetDocumentLineNumbers(settings_.documentLineNumbers);
 }
 
 void AppWindow::InitEditor() {
@@ -2943,6 +2944,7 @@ void AppWindow::OnCreate(HWND hwnd) {
 
     // Load settings FIRST; LoadSampleDoc (below) needs recentFiles.
     settings_ = LoadSettings();
+    renderer_.SetDocumentLineNumbers(settings_.documentLineNumbers);
 
     // The one app_start event of this launch, off the startup path. The
     // transport blocks for up to two seconds on a bad network, so it runs on
@@ -6412,6 +6414,9 @@ void AppWindow::ToggleUsageStatistics() {
 void AppWindow::ToggleLineNumbers() {
     settings_.documentLineNumbers = !settings_.documentLineNumbers;
     SaveSettings(settings_);
+    renderer_.SetDocumentLineNumbers(settings_.documentLineNumbers);
+    UpdateScrollInfo();
+    Repaint();
     if (g_pRibbonFramework)
         g_pRibbonFramework->InvalidateUICommand(IDC_CMD_LINE_NUMBERS,
             UI_INVALIDATIONS_PROPERTY, &UI_PKEY_BooleanValue);

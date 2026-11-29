@@ -2493,3 +2493,163 @@ TEST(DocumentRenderer, KeepsTheThemePadAtEveryWidthWhenTold) {
     EXPECT_NEAR(renderer.blocks()[0].x, kPadX, 0.01f);
     EXPECT_NEAR(renderer.contentWidth(), 500.0f - 2.0f * kPadX, 0.01f);
 }
+
+namespace {
+
+bool IsAllDigits(const std::string& text) {
+    if (text.empty()) return false;
+    for (const char c : text) {
+        if (c < '0' || c > '9') return false;
+    }
+    return true;
+}
+
+}  // namespace
+
+// The line-number setting is off by default, so a rendered document is
+// exactly the frame it was before the setting existed: the text column
+// keeps its own place and no number is painted. The toggle also leaves
+// no residue, because turning it on and off again restores the frame.
+TEST(DocumentRenderer, TheLineNumberSettingIsOffByDefault) {
+    const std::string source = "# Head\n\none\n\ntwo\n";
+    Document doc;
+    ASSERT_TRUE(ParseMarkdown(source, doc));
+
+    FakeEngine engine;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(BaseMetrics(), BasePalette());
+    renderer.SetSourceText(&source);
+
+    EXPECT_FALSE(renderer.documentLineNumbers());
+    renderer.Measure(doc, 1400.0f);
+    ASSERT_TRUE(!renderer.blocks().empty());
+    const float offX = renderer.blocks()[0].x;
+    const float offWidth = renderer.blocks()[0].width;
+    // The reading column sits where FollowsTheWindowWidth puts it.
+    EXPECT_NEAR(offX, BaseMetrics().padX, 0.01f);
+    EXPECT_EQ(renderer.LineNumbersDrawn(), 0u);
+
+    // On and off again: the same column, the same count.
+    renderer.SetDocumentLineNumbers(true);
+    renderer.Measure(doc, 1400.0f);
+    EXPECT_TRUE(renderer.LineNumbersDrawn() > 0u);
+    renderer.SetDocumentLineNumbers(false);
+    renderer.Measure(doc, 1400.0f);
+    EXPECT_NEAR(renderer.blocks()[0].x, offX, 0.01f);
+    EXPECT_NEAR(renderer.blocks()[0].width, offWidth, 0.01f);
+    EXPECT_EQ(renderer.LineNumbersDrawn(), 0u);
+}
+
+// With the setting on, the shared gutter draws in the normal document
+// view too: one number per source line the document draws, at the line
+// it starts on. A blank source line has no row to sit on, and a wrapped
+// line keeps a single number, so the numbers are source lines rather
+// than display indices.
+TEST(DocumentRenderer, TheSettingNumbersEveryDrawnSourceLine) {
+    const std::string source = "# Head\n\none\n\ntwo\n";
+    Document doc;
+    ASSERT_TRUE(ParseMarkdown(source, doc));
+
+    FakeEngine engine;
+    RecordingTarget target;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(BaseMetrics(), BasePalette());
+    renderer.SetSourceText(&source);
+    renderer.SetDocumentLineNumbers(true);
+    renderer.SetRenderTarget(&target);
+    renderer.Measure(doc, 1400.0f);
+    renderer.Render(doc, 0.0f);
+
+    ASSERT_TRUE(!renderer.blocks().empty());
+    const LaidOutBlock& head = renderer.blocks()[0];
+    // The column is the shared one, measured from the buffer's largest
+    // line number in the code face, and the text starts after it.
+    const linegutter::Metrics gutter = linegutter::Measure(
+        5, BaseMetrics(), &engine, 1.0f);
+    EXPECT_TRUE(gutter.width > 0.0f);
+    EXPECT_NEAR(head.x, BaseMetrics().padX + gutter.width, 0.01f);
+    EXPECT_NEAR(renderer.contentWidth(),
+                (1400.0f - 2.0f * BaseMetrics().padX) - gutter.width, 0.01f);
+
+    // Three drawn source lines: the heading, and the two paragraphs on
+    // lines 3 and 5. The blank lines draw no row and get no number.
+    EXPECT_EQ(renderer.LineNumbersDrawn(), 3u);
+    int numbers = 0;
+    const char* expected[] = {"1", "3", "5"};
+    for (const RecordingTarget::Text& drawn : target.texts) {
+        if (!IsAllDigits(drawn.text)) continue;
+        bool matches = false;
+        for (const char* want : expected) {
+            if (drawn.text == want) matches = true;
+        }
+        EXPECT_TRUE(matches);
+        // Every number sits left of the text column and on a row's own
+        // baseline, the same rule the source view follows.
+        EXPECT_LT(drawn.x, head.x);
+        bool onLineBaseline = false;
+        for (const RecordingTarget::Text& other : target.texts) {
+            if (IsAllDigits(other.text)) continue;
+            if (other.baseline == drawn.baseline) onLineBaseline = true;
+        }
+        EXPECT_TRUE(onLineBaseline);
+        ++numbers;
+    }
+    EXPECT_EQ(numbers, 3);
+}
+
+// A wrapped continuation belongs to the source line above it, so one
+// long source line wrapped over several display rows keeps one number.
+TEST(DocumentRenderer, AWrappedLineKeepsOneNumber) {
+    const std::string source =
+        "A single source line long enough that the narrow column wraps it "
+        "over several display rows without ever reaching a break.\n";
+    Document doc;
+    ASSERT_TRUE(ParseMarkdown(source, doc));
+
+    FakeEngine engine;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(BaseMetrics(), BasePalette());
+    renderer.SetSourceText(&source);
+    renderer.SetDocumentLineNumbers(true);
+    renderer.Measure(doc, 260.0f);
+
+    EXPECT_EQ(renderer.LineNumbersDrawn(), 1u);
+}
+
+// The column is display only. A press in it is a press left of the text,
+// the Word style line selection, and a selection never reaches into it.
+TEST(DocumentRenderer, TheDocumentGutterIsOutsideTheText) {
+    const std::string source = "# Head\n\none\n\ntwo\n";
+    Document doc;
+    ASSERT_TRUE(ParseMarkdown(source, doc));
+
+    FakeEngine engine;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(BaseMetrics(), BasePalette());
+    renderer.SetSourceText(&source);
+    renderer.SetDocumentLineNumbers(true);
+    renderer.Measure(doc, 1400.0f);
+
+    ASSERT_TRUE(!renderer.blocks().empty());
+    const LaidOutBlock& head = renderer.blocks()[0];
+    const float y = head.y + head.lines[0].height * 0.5f;
+    // On the text's own left edge there is a caret; three points into
+    // the column there is none, so the shell keeps the line selection.
+    EXPECT_NE(renderer.HitTestPoint(head.x + 0.5f, y), UINT32_MAX);
+    EXPECT_EQ(renderer.HitTestPoint(head.x - 3.0f, y), UINT32_MAX);
+    uint32_t lineStart = 0;
+    uint32_t lineEnd = 0;
+    EXPECT_TRUE(renderer.LineRangeAtPoint(head.x - 3.0f, y, &lineStart,
+                                          &lineEnd));
+
+    const std::vector<Rect> rects =
+        renderer.SelectionRects(0, static_cast<uint32_t>(source.size()));
+    ASSERT_TRUE(!rects.empty());
+    for (const Rect& rect : rects) {
+        EXPECT_GE(rect.x, head.x - 0.01f);
+    }
+}

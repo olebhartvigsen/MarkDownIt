@@ -162,6 +162,12 @@ public:
         frame_.SetSourceText(src);
     }
 
+    // Line numbers in the normal document view, the shared setting.
+    // Off by default; the source view keeps its own numbers either way.
+    void SetDocumentLineNumbers(bool on) {
+        frame_.SetDocumentLineNumbers(on);
+    }
+
     // The directory holding the open .md file, so a relative image or
     // SVG path resolves next to the document instead of against the
     // process's working directory. Empty for a new, unsaved document,

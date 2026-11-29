@@ -252,6 +252,15 @@ void ContentView::SetScrollOffset(float offset) {
     scrollOffset_ = offset;
 }
 
+// Line numbers in the normal document view, the shared setting. The
+// column narrows the text, so the document is laid out again and the
+// view redrawn; off is the default and leaves the frame as it was.
+void ContentView::SetDocumentLineNumbers(bool on) {
+    renderer_.SetDocumentLineNumbers(on);
+    Relayout();
+    Invalidate();
+}
+
 void ContentView::Relayout() {
     if (!app_) return;
 

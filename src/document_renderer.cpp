@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <set>
 #include <utility>
 #include <variant>
 
@@ -390,6 +391,36 @@ float DocumentRenderer::Measure(const Document& doc, float widthDip) {
     }
     originX_ = wrap_ ? (widthDip - contentWidth_) * 0.5f : pad;
 
+    // The line-number column of the normal document view, when the
+    // setting asks for it. It is the same shared column the source view
+    // and a data table draw: measured once from the buffer's largest
+    // line number, in the code face, at the shell's zoom. The text
+    // column narrows by its width and the column and the text together
+    // stay where the text column sat. A JSON tree or a CSV table
+    // already draws its own numbers, so the switch adds nothing there.
+    documentGutter_ = linegutter::Metrics{};
+    documentMarks_.clear();
+    if (documentLineNumbers_ && sourceText_ && !doc.lineNumbers &&
+        !standaloneSvg_) {
+        uint32_t maxLine = 1;
+        for (const char c : *sourceText_) {
+            if (c == '\n') ++maxLine;
+        }
+        LayoutMetrics gutterMetrics = metrics_;
+        gutterMetrics.codeFontSize = metrics_.codeFontSize * zoom_;
+        const linegutter::Metrics gutter =
+            linegutter::Measure(maxLine, gutterMetrics, engine_, zoom_);
+        if (gutter.width > 0.0f) {
+            documentGutter_ = gutter;
+            documentGutterMetrics_ = gutterMetrics;
+            contentWidth_ -= gutter.width;
+            if (contentWidth_ < 1.0f) contentWidth_ = 1.0f;
+            originX_ = wrap_ ? (widthDip - (contentWidth_ + gutter.width)) *
+                                   0.5f
+                             : pad + gutter.width;
+        }
+    }
+
     float y = metrics_.padTop;
 
     // The source view (find guide 4) lays the raw buffer out
@@ -471,6 +502,15 @@ float DocumentRenderer::Measure(const Document& doc, float widthDip) {
     blocks_.reserve(laid.blocks.size());
     for (const layout::LaidBlock& lb : laid.blocks) {
         AppendBlockFromLaid(doc, lb);
+    }
+
+    // The rendered document's numbers, when the setting is on: one per
+    // source line the display list draws, read from the same list the
+    // frame paints. The count is the QA walk's proof the column is
+    // there.
+    if (documentGutter_.width > 0.0f) {
+        BuildDocumentLineMarks();
+        lineNumbersDrawn_ = static_cast<uint32_t>(documentMarks_.size());
     }
 
     // The caret's record of the same pass: one entry per drawn block and
@@ -835,6 +875,68 @@ void DocumentRenderer::PaintSourceLineNumbers(float scrollOffset) {
     // own x already carries, and scrolls with the page exactly as the
     // glyphs beside it do.
     platform::OffsetTarget shifted(target_, originX_, -scrollOffset);
+    display::Play(numbers, &shifted);
+}
+
+// One mark per source line the rendered document draws, at the first
+// display line that draws it. The display list's text items carry the
+// source span each line draws, so the number is the source line of that
+// span's first byte: a soft break starts a new number, a wrapped
+// continuation and a second cell on the same source line keep none.
+void DocumentRenderer::BuildDocumentLineMarks() {
+    documentMarks_.clear();
+    if (!sourceText_ || documentGutter_.width <= 0.0f) return;
+
+    const std::string& source = *sourceText_;
+    uint32_t line = 1;
+    size_t scanned = 0;
+    std::set<uint32_t> seen;
+    for (const display::Item& item : displayList_.items) {
+        const display::Text* text = std::get_if<display::Text>(&item);
+        if (!text || text->srcLength == 0) continue;
+        uint32_t offset = text->srcOffset;
+        if (!text->runSpans.empty() && text->runSpans.front().length > 0) {
+            offset = text->runSpans.front().offset;
+        }
+        if (offset > source.size()) continue;
+        // Items arrive in reading order, so the scan resumes where the
+        // last one stopped. The rare item that points backwards counts
+        // again from the top rather than guessing.
+        if (offset < scanned) {
+            line = 1;
+            scanned = 0;
+        }
+        while (scanned < offset) {
+            if (source[scanned] == '\n') ++line;
+            ++scanned;
+        }
+        if (!seen.insert(line).second) continue;
+
+        linegutter::Mark mark;
+        mark.line = line;
+        // The display list is in column coordinates; the marks carry the
+        // document's own, which the frame's top padding opens.
+        mark.top = metrics_.padTop + text->top;
+        mark.height = text->line.height;
+        mark.ascent = text->line.ascent;
+        documentMarks_.push_back(mark);
+    }
+}
+
+// The numbers of the rendered document, right aligned in the column left
+// of the text. They are painted, never laid out as blocks: they carry no
+// source bytes, so the caret, the selection and Find cannot reach them.
+void DocumentRenderer::PaintDocumentLineNumbers(float scrollOffset) {
+    if (documentMarks_.empty() || documentGutter_.width <= 0.0f) return;
+    display::DisplayList numbers;
+    linegutter::Append(documentGutter_, documentMarks_, documentGutterMetrics_,
+                       palette_, engine_, &numbers);
+    if (numbers.items.empty()) return;
+    // The marks carry document tops, and the column sits left of the
+    // text column's own left edge, so the translate is the column's
+    // left edge and the scroll alone.
+    platform::OffsetTarget shifted(target_, originX_ - documentGutter_.width,
+                                   -scrollOffset);
     display::Play(numbers, &shifted);
 }
 
@@ -1271,6 +1373,12 @@ void DocumentRenderer::Render(const Document& doc, float scrollOffset,
             return ImageHandleFor(item);
         },
         [&] { PaintOverlays(scrollOffset); });
+
+    // The rendered document's line numbers, when the setting is on,
+    // painted left of the text after the words. They are not text the
+    // page owns, so they never enter the replay, the selection, the
+    // caret records or Find's matches.
+    PaintDocumentLineNumbers(scrollOffset);
 
     // The picture links were recorded at the block's own x. The view asks
     // in the space the frame painted, which the horizontal scroll moved,

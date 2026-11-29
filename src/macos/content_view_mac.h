@@ -36,6 +36,12 @@ public:
     // The document changed, so the layout is stale.
     void OnDocumentChanged();
 
+    // Line numbers in the normal document view, the shared setting.
+    // Off by default; the source view keeps its own numbers either way.
+    // A change lays the document out again, because the column narrows
+    // the text.
+    void SetDocumentLineNumbers(bool on);
+
     // Sets the files the welcome screen shows.
     void SetWelcomeFiles(const std::vector<RecentFile>& files);
 

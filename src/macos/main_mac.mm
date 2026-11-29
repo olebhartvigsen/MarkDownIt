@@ -337,6 +337,10 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     // list, on top of what the reader already had. One double click in
     // the Finder emptied the list that way.
     settings_.Load();
+    // The document line numbers are a stored setting, so the frame gets
+    // it before the first document is laid out. Off is the default.
+    content_->SetDocumentLineNumbers(
+        settings_.settings().documentLineNumbers);
 
     // The one app_start event of this launch. The setting is read now,
     // because this is the last point before the window exists where nothing
@@ -3940,6 +3944,10 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 - (void)applyDocumentLineNumbers:(BOOL)enabled {
     settings_.settings().documentLineNumbers = enabled != NO;
     settings_.Save();
+    if (content_) {
+        content_->SetDocumentLineNumbers(
+            settings_.settings().documentLineNumbers);
+    }
 }
 
 // The command behind a toolbar item, by the identifier the toolbar gave
@@ -4185,6 +4193,10 @@ static const commands::CommandSpec* ToolbarCommand(NSString* identifier) {
     settings_.settings().documentLineNumbers =
         !settings_.settings().documentLineNumbers;
     settings_.Save();
+    if (content_) {
+        content_->SetDocumentLineNumbers(
+            settings_.settings().documentLineNumbers);
+    }
 }
 
 - (void)OnToggleMark {
