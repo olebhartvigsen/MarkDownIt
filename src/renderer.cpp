@@ -1,7 +1,6 @@
 #include "renderer.h"
 
 #include "windows/image_source_win.h"
-#include "windows/qa_trace_win.h"
 #include "windows/svg_raster_win.h"
 #include "blocktext.h"
 #include "itemspans.h"
@@ -2355,24 +2354,6 @@ float Renderer::MeasureSourceView(const std::string& src, float widthDip,
     if (!engine_ || !frameAdapters_) return 0.0f;
     SyncFrame();
     const float height = frame_.MeasureSourceView(src, widthDip);
-    {
-        // TEMP PROBE: the numbers behind the source view's pitch.
-        char line[512];
-        const auto& blocks = frame_.blocks();
-        const float lineH = !blocks.empty() && !blocks[0].lines.empty()
-                                ? blocks[0].lines[0].height
-                                : -1.0f;
-        std::snprintf(line, sizeof line,
-                      "src probe: zoom=%.4f role=%.4f lh=%.4f width=%.1f "
-                      "lineh=%.4f basecode=%.4f baselh=%.4f nl=%d ramps=%.1f",
-                      zoom_, codeRole_.font.size, codeRole_.lineHeightEm,
-                      widthDip, lineH, BaseMetrics().codeFontSize,
-                      BaseMetrics().codeLineHeight,
-                      static_cast<int>(blocks.empty() ? 0
-                                                      : blocks[0].lines.size()),
-                      static_cast<double>(0) + frame_.zoom());
-        platform::QaTraceLine(line);
-    }
     return height + topOffsetDip;
 }
 
