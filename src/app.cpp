@@ -4092,8 +4092,10 @@ void AppWindow::QAAdvance() {
                 totalH_ = renderer_.Measure(doc_, size.width, 0.0f);
             }
             // Fold the hosts array, so one subtree is gone from the page
-            // and from everything Find may search.
-            controller_.ToggleJsonNode("/hosts");
+            // and from everything Find may search. The state is set, not
+            // flipped: json-find runs after json-tree in the same walk, and
+            // a flip would open what the state before it closed.
+            controller_.SetJsonNodeCollapsed("/hosts", true);
             OnReparseTimer();
             if (state == "json-find") {
                 ShowFindReplace(false);

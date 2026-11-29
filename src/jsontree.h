@@ -84,6 +84,12 @@ struct ViewState {
     void Toggle(const std::string& path) {
         if (collapsed.erase(path) == 0) collapsed.insert(path);
     }
+    // Set the state rather than flip it, for a caller that must land on a
+    // known shape (a QA walk that revisits the same file).
+    void SetCollapsed(const std::string& path, bool isCollapsed) {
+        if (isCollapsed) collapsed.insert(path);
+        else collapsed.erase(path);
+    }
     void Clear() { collapsed.clear(); }
     bool Empty() const { return collapsed.empty(); }
 };

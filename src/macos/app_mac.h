@@ -180,6 +180,7 @@ public:
     // the shared controller; the page is reparsed from it, which is also
     // what keeps an open Find from counting a folded node's text.
     void ToggleJsonNode(const std::string& path);
+    void SetJsonNodeCollapsed(const std::string& path, bool collapsed);
     // A filter typed by hand: the rows whose cell contains the text, case
     // aside. The empty text clears the column.
     void ApplyTableFilterText(std::size_t column, const std::string& query);

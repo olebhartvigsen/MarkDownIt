@@ -280,4 +280,10 @@ TEST(JsonTree, EveryContainerHasAFoldMarkAndFoldingRemovesItsRows) {
     Document again;
     ASSERT_TRUE(jsondoc::BuildDocument(buffer, view, &again));
     EXPECT_EQ(again.nodes.size(), static_cast<std::size_t>(3));
+    // Setting the state twice leaves it folded; a caller that revisits the
+    // same file (a QA walk) lands on the shape it asked for.
+    view.SetCollapsed("/a", true);
+    EXPECT_TRUE(view.Collapsed("/a"));
+    view.SetCollapsed("/a", false);
+    EXPECT_FALSE(view.Collapsed("/a"));
 }

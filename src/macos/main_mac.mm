@@ -1587,7 +1587,8 @@ static std::string OcrPdfPage(void* data, const std::string& path,
                     UTF8String])];
         }
         [view_ syncFrameToContent];
-        app_->ToggleJsonNode("/hosts");
+        // Set, not flip: json-find follows json-tree in the same walk.
+        app_->SetJsonNodeCollapsed("/hosts", true);
         if ([state isEqualToString:@"json-find"]) {
             app_->ShowFind(FindBarMode::Find);
             app_->findBar().model().SetSearchText(L"Viborg");

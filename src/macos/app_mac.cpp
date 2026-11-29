@@ -619,6 +619,12 @@ void App::ToggleJsonNode(const std::string& path) {
     Reparse();
 }
 
+void App::SetJsonNodeCollapsed(const std::string& path, bool collapsed) {
+    if (!controller_.InJsonDocument()) return;
+    controller_.SetJsonNodeCollapsed(path, collapsed);
+    Reparse();
+}
+
 void App::ApplyTableFilterText(std::size_t column,
                                const std::string& query) {
     if (!controller_.InTableDocument()) return;
