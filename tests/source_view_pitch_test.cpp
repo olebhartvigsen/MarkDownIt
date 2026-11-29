@@ -267,3 +267,36 @@ TEST(SourceViewPitch, TheClassBreaksABufferTheEngineLeftUnsplit) {
         EXPECT_EQ(renderer.NormalizeToRenderedCaret(at), at);
     }
 }
+
+TEST(SourceViewPitch, AnEmptySourceLineKeepsItsLineBox) {
+    // The blank line between two paragraphs is a line of the buffer. The
+    // class breaks the buffer itself, so the lone break must still get a
+    // line box: dropping it would close the gap the reader sees between
+    // paragraphs, and the two ports would stop agreeing on the pitch.
+    const std::string source = "one\n\ntwo\n";
+    const LayoutMetrics metrics = BaseMetrics();
+
+    NoBreakEngine engine;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(metrics, BasePalette());
+    renderer.SetSourceText(&source);
+    renderer.SetSourceMode(true);
+    const float kShellSize = 16.5f;
+    renderer.SetCodeRoleSize(kShellSize);
+    static const Document kEmpty;
+    renderer.Measure(kEmpty, 600.0f);
+
+    ASSERT_EQ(renderer.blocks().size(), 1u);
+    const LaidOutBlock& block = renderer.blocks()[0];
+    ASSERT_EQ(block.lines.size(), 3u);
+    EXPECT_TRUE(block.lines[1].runs.empty());
+    for (const TextLine& line : block.lines) {
+        EXPECT_NEAR(line.height, metrics.codeLineHeight * kShellSize, 0.001f);
+    }
+    size_t bytes = 0;
+    for (const TextLine& line : block.lines) {
+        for (const GlyphRun& run : line.runs) bytes += run.text.size();
+    }
+    EXPECT_EQ(bytes, source.size());
+}

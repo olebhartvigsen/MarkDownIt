@@ -723,9 +723,12 @@ std::vector<TextLine> DocumentRenderer::BreakSourceLines(
         if (pieces.empty()) break;
         std::vector<TextLine> got =
             engine_->MeasureWrapped(pieces, width, 0.0f);
-        // An engine that honours the trailing break closes one empty line
-        // after it; the source draws no line for that.
-        while (!got.empty() && got.back().runs.empty()) got.pop_back();
+        // An engine that honours the trailing break may close one empty
+        // line after it. A batch always stands for at least one source
+        // line, so an empty paragraph (a lone break) keeps its line and
+        // only the phantom after a line with text goes.
+        while (got.size() > 1 && got.back().runs.empty()) got.pop_back();
+        if (got.empty()) got.push_back(TextLine{});
         for (TextLine& line : got) out.push_back(std::move(line));
     }
     if (out.empty()) return engine_->MeasureWrapped({run}, width, 0.0f);
