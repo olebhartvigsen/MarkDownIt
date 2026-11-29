@@ -90,20 +90,54 @@ cannot hit a line number and a copy never contains one.
 - **Source view always.** No preference, no toggle, in every source
   state, including the source view of a CSV or JSON document.
 
+## Fourth owner requirement (2026-11-29): a setting for the rendered document
+
+The owner settled how the column is exposed, after the wiring above:
+
+- One setting, named for what it controls (line numbers in the normal
+  document view), default OFF, so the rendered document looks as it does
+  today unless the user asks for numbers.
+- The source view keeps its numbers ALWAYS, with no setting and no way
+  to turn them off.
+- When the setting is on, the same shared gutter draws in the normal
+  document view too, with identical rules: source lines, display only,
+  fixed width, never in the copy path, the caret offsets or Find's
+  matches.
+- Stored like the existing ones: on Windows a REG value beside
+  FileAssoc and AnalyticsEnabled, with the same read/write discipline
+  (RegQueryValueExW with a type and size check, absence means the
+  default); on macOS a JSON bool beside fileAssoc and analyticsEnabled;
+  a checkbox in the Windows View tab group and in the macOS settings
+  window, following exactly what the usage statistics toggle did.
+- One shared settings field, read by both shells; no per-platform
+  behaviour difference.
+- If the toggle would change captured pixels while it is off, that is a
+  bug in the wiring, not an expected move: with the default off the
+  document must render exactly as it does today, proven by the capture
+  states.
+
+Status: not implemented. It lands as its own commit after the wiring,
+with tests for the default-off read, the absent-value read, and the
+gutter appearing when the value is on. Nothing in this plan depends on
+it: the source view and a CSV table show their numbers either way.
+
 ## Work left
 
-1. Source view, both ports. The source view is one monospaced block, and
-   its drawing is per shell today (`src/app.cpp`, the mac content view).
-   Compute the marks from the buffer's lines in shared code
-   (`SourceLineMarks`), hand the offset to the drawing path, and let the
-   existing caret and hit test rules read the inset. This moves pixels on
-   both ports in every state that shows a source view: that is intended,
-   and the capture baseline for those states is expected to change.
-2. CSV table. `csvdoc::BuildDocument` sets `TableRow::sourceLine` from
-   the row's first field start; `LayoutTableBlock` reserves the gutter
-   and shifts `colXs[0]` by the width, and the layout dump's geometry
-   changes deliberately, so its golden is regenerated with the reason
-   recorded, not edited.
-3. Capture states: a `linenumbers` state photographing the source view of
-   the long fixture, plus the existing csv-tree states once the CSV and
-   tree gutters are in, so the walk proves the column on both ports.
+1. Done (commit 751b7fe, repaired in 438797e and 22c576e). The source
+   view draws its column in `src/document_renderer.cpp`, the one frame
+   both ports paint through, so there was no per-shell copy to change.
+   `linegutter::MarksForSourceLines` numbers a source line once, found by
+   its text in the buffer, which works whether the engine keeps or drops
+   the breaks. The existing caret and hit test rules read the inset
+   because the block's own x moved; no rule was duplicated.
+2. Done (commit 28e9d2e). `csvdoc::BuildDocument` sets
+   `TableRow::sourceLine` from the row's first field start;
+   `LayoutTableBlock` reserves the gutter, starts `colXs[0]` at the
+   column width and numbers the rows from the row records.
+3. Done: the existing `source` state (both ports) and the mac
+   `keys-source` state photograph a numbered source view; `csv-pinned`
+   and `csv-find` photograph a numbered CSV table on both ports. The
+   walk logs the source view's line count and the CSV table's row count
+   with its first and last source line, and both smoke scripts assert
+   them the way they assert the csv-find and json-find match counts.
+4. The setting for the rendered document (above) is the one piece left.

@@ -1260,8 +1260,15 @@ static std::string OcrPdfPage(void* data, const std::string& path,
         [view_ setNeedsDisplay:YES];
     } else if ([state isEqualToString:@"source"]) {
         // The raw markdown view: the renderer lays the buffer out as
-        // one monospace block, its own drawing path.
+        // one monospace block, its own drawing path, and its line-number
+        // column is always on. The trace logs how many source lines it
+        // numbers, the twin of the Windows state's line.
         if (!sourceView_) [self OnToggleSourceView];
+        size_t lines = 1;
+        for (const char c : app_->buffer().Text()) {
+            if (c == '\n') ++lines;
+        }
+        platform::TraceMac("qa source: lines=%zu", lines);
     } else if ([state isEqualToString:@"lower"]) {
         // The lower half of the page: the tasks, the quote, the table
         // and the code block, which the states above cannot reach. The
@@ -1629,9 +1636,25 @@ static std::string OcrPdfPage(void* data, const std::string& path,
         [clip scrollToPoint:NSMakePoint(0.0f, 0.0f)];
         [scrollView_ reflectScrolledClipView:clip];
         [view_ setNeedsDisplay:YES];
-        platform::TraceMac("qa csv-find: matches=%zu visible=%d",
+        // The row numbers the CSV table carries: the count and the first
+        // and last source line, the twin of the Windows state's trace.
+        size_t rows = 0;
+        uint32_t firstLine = 0;
+        uint32_t lastLine = 0;
+        for (const Node& node : app_->GetDocument().nodes) {
+            if (node.block != BlockKind::Table) continue;
+            rows = node.rows.size();
+            if (!node.rows.empty()) {
+                firstLine = node.rows.front().sourceLine;
+                lastLine = node.rows.back().sourceLine;
+            }
+            break;
+        }
+        platform::TraceMac("qa csv-find: matches=%zu visible=%d rows=%zu "
+                           "first=%u last=%u",
                            app_->findBar().model().state().MatchCount(),
-                           app_->findBar().IsVisible() ? 1 : 0);
+                           app_->findBar().IsVisible() ? 1 : 0, rows,
+                           firstLine, lastLine);
     } else if ([state isEqualToString:@"diagram-sequence"] ||
                [state isEqualToString:@"diagram-gantt"] ||
                [state isEqualToString:@"diagram-pie"] ||

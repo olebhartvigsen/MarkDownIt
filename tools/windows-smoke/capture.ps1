@@ -212,6 +212,45 @@ if (Test-Path $log) {
     }
 }
 
+# The gutter counts: the source view always numbers its lines, and a CSV
+# table numbers the source lines its rows came from. The walk logs both
+# counts, so a column that stopped drawing fails here instead of passing
+# as a quiet frame.
+if (Test-Path $log) {
+    $srcLine = Get-Content $log | Where-Object { $_ -match "^qa source:" } |
+        Select-Object -First 1
+    $srcCount = if ($srcLine) {
+        ([regex]"lines=(\d+)").Match($srcLine).Groups[1].Value
+    } else { "" }
+    if (-not $srcCount) {
+        Write-Host "windows smoke FAILED: the source state reported no line count"
+        exit 1
+    }
+    if ([int]$srcCount -lt 20) {
+        Write-Host "windows smoke FAILED: the source view numbered only $srcCount lines ($srcLine)"
+        exit 1
+    }
+    $csvNumbers = Get-Content $log | Where-Object { $_ -match "^qa csv-find:" } |
+        Select-Object -First 1
+    $csvRows = if ($csvNumbers) {
+        ([regex]"rows=(\d+)").Match($csvNumbers).Groups[1].Value
+    } else { "" }
+    $csvFirst = if ($csvNumbers) {
+        ([regex]"first=(\d+)").Match($csvNumbers).Groups[1].Value
+    } else { "" }
+    $csvLast = if ($csvNumbers) {
+        ([regex]"last=(\d+)").Match($csvNumbers).Groups[1].Value
+    } else { "" }
+    if (-not $csvRows -or [int]$csvRows -lt 2 -or $csvFirst -ne "1") {
+        Write-Host "windows smoke FAILED: the CSV table did not report its row numbers ($csvNumbers)"
+        exit 1
+    }
+    if ([int]$csvLast -le [int]$csvFirst) {
+        Write-Host "windows smoke FAILED: the CSV rows did not advance past line one ($csvNumbers)"
+        exit 1
+    }
+}
+
 # The walk log holds what each state reported (the pinned band's height among
 # them); the CI log is the only place a Windows-only difference can be read.
 if (Test-Path $log) {

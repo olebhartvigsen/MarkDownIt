@@ -4001,6 +4001,16 @@ void AppWindow::QAAdvance() {
         QALogLine(line);
     } else if (state == "source") {
         if (!IsSourceView()) ToggleSourceView();
+        // The source view always carries the line-number column, so the
+        // walk logs how many source lines it numbers: a column that went
+        // missing fails on the count instead of passing as a quiet frame.
+        size_t lines = 1;
+        for (const char c : buffer_.Text()) {
+            if (c == '\n') ++lines;
+        }
+        char line[96];
+        snprintf(line, sizeof(line), "qa source: lines=%zu", lines);
+        QALogLine(line);
     } else if (state == "lower" || state == "end" || state == "tail" ||
                state == "tail2") {
         // The lower half of the page and its foot, and the foot the
@@ -4143,10 +4153,27 @@ void AppWindow::QAAdvance() {
             UpdateScrollInfo();
             Repaint();
         }
-        char line[160];
-        snprintf(line, sizeof(line), "qa csv-find: matches=%zu visible=%d",
+        // The row numbers the CSV table now carries: the count and the
+        // first and last source line, so a table that lost its column, or
+        // renumbered a filtered set from one, fails on the numbers.
+        size_t rows = 0;
+        uint32_t firstLine = 0;
+        uint32_t lastLine = 0;
+        for (const Node& node : doc_.nodes) {
+            if (node.block != BlockKind::Table) continue;
+            rows = node.rows.size();
+            if (!node.rows.empty()) {
+                firstLine = node.rows.front().sourceLine;
+                lastLine = node.rows.back().sourceLine;
+            }
+            break;
+        }
+        char line[224];
+        snprintf(line, sizeof(line),
+                 "qa csv-find: matches=%zu visible=%d rows=%zu first=%u "
+                 "last=%u",
                  find_bar_.state().MatchCount(),
-                 find_bar_.IsVisible() ? 1 : 0);
+                 find_bar_.IsVisible() ? 1 : 0, rows, firstLine, lastLine);
         QALogLine(line);
     } else if (state == "diagram-sequence" || state == "diagram-gantt" ||
                state == "diagram-pie" || state == "diagram-state" ||

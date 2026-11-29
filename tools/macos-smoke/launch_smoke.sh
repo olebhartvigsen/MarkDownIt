@@ -255,6 +255,42 @@ if [ -f "$DOC" ] && [ "${SMOKE_QA:-1}" = "1" ]; then
         grep "qa json-find" "$LOG" 2>/dev/null | head -3
         exit 1
     fi
+    # The gutter counts: the source view always numbers its lines, and a
+    # CSV table numbers the source lines its rows came from. The walk logs
+    # both, so a column that stopped drawing fails here, on the numbers.
+    SOURCE_LINES=""
+    for _ in 1 2 3 4 5 6 7 8; do
+        SOURCE_LINES=$(grep "qa source:" "$LOG" 2>/dev/null \
+            | sed -n 's/.*qa source: lines=\([0-9]*\).*/\1/p' | head -1)
+        [ -n "$SOURCE_LINES" ] && break
+        sleep 1
+    done
+    if [ -z "$SOURCE_LINES" ]; then
+        echo "launch smoke FAILED: the source state reported no line count"
+        grep "qa source" "$LOG" 2>/dev/null | head -3
+        exit 1
+    fi
+    if [ "$SOURCE_LINES" -lt 20 ]; then
+        echo "launch smoke FAILED: the source view numbered only $SOURCE_LINES lines"
+        exit 1
+    fi
+    CSV_NUMBERS=$(grep "qa csv-find:" "$LOG" 2>/dev/null | head -1)
+    CSV_ROWS=$(printf '%s' "$CSV_NUMBERS" \
+        | sed -n 's/.*rows=\([0-9]*\).*/\1/p')
+    CSV_FIRST=$(printf '%s' "$CSV_NUMBERS" \
+        | sed -n 's/.*first=\([0-9]*\).*/\1/p')
+    CSV_LAST=$(printf '%s' "$CSV_NUMBERS" \
+        | sed -n 's/.*last=\([0-9]*\).*/\1/p')
+    if [ -z "$CSV_ROWS" ] || [ "$CSV_ROWS" -lt 2 ] || [ "$CSV_FIRST" != "1" ]; then
+        echo "launch smoke FAILED: the CSV table did not report its row numbers"
+        echo "  $CSV_NUMBERS"
+        exit 1
+    fi
+    if [ "$CSV_LAST" -le "$CSV_FIRST" ]; then
+        echo "launch smoke FAILED: the CSV rows did not advance past line one"
+        echo "  $CSV_NUMBERS"
+        exit 1
+    fi
     # Pagination: the walk prints the fixture's pages into a PDF and reports
     # the numbers, so a page model that never cut, or a PDF that lost a page,
     # fails here instead of passing as a quiet frame.
