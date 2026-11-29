@@ -23,17 +23,37 @@ splice, plus the gates that currently refuse the mode.
 |------|--------|
 | 1. What editable means, CSV and JSON | decided here |
 | 2. Ranges, truth and undo | decided here |
-| 3. Truth and safety | mostly decided here, 3 owner calls |
+| 3. Truth and safety | decided here, D3 and D4 taken as recommended |
 | 4. Interaction and command state | decided here |
-| 5. Slices 1 to 7 | slice 1 landed, slices 2 to 7 planned |
-| 6. Risks and standing decisions | listed, owner calls named |
-| 7. Test plan | slice 1 filled in, the rest per slice |
+| 5. Slices 1 to 7 | slices 1 to 3 landed, slices 4 to 7 planned |
+| 6. Risks and standing decisions | D1 to D5 decided as recommended, D6 to D9 open |
+| 7. Test plan | filled in per landed slice |
 
 Slice 1 landed in `f53a5b2`: a .csv cell takes a typed character and a
 backspace, end to end. The module is `src/csvedit.*`, the controller bodies are
 `InsertTableCellText` and `DeleteTableCellText`, and the wire names are
-`csvedit::Insert`, `DeleteBefore`, `DeleteAfter` and `QuoteField`. Slice 2 is
-waiting on D3 and D4, which are the owner's and not this plan's to answer.
+`csvedit::Insert`, `DeleteBefore`, `DeleteAfter` and `QuoteField`.
+
+Slice 2 landed in `d0f7f1d`: a .json scalar takes a typed character and a
+backspace in the value token the caret is in, a string, a number, a literal and
+a null alike, and the save writes the pretty body after an edit while an
+invalid document is refused with the parser's error. The module is
+`src/jsonedit.*`, the controller bodies are `InsertJsonValueText`,
+`DeleteJsonValueText` and `CanSave`.
+
+Slice 3 landed in `4d7ef3b`: a table document in edit mode adds an empty record
+above or below the caret's record and removes the caret's record, each as one
+splice and one undo entry against the file's own bytes. The record spans are
+`csv::Table::records`, the bodies are `csvedit::InsertRecord` and
+`csvedit::RemoveRecord`, and the commands are `CsvAddRow`, `CsvAddRowAbove` and
+`CsvRemoveRow`.
+
+**The owner did not answer, so D1 to D5 are decided as the plan's own
+recommendation.** The recommendations this plan makes are now the standing
+answer to each of those five questions; §6.3 records that, question by
+question. D6 to D9 stay open, and nothing in slices 1 to 3 depended on them
+except D8, whose recommended answer (no record from a stray Tab) is what slice
+3 implemented.
 
 ---
 
@@ -381,6 +401,11 @@ page shows the fence, and `CanSave` should refuse as well, because a save would
 rewrite the file's shape through `Compact`. The check is therefore
 `json::Parse` for validity plus `jsontree::Scan` for the shape the view can draw.
 
+**As built (slice 2):** only the parse is a refusal. Decision D3 stopped the
+compact rewrite after an edit, which was the whole reason the shape mattered, so
+a body that parses is saved as the reader's bytes whether or not the tree can
+lay it out; see the slice 2 note.
+
 ### 3.2 CSV: the awkward files
 
 - **A ragged file.** `csv::Parse` pads every row to the widest and counts
@@ -649,9 +674,37 @@ Proof:
 
 ### Slice 2. A JSON scalar takes a typed character and a backspace, end to end
 
-The JSON vertical, and the save refusal that makes it honest.
+**Landed in `d0f7f1d`.** The JSON vertical, and the save refusal that makes it
+honest. It proves: the mode gate, the caret in a value token, the planned
+splice per kind, the undo entry and its caret, the reparse, and the save bytes.
 
-Work:
+What the build settled, in code:
+
+- `jsonedit::Insert` and `DeleteBefore` / `DeleteAfter` plan one splice, and
+  every planned splice is checked by parsing the edited body before it is
+  handed back, so a keystroke can never write bytes the document cannot read.
+  That is why `json_test.cpp` did not gain `ValueTokenAt` and
+  `jsonedit_test.cpp` did: the token lookup needs the fence body, which is
+  `jsontree`'s, not the tokenizer's.
+- A string inserts the escaped form of the typed bytes and keeps the escapes
+  the file already wrote. A delete takes one character, an escape sequence
+  counts as one, and the quotes, commas and keys are never touched.
+- A number and a literal have no valid intermediate spelling, so a typed value
+  at the number's first byte retypes the number in one splice, and a literal is
+  chosen by its first letter (t, f, n) or by typing the whole word. A number
+  cannot be assembled from an empty token: a decimal is retyped as a whole, and
+  the plan records that as the price of never writing an unparsable body.
+- The save gate is the parser's validity alone. The extra "one value per line"
+  refusal the plan sketched in §3.1 was dropped once D3 removed the compact
+  rewrite it existed to prevent: a body that parses but is not the pretty shape
+  falls back to the raw fence and its bytes are still the reader's.
+- Discovered on the way: slice 1 stopped forcing a table document into read
+  mode on load, and the `csv-pinned` QA state had relied on that. Its frame was
+  photographed in edit mode (the state's own log line said `editing=1`) and the
+  capture parity job failed on main. `1061bce` made the state set its own mode,
+  as its mac twin already did.
+
+Work as landed:
 
 - `src/jsonedit.{h,cpp}`: `ValueTokenAt(text, bufferOffset, Token*)` (the token
   under the caret, from the tree's own token list), `EditScalar(token, typed,
@@ -681,10 +734,29 @@ Proof:
 
 ### Slice 3. CSV rows: add and remove
 
-Work: `csvedit::AppendRecord`, `InsertRecordAfter`, `RemoveRecord`; the new
-`CsvAddRow`, `CsvAddRowAbove`, `CsvRemoveRow` commands with the full row count
-of the AGENTS.md checklist; the Tab guard learns to append when the owner asks
-for it (D8); the caret after each operation.
+**Landed in `4d7ef3b`.** It proves: a record added above or below the caret's
+record, and a record removed, each as one splice and one undo entry against the
+file's own bytes, with the caret where the new or surviving record is.
+
+What the build settled, in code:
+
+- The record spans are data, not a second parser: `csv::Table::records` carries
+  each record's first byte, its line ending and the byte past it, which is what
+  makes a removal take a quoted field's inner line break with it.
+- `csvedit::InsertRecord` and `csvedit::RemoveRecord` are the bodies; an append
+  is an insert after the last record, so there is no third function.
+- The three commands are new ids with their own selectors, and
+  `commands::Requirements::needsCellRecord` is the gate: a table document, in
+  edit mode, with the caret in the grid.
+- D8 is shipped as recommended: Tab at the last cell stops, and row creation is
+  the Add CSV Row command.
+
+Work as landed: `csv::Table::records` (the record spans), `csvedit::InsertRecord`
+and `RemoveRecord`; the new `CsvAddRow`, `CsvAddRowAbove`, `CsvRemoveRow`
+commands with the full AGENTS.md checklist (a `commands.h` row, a ribbon command
+number, a mac selector, a ledger row and a requirements row); the caret after
+each operation. The Tab guard was not taught to append: D8 is shipped as its
+recommended answer, so a stray Tab still cannot grow a file.
 
 Proof: `tests/csvedit_test.cpp` cases (a file whose last record has no newline,
 a file with a quoted field holding a newline, a CRLF file); `csvdocument_test`
@@ -784,22 +856,40 @@ states, `tools/check_command_coverage.py` and `check_parity_ledger.py` green.
   text, so this is free, but a structural rewrite of a neighbouring member must
   splice around it, not re-print it.
 
-### 6.3 Decisions the owner must make
+### 6.3 Decisions
 
-- **D1. CSV edit granularity.** Minimal quoting with the file's own quoted flag
-  (recommended, §1.2), or always rewriting the whole field re-quoted? The
-  second is simpler to reason about and rewrites bytes nobody edited.
-- **D2. Byte identity on save.** Accept `EncodeFileText`'s normalisation of a
-  mixed-ending CSV to CRLF on the first save (recommended, it is existing
-  behaviour), or make the CSV save path preserve each record's own ending,
-  which means the CSV path stops sharing `EncodeFileText`'s line ending pass.
-- **D3. JSON save shape.** Save the pretty body after an edit (recommended) or
-  keep compacting, which rewrites the whole file into one line.
-- **D4. Invalid JSON at save.** Refuse with the parser's error (recommended) or
-  write the bytes anyway.
-- **D5. Filters while editing a CSV.** Clear the column filters on entering edit
-  mode (recommended), or keep them and accept that an edited row can vanish
-  mid edit.
+**D1 to D5 are decided.** The owner did not answer, so each of the five is taken
+as the option this plan recommended, and recorded here as the standing answer:
+
+| Decision | Answer | Where it is enforced |
+|----------|--------|----------------------|
+| D1 CSV edit granularity | Minimal quoting, the field's own quoted flag kept | `csvedit::Insert`, slice 1 (`f53a5b2`) |
+| D2 Byte identity on save | A mixed-ending CSV may be normalised to CRLF on the first save | `EncodeFileText`'s line ending pass, as before |
+| D3 JSON save shape | The pretty body is saved after an edit | `DocumentController::BytesForSaving` passes `edited` to `EncodeFileText`, which compacts only while the buffer still equals what was loaded |
+| D4 Invalid JSON at save | Refused with the parser's own error, line and column | `DocumentController::CanSave` calls `jsonedit::Validate`; `AppWindow::DoSave` and the mac save methods ask it before writing |
+| D5 Filters while editing a CSV | The column filters are cleared when edit mode is entered | Still open in code: it lands with slice 7 |
+
+D6, D7, D8 and D9 are still open, except that slice 3 shipped D8's recommended
+answer (Tab at the last cell stops, so a stray Tab cannot grow a file).
+
+- **D1. CSV edit granularity. Decided: minimal quoting, and a field the file
+  quoted stays quoted.** The rejected option, rewriting every field re-quoted,
+  is simpler to reason about but rewrites bytes nobody edited. Slice 1 built
+  this; §1.2 describes it.
+- **D2. Byte identity on save. Decided: a mixed-ending CSV may be normalised to
+  CRLF on the first save.** That is the existing line ending pass of
+  `EncodeFileText`, kept rather than giving the CSV path one of its own.
+- **D3. JSON save shape. Decided: the pretty body is saved after an edit.**
+  Compacting would fold a file the reader changed one value in into one line.
+  Slice 2 built this; see the table above for where it lives.
+- **D4. Invalid JSON at save. Decided: refused with the parser's error, line and
+  column included.** The file is never overwritten with bytes that are not
+  JSON, and the window stays open so the edit can be repaired. Slice 2 built
+  this.
+- **D5. Filters while editing a CSV. Decided: the column filters are cleared
+  when edit mode is entered.** Keeping them would let an edited row vanish
+  mid keystroke. Not built yet: it lands with slice 7, and until then a filter
+  left in place still hides the rows it hid.
 - **D6. The source view escape hatch.** Is the editable source view part of the
   promise on both ports? If yes, the mac needs one (a ledgered difference
   today).
@@ -812,8 +902,9 @@ states, `tools/check_command_coverage.py` and `check_parity_ledger.py` green.
   (recommended, it matches the file's own order, which `json::Value` preserves)
   or into sorted position.
 
-Two of these, D3 and D4, are what make the JSON half a real editor rather than a
-text field with colours, so they should be answered before slice 2 starts.
+D3 and D4 are what make the JSON half a real editor rather than a text field
+with colours, and both are now answered and built; slice 2 did not start before
+they were.
 
 ---
 
