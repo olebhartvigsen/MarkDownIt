@@ -527,7 +527,9 @@ lay it out; see the slice 2 note.
   false for a table record outside the source view, and
   `CsvEdit.ReturnIsRefusedInACellAndAQuotedBreakStaysReadable` pins it on both
   runners. `InsertParagraphBreak` would apply Markdown paragraph rules to a CSV
-  record and is never reached for one.
+  record and is never reached for one. D12 closes the rest of the question on
+  2026-11-29: there is no Ctrl+Enter and no cell editor either, so paste and
+  the source view are the only two ways a line break reaches a cell.
 - **Typing.** A typed character goes through a new shared body, not through
   `EscapeForInsert`: the shell asks the controller
   (`InsertTableCellText`), which plans the splice with `csvedit` and records it.
@@ -893,9 +895,10 @@ a selection and Paste is live in a table document and neither is live in a
 
 Work: `jsonedit::AddMember`, `RemoveMember`, `AddElement`, `RemoveElement`,
 `RenameKey`, the planner's pretty shape rules, fold-state pruning and rename
-seeding; the five new commands with the checklist; a value kind picker for the
-add operations (string, number, object, array, true, false, null) whose UI is
-native and whose plan is shared.
+seeding; the five new commands with the checklist. A value kind picker for the
+add operations was planned here and is **decided against (D13, 2026-11-29)**:
+the add commands write `null` and the caret names the value, or a container is
+started from the source view.
 
 Proof: `tests/jsonedit_test.cpp` for each shape (an empty object, an object with
 one member, the last member, an array with one element, a nested container), a
@@ -969,11 +972,15 @@ as the option this plan recommended, and recorded here as the standing answer:
 | D7 Return in a CSV cell | Refused; a multi line quoted cell stays readable but cannot be typed | `DocumentController::InsertReturn`; `CsvEdit.ReturnIsRefusedInACellAndAQuotedBreakStaysReadable` |
 | D9 JSON member placement | After the last member, which is what the code does | `jsonedit::AddMember`'s `AddToList`, slice 6 (`1175a49`) |
 | D10 Bare JSON keys | An identifier key may be unquoted and is quoted on the way in | `json::Parse`'s `ParseBareKey`, slice 6b (`05e3202`) |
+| D11 The saved spelling of a bare key | Accepted on the way in, canonicalised on the way out: the file is written as valid JSON with quoted keys | `json::Parse` plus the pretty body; recorded 2026-11-29 |
+| D12 A line break in a CSV cell | No Ctrl+Enter and no cell editor: paste and the source view are the only ways in | `DocumentController::InsertReturn` refuses the key; recorded 2026-11-29 |
+| D13 A JSON value kind picker | Not wanted: typing already covers the kinds, and a picker would add a surface to maintain | No picker built; the add commands write `null` and the caret names the value; recorded 2026-11-29 |
 
 D8's recommended answer (Tab at the last cell stops, so a stray Tab cannot grow
 a file) shipped in slice 3; it is a recommendation, not an owner answer. The
-three questions the owner answered on 2026-11-29 (D6, D7, D9) are decisions and
-are written below with the owner's own wording.
+questions the owner answered on 2026-11-29 (D6, D7, D9 and then D11 to D13) are
+decisions and are written below with the owner's own wording, or with theirs
+paraphrased where they gave the ruling in a sentence this plan then states.
 
 - **D1. CSV edit granularity. Decided: minimal quoting, and a field the file
   quoted stays quoted.** The rejected option, rewriting every field re-quoted,
@@ -1018,6 +1025,27 @@ are written below with the owner's own wording.
   than assumed." `jsonedit::AddToList` already appends after the last child, so
   nothing changes in code; the decision is recorded so a later reader does not
   treat the placement as an accident and "fix" it into sorted order.
+- **D11. The saved spelling of a bare key. Decided by the owner on 2026-11-29:
+  accepted on the way in, canonicalised on the way out.** The owner's wording:
+  "keep what the code does, the file is written as valid JSON with quoted
+  keys." A bare key opens as a tree (D10), and the buffer the reader edits is
+  the pretty body, which quotes every key, so a save writes valid JSON. The
+  canonical spelling is the price of every downstream reader (the tree
+  scanner, the colours, the hand-off) speaking JSON; reproducing the bare form
+  would put an accepted courtesy into the file's saved bytes.
+- **D12. A line break in a CSV cell. Decided by the owner on 2026-11-29: paste
+  and the source view are the only ways in.** The owner's ruling: do not add
+  Ctrl+Enter and do not add a cell editor. Return is refused (D7); a pasted
+  block still becomes one record per line, and the source view is where a
+  reader who needs a break inside a quoted field writes it by hand. Two ways
+  in, both already built, and no third editing surface for a cell.
+- **D13. A JSON value kind picker. Decided against by the owner on
+  2026-11-29.** The owner's ruling: keep typing, where a number or a keyword
+  retypes the literal and a container is started from the source view; a
+  native picker "would add a surface to maintain" and typing already covers
+  the seven kinds. The add commands therefore keep writing `null` and putting
+  the caret where the next keystroke names the value; no picker is built, and
+  a later proposal to add one reopens this decision.
 
 **D10, decided by the owner after slice 6: a bare, unquoted object key is
 accepted.** The owner opened a real file, `sample3.json`, whose objects write
@@ -1031,6 +1059,7 @@ tolerance cannot swallow a real syntax error. The pretty text quotes every
 key, which makes the buffer's one spelling valid JSON, and a save therefore
 writes quoted keys rather than reproducing the bare form: everything
 downstream (the tree scanner, the colours, the hand-off) assumes valid JSON.
+That saved spelling is decision D11, taken by the owner on 2026-11-29.
 The same commit makes a key edit first class under the scalar rules: a caret
 in a key, a typed character, a backspace, one undo entry per edit, the
 planned body re-parsed before it is returned, and a rename that would give two
@@ -1121,7 +1150,12 @@ grow a file) shipped in slice 3. D10 was decided by the owner and is built.
 CSV cell is refused, kept and pinned by
 `CsvEdit.ReturnIsRefusedInACellAndAQuotedBreakStaysReadable`; D9, a new JSON
 member goes after the last member, which is what slice 6 already does; D6, the
-source view must be editable on both platforms on one shared editing model.
+source view must be editable on both platforms on one shared editing model;
+D11, a bare key is accepted on the way in and canonicalised on the way out, so
+a save writes valid JSON with quoted keys; D12, paste and the source view are
+the only ways to get a line break into a CSV cell, with no Ctrl+Enter and no
+cell editor; D13, no JSON value kind picker, because typing already covers the
+kinds and a picker would add a surface to maintain.
 
 Deliberately left standing:
 
@@ -1136,12 +1170,12 @@ Deliberately left standing:
   or JSON edit the way it answers a markdown edit, because the decision reads
   the buffer's dirty flag and not the file kind. The dedicated
   `tests/filewatch_model_test.cpp` row the plan asks for is not written.
-- **A value kind picker.** The add commands write `null` and put the caret
-  where the next keystroke names the value: a typed number or keyword retypes
-  the literal in one splice. A native picker for string, object and array is
-  not built, so a new container or string value starts from the source view
-  instead. The planner can take a kind without changing shape when that UI is
-  wanted.
+- **A value kind picker is not wanted (D13).** The add commands write `null` and
+  put the caret where the next keystroke names the value: a typed number or
+  keyword retypes the literal in one splice, and a container is started from
+  the source view. The owner decided against a native picker on 2026-11-29,
+  because typing already covers the seven kinds and a picker would add a
+  surface to maintain.
 - **Enter in a CSV cell** (D7) refuses by decision, pinned by
   `CsvEdit.ReturnIsRefusedInACellAndAQuotedBreakStaysReadable`; a quoted
   newline arrives only by paste or through the source view.
