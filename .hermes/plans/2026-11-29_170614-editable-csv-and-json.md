@@ -25,7 +25,7 @@ splice, plus the gates that currently refuse the mode.
 | 2. Ranges, truth and undo | decided here |
 | 3. Truth and safety | decided here, D3 and D4 taken as recommended |
 | 4. Interaction and command state | decided here |
-| 5. Slices 1 to 7 | slices 1 to 4 landed, slices 5 to 7 planned |
+| 5. Slices 1 to 7 | slices 1 to 5 landed, slices 6 to 7 planned |
 | 6. Risks and standing decisions | D1 to D5 decided as recommended, D6 to D9 open |
 | 7. Test plan | filled in per landed slice |
 
@@ -51,7 +51,7 @@ splice and one undo entry against the file's own bytes. The record spans are
 **The owner did not answer, so D1 to D5 are decided as the plan's own
 recommendation.** The recommendations this plan makes are now the standing
 answer to each of those five questions; §6.3 records that, question by
-question. D6 to D9 stay open, and nothing in slices 1 to 4 depended on them
+question. D6 to D9 stay open, and nothing in slices 1 to 5 depended on them
 except D8, whose recommended answer (no record from a stray Tab) is what slice
 3 implemented.
 
@@ -767,7 +767,7 @@ that the new record is a row with a real `CellSource`; a table geometry check in
 
 ### Slice 4. CSV columns: add and remove
 
-**Landed in the commit that adds it.** It proves: one field added to every
+**Landed in `95e4989`.** It proves: one field added to every
 record, after or before the caret's column, and one field removed from every
 record that has it, each as one splice over the whole table span and one undo
 entry, with the caret in the new field or where the removed field stood.
@@ -807,17 +807,53 @@ grid, and that the markdown column commands stay down there.
 
 ### Slice 5. CSV selection, cut, paste, Tab wrap and a multi line cell
 
-Work: cell-confined selection delete and cut, paste that splits on line breaks
-into records and quotes each field, Tab at the last cell wrapping to a new
-record (if D8 says yes), Enter as a quoted newline inside a quoted field and
-refused in a bare field (or quoting the field, D7), Replace refusing a match
-that spans two fields.
+**Landed in part in the commit that adds it,** and the rest is held by an open
+question. What landed: a selection inside one field is deleted and cut as one
+splice, and a pasted block becomes one record per line.
 
-Proof: `tests/inputfilter_test.cpp` (a CSV paste is not Markdown escaped),
-`tests/clipboard_test.cpp` (a copy of a cell is the cell's text, not the file's
-bytes), `tests/csvedit_test.cpp` (paste of `a,b\nc,d` into one cell), and a
-find test that a replacement crossing a delimiter is refused
-(`tests/find_table_test.cpp`).
+What the build settled, in code:
+
+- `csvedit::DeleteRange` deletes bytes inside one field only. A selection that
+  crosses a delimiter is refused, and so is one that splits a doubled quote,
+  because a cut through the two source bytes of a drawn quote would leave a
+  quote nobody typed.
+- `csvedit::PasteLines` reads the clipboard's line ends and writes the file's
+  own. The first line replaces the field the caret is in, each later line is a
+  record below the caret's record with the text in the same column and the rest
+  of the grid empty, and every field goes through `QuoteField`. It is one
+  splice over the caret's field through its line ending, so one undo step takes
+  the paste back.
+- A pasted line is one field, not a row split on the delimiter: pasting `a,b`
+  into a cell gives the cell the text `a,b`, quoted, and the table's width never
+  changes under a paste. Splitting a pasted block into columns is a separate
+  decision with its own rules for a ragged target, and no slice names it.
+- `DocumentController::DeleteCsvSelection` and `PasteCsvText` are the bodies;
+  `DeleteTableCellText` hands a selection to the first and keeps its cell
+  bounded delete for a caret. Both break undo coalescing so a cut or a paste is
+  its own step.
+- `Copy` already answered from the buffer, so a cell copy is the cell's text.
+  `Cut` and `Paste` join the table document's allowlist through
+  `CsvEditCommand`, and both shells route them to the controller before the
+  markdown escaping and the table sanitizing, which stay for markdown.
+
+Held by an open question, not built:
+
+- **Enter as a quoted newline in a cell waits on D7.** Until it is answered the
+  Return key keeps slice 1's refusal, so a multi line cell cannot be typed; the
+  paste path still writes a quoted field holding the delimiter.
+- **Tab wrapping to a new record is answered no by D8**, already shipped in
+  slice 3, so there is nothing to build here.
+- **Replace across records** stays off for a table document in this slice. It
+  needs the replace bar's own gate and a match rule per record, and nothing in
+  slices 6 or 7 depends on it; it is named in §7.3 as a test that must pass
+  once it exists.
+
+Proof: `tests/csvedit_test.cpp` (a selection inside a field, the refusal across
+a delimiter and through a doubled quote, a two line paste into a middle column,
+a quoted delimiter, a CRLF file), a controller case that deletes and pastes in
+one step each and undoes both, and `tests/commandstate_test.cpp` that Cut needs
+a selection and Paste is live in a table document and neither is live in a
+.json.
 
 ### Slice 6. JSON members, elements and keys
 

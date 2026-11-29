@@ -121,8 +121,14 @@ TEST(CommandState, ATableDocumentCarriesOnlyTheCellEditCommands) {
     EXPECT_FALSE(Enabled(CommandId::InsertTable, editing));
     EXPECT_FALSE(Enabled(CommandId::AddRowAbove, editing));
     EXPECT_FALSE(Enabled(CommandId::Replace, editing));
-    EXPECT_FALSE(Enabled(CommandId::Paste, editing));
+    // Cut and paste are cell bounded writes: a paste writes records through
+    // the shared planner, and a cut needs a selection inside one field
+    // (plan slice 5).
+    EXPECT_TRUE(Enabled(CommandId::Paste, editing));
     EXPECT_FALSE(Enabled(CommandId::Cut, editing));
+    commands::Context withSelection = editing;
+    withSelection.hasSelection = true;
+    EXPECT_TRUE(Enabled(CommandId::Cut, withSelection));
     EXPECT_FALSE(Enabled(CommandId::Outline, ctx));
 
     // The CSV record commands are the one structural write a table has so

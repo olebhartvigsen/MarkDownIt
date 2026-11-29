@@ -385,6 +385,87 @@ TEST(CsvEdit, TheControllerAddsAndRemovesAColumnAsOneStepEach) {
     EXPECT_FALSE(controller.RemoveCsvColumn());
 }
 
+TEST(CsvEdit, ASelectionDeletesInsideOneFieldOnly) {
+    // One field's text goes as one splice, and the quotes around it stay.
+    const std::string text = "a,b\n1,2\n";
+    csvedit::Splice splice;
+    ASSERT_TRUE(csvedit::DeleteRange(text, ',', 4, 5, &splice));
+    EXPECT_EQ(Apply(text, splice), std::string("a,b\n,2\n"));
+    EXPECT_EQ(splice.caret, 4u);
+
+    // A selection that crosses a delimiter is refused, never deleted across
+    // cells.
+    EXPECT_FALSE(csvedit::DeleteRange(text, ',', 2, 5, &splice));
+    // And so is a cut through a doubled quote, which is two bytes drawn as
+    // one character.
+    const std::string quoted = "a,\"x\"\"y\"\n";
+    EXPECT_FALSE(csvedit::DeleteRange(quoted, ',', 4, 5, &splice));
+    ASSERT_TRUE(csvedit::DeleteRange(quoted, ',', 3, 4, &splice));
+    EXPECT_EQ(Apply(quoted, splice), std::string("a,\"\"\"y\"\n"));
+}
+
+TEST(CsvEdit, APastedBlockBecomesOneRecordPerLine) {
+    // A block pasted into one cell is records, not one cell with a break in
+    // it: the first line replaces the field, each later line is a record with
+    // the text in the same column and the rest of the width empty.
+    const std::string text = "a,b\n1,2\n";
+    csvedit::Splice paste;
+    ASSERT_TRUE(csvedit::PasteLines(text, ',', 4, "x\ny", &paste));
+    EXPECT_EQ(Apply(text, paste), std::string("a,b\nx,2\ny,\n"));
+    EXPECT_EQ(paste.caret, 9u);
+    // One splice, one undo entry.
+    EXPECT_EQ(paste.offset, 4u);
+    EXPECT_EQ(paste.length, 4u);
+
+    // A line holding the delimiter stays one field, quoted per the file's
+    // rule.
+    csvedit::Splice quoted;
+    ASSERT_TRUE(csvedit::PasteLines(text, ',', 4, "a,b", &quoted));
+    EXPECT_EQ(Apply(text, quoted), std::string("a,b\n\"a,b\",2\n"));
+
+    // The clipboard's own line ends are read, and the file's own are written.
+    const std::string crlf = "a,b\r\n1,2\r\n";
+    csvedit::Splice breaks;
+    ASSERT_TRUE(csvedit::PasteLines(crlf, ',', 6, "x\r\ny\r\n", &breaks));
+    EXPECT_EQ(Apply(crlf, breaks), std::string("a,b\r\nx,2\r\ny,\r\n"));
+
+    // A caret that is not in a field has nothing to paste into.
+    csvedit::Splice nowhere;
+    EXPECT_FALSE(csvedit::PasteLines(text, ',', 100, "x", &nowhere));
+}
+
+TEST(CsvEdit, TheControllerDeletesAndPastesInOneStepEach) {
+    DocumentController controller;
+    controller.LoadFile("a,b\n1,2\n", "sample.csv");
+    controller.SetEditing(true);
+    // The selection is the "2" in the second record.
+    controller.selection().anchor = CaretPos{6};
+    controller.selection().active = CaretPos{7};
+    ASSERT_TRUE(controller.DeleteCsvSelection());
+    EXPECT_EQ(controller.buffer().Text(), std::string("a,b\n1,\n"));
+    UndoEntry entry{};
+    ASSERT_TRUE(controller.editor().Undo(&entry));
+    EXPECT_EQ(controller.buffer().Text(), std::string("a,b\n1,2\n"));
+    EXPECT_FALSE(controller.undo().CanUndo());
+
+    // A paste of two lines writes two records, as one undo step.
+    controller.selection().Collapse(CaretPos{6});
+    ASSERT_TRUE(controller.PasteCsvText("x\ny\n"));
+    EXPECT_EQ(controller.buffer().Text(), std::string("a,b\n1,x\n,y\n"));
+    ASSERT_TRUE(controller.editor().Undo(&entry));
+    EXPECT_EQ(controller.buffer().Text(), std::string("a,b\n1,2\n"));
+
+    // A selection that crosses a delimiter is refused, and read mode with it.
+    controller.selection().anchor = CaretPos{2};
+    controller.selection().active = CaretPos{4};
+    EXPECT_FALSE(controller.DeleteCsvSelection());
+    EXPECT_EQ(controller.buffer().Text(), std::string("a,b\n1,2\n"));
+    controller.selection().Collapse(CaretPos{6});
+    controller.SetEditing(false);
+    EXPECT_FALSE(controller.DeleteCsvSelection());
+    EXPECT_FALSE(controller.PasteCsvText("x"));
+}
+
 TEST(CsvEdit, TheControllerEditsOneCellAndUndoTakesItBack) {
     DocumentController controller;
     controller.LoadFile("a,b\n1,2\n", "sample.csv");

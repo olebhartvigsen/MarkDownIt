@@ -46,6 +46,19 @@ bool CsvStructureCommand(CommandId id) {
     }
 }
 
+// The commands a table document allows on top of the one-field edit: a cut
+// deletes the selection and a paste writes records, both cell bounded (plan
+// slice 5). Copy needs no flag of its own: it never writes.
+bool CsvEditCommand(CommandId id) {
+    switch (id) {
+    case CommandId::Cut:
+    case CommandId::Paste:
+        return true;
+    default:
+        return false;
+    }
+}
+
 // A row helper keeps the table below one line per command.
 constexpr Requirements Doc(bool editing = false) {
     Requirements r;
@@ -366,7 +379,8 @@ bool Enabled(CommandId id, const Context& ctx) {
         if (req.needsMarkdown) return false;
         if (req.table != TableNeed::None) return false;
         if ((req.needsEditing || req.needsWritable) &&
-            !CellDocumentCommand(id) && !CsvStructureCommand(id)) {
+            !CellDocumentCommand(id) && !CsvStructureCommand(id) &&
+            !CsvEditCommand(id)) {
             return false;
         }
     }

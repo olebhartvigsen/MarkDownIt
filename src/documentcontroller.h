@@ -275,6 +275,10 @@ public:
     // as one splice over the table's span (plan slice 4).
     bool AddCsvColumn(bool right);
     bool RemoveCsvColumn();
+    // A selection inside one field, deleted as one splice, and pasted text as
+    // one record per line (plan slice 5).
+    bool DeleteCsvSelection();
+    bool PasteCsvText(const std::string& text);
 
     // The document came from a standalone .json file: a pretty-printed
     // fence shown as a tree, and since plan 2026-11-29 slice 2 edited one

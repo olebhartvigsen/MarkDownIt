@@ -901,11 +901,13 @@ bool DocumentController::InsertTableCellText(const std::string& typed) {
 
 bool DocumentController::DeleteTableCellText(bool forward) {
     if (!editing_ || !fileFormat_.isTable) return false;
-    if (!sel_.Empty()) return false;
-    if (csvdoc::CaretInPaddedCell(document_, sel_.active.offset)) return false;
     const char delimiter = fileFormat_.tableDelimiter != 0
                                ? fileFormat_.tableDelimiter
                                : ',';
+    // A selection inside one field goes as one splice, quotes preserved; a
+    // selection that crosses a delimiter is refused (plan slice 5).
+    if (!sel_.Empty()) return DeleteCsvSelection();
+    if (csvdoc::CaretInPaddedCell(document_, sel_.active.offset)) return false;
     csvedit::Splice splice;
     const bool planned =
         forward ? csvedit::DeleteAfter(buffer_.Text(), delimiter,
@@ -915,6 +917,48 @@ bool DocumentController::DeleteTableCellText(bool forward) {
     if (!planned) return false;
     ApplyTextSplice(splice.offset, splice.length, splice.text, splice.caret,
                     true);
+    return true;
+}
+
+// A selection inside one field, deleted as one splice. The quote rule is the
+// field's own, so a deletion never changes how the field is written.
+bool DocumentController::DeleteCsvSelection() {
+    if (!editing_ || !fileFormat_.isTable) return false;
+    if (sel_.Empty()) return false;
+    const char delimiter = fileFormat_.tableDelimiter != 0
+                               ? fileFormat_.tableDelimiter
+                               : ',';
+    csvedit::Splice splice;
+    if (!csvedit::DeleteRange(buffer_.Text(), delimiter, sel_.Start(),
+                              sel_.End(), &splice)) {
+        return false;
+    }
+    // A delete is its own undo step, like a cut.
+    editor_.BreakUndoCoalesce();
+    ApplyTextSplice(splice.offset, splice.length, splice.text, splice.caret,
+                    true);
+    editor_.BreakUndoCoalesce();
+    return true;
+}
+
+// Pasted text into the caret's field: one record per line, each field quoted
+// per the file's own rule (plan slice 5). A selection is refused rather than
+// replaced, because two splices would be two undo steps.
+bool DocumentController::PasteCsvText(const std::string& text) {
+    if (!editing_ || !fileFormat_.isTable) return false;
+    if (!sel_.Empty()) return false;
+    const char delimiter = fileFormat_.tableDelimiter != 0
+                               ? fileFormat_.tableDelimiter
+                               : ',';
+    csvedit::Splice splice;
+    if (!csvedit::PasteLines(buffer_.Text(), delimiter, sel_.active.offset,
+                             text, &splice)) {
+        return false;
+    }
+    editor_.BreakUndoCoalesce();
+    ApplyTextSplice(splice.offset, splice.length, splice.text, splice.caret,
+                    false);
+    editor_.BreakUndoCoalesce();
     return true;
 }
 

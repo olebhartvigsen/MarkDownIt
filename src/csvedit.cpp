@@ -385,4 +385,143 @@ bool RemoveColumn(const std::string& utf8Text, char delimiter,
     return true;
 }
 
+namespace {
+
+// A record's own line ending, else the one before it, else LF. The bytes are
+// copied, so a CRLF file stays CRLF and an LF file stays LF.
+std::string RecordEnding(const std::string& utf8Text,
+                         const std::vector<csv::Record>& records,
+                         std::size_t index) {
+    const csv::RecordSpan& span = records[index].span;
+    if (span.hasLineEnd && span.lineEnd < span.end) {
+        return utf8Text.substr(span.lineEnd, span.end - span.lineEnd);
+    }
+    for (std::size_t i = records.size(); i-- > 0;) {
+        const csv::RecordSpan& other = records[i].span;
+        if (other.hasLineEnd && other.lineEnd < other.end) {
+            return utf8Text.substr(other.lineEnd, other.end - other.lineEnd);
+        }
+    }
+    return "\n";
+}
+
+}  // namespace
+
+bool DeleteRange(const std::string& utf8Text, char delimiter,
+                 std::uint32_t start, std::uint32_t end, Splice* out) {
+    if (!out || end <= start) return false;
+    csv::FieldRange first;
+    csv::FieldRange last;
+    if (!csv::FieldAt(utf8Text, delimiter, start, &first)) return false;
+    if (!csv::FieldAt(utf8Text, delimiter, end, &last)) return false;
+    // One field only: a selection that crosses a delimiter is refused.
+    if (first.start != last.start || first.end != last.end) return false;
+    if (start < first.textStart || end > first.textEnd) return false;
+    // A doubled quote is two source bytes drawn as one character; a cut
+    // through the middle of it would leave a quote nobody typed.
+    const Decoded decoded = DecodeField(utf8Text, first);
+    const auto boundary = [&](std::uint32_t at) {
+        if (at == first.textStart) return true;
+        for (std::size_t i = 0; i < decoded.start.size(); ++i) {
+            if (decoded.start[i] == at || decoded.end[i] == at) return true;
+        }
+        return false;
+    };
+    if (!boundary(start) || !boundary(end)) return false;
+    out->offset = start;
+    out->length = end - start;
+    out->text.clear();
+    out->caret = start;
+    return true;
+}
+
+bool PasteLines(const std::string& utf8Text, char delimiter, std::uint32_t at,
+                const std::string& pasted, Splice* out) {
+    if (!out || pasted.empty()) return false;
+    // The clipboard's line ends become the file's own, and a final break
+    // does not add an empty record.
+    std::vector<std::string> lines;
+    std::string line;
+    for (std::size_t i = 0; i < pasted.size(); ++i) {
+        const char c = pasted[i];
+        if (c == '\r') {
+            if (i + 1 < pasted.size() && pasted[i + 1] == '\n') ++i;
+            lines.push_back(line);
+            line.clear();
+            continue;
+        }
+        if (c == '\n') {
+            lines.push_back(line);
+            line.clear();
+            continue;
+        }
+        line.push_back(c);
+    }
+    lines.push_back(line);
+    if (lines.size() > 1 && lines.back().empty()) lines.pop_back();
+
+    csv::FieldRange field;
+    if (!csv::FieldAt(utf8Text, delimiter, at, &field)) return false;
+    const std::vector<csv::Record> records =
+        csv::ReadRecords(utf8Text, delimiter);
+    const int index = RecordHolding(records, field.start);
+    if (index < 0) return false;
+    const csv::Record& record = records[static_cast<std::size_t>(index)];
+    int column = -1;
+    for (std::size_t i = 0; i < record.fields.size(); ++i) {
+        if (record.fields[i].start == field.start) {
+            column = static_cast<int>(i);
+            break;
+        }
+    }
+    if (column < 0) return false;
+    std::size_t width = 0;
+    for (const csv::Record& other : records) {
+        width = (std::max)(width, other.fields.size());
+    }
+
+    // The caret's field is the first line, quoted the way the file writes it.
+    const std::string first = QuoteField(lines[0], delimiter, field.quoted);
+    std::string rebuilt = first;
+    std::uint32_t caret =
+        field.start + static_cast<std::uint32_t>(first.size());
+    // Whatever the record holds after the field, up to its line ending, stays,
+    // so a column in the middle of a record keeps its neighbours.
+    if (record.span.lineEnd > field.end) {
+        rebuilt.append(utf8Text, field.end, record.span.lineEnd - field.end);
+    }
+    // The record's own line ending, kept bit for bit so the paste does not
+    // normalise the file's breaks. A last record with no ending keeps none.
+    std::string recordEnding;
+    if (record.span.hasLineEnd) {
+        recordEnding = utf8Text.substr(record.span.lineEnd,
+                                       record.span.end - record.span.lineEnd);
+    }
+    if (lines.size() > 1) {
+        const std::string ending =
+            recordEnding.empty()
+                ? RecordEnding(utf8Text, records,
+                               static_cast<std::size_t>(index))
+                : recordEnding;
+        for (std::size_t i = 1; i < lines.size(); ++i) {
+            rebuilt += ending;
+            for (int c = 0; c < column; ++c) rebuilt.push_back(delimiter);
+            rebuilt += QuoteField(lines[i], delimiter, false);
+            // The caret sits at the end of the field just written, so typing
+            // carries on in the same cell.
+            caret = field.start + static_cast<std::uint32_t>(rebuilt.size());
+            for (std::size_t c = static_cast<std::size_t>(column) + 1; c < width;
+                 ++c) {
+                rebuilt.push_back(delimiter);
+            }
+        }
+    }
+    rebuilt += recordEnding;
+    out->offset = field.start;
+    out->length = record.span.end - field.start;
+    out->text = std::move(rebuilt);
+    out->caret = caret;
+    return true;
+}
+
 }  // namespace csvedit

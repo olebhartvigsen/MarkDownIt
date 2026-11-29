@@ -89,4 +89,19 @@ bool AddColumn(const std::string& utf8Text, char delimiter, std::uint32_t at,
 bool RemoveColumn(const std::string& utf8Text, char delimiter,
                   std::uint32_t at, Splice* out);
 
+// A selection's bytes deleted inside one field (plan slice 5). False when the
+// selection crosses a field boundary, splits a doubled quote or is empty: a
+// delete never touches a delimiter or a quote the reader did not select.
+bool DeleteRange(const std::string& utf8Text, char delimiter,
+                 std::uint32_t start, std::uint32_t end, Splice* out);
+
+// Pasted text, one record per line, into the field the caret is in (plan
+// slice 5). The first line replaces that field, and each later line becomes a
+// record below the caret's record with the text in the same column, so a block
+// copied from a spreadsheet pastes as records rather than as one long cell.
+// Every field is written through QuoteField, so a line holding the delimiter
+// or a quote stays one field. One splice, one undo entry.
+bool PasteLines(const std::string& utf8Text, char delimiter, std::uint32_t at,
+                const std::string& pasted, Splice* out);
+
 }  // namespace csvedit

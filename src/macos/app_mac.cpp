@@ -568,6 +568,14 @@ void App::PasteFromClipboard() {
     }
     text = normalized;
 
+    // A CSV paste is records, not markdown text: the shared planner quotes
+    // each field and writes one record per line, so nothing is escaped and
+    // no cell sanitizing applies.
+    if (controller_.InTableDocument()) {
+        if (controller_.PasteCsvText(text)) OnTextChanged();
+        return;
+    }
+
     // Markdown syntax in a pasted block stays literal text: the paste
     // is escaped the way the Windows build escapes it, so a paste can
     // never construct hidden syntax. The raw text is kept for the
@@ -1085,7 +1093,14 @@ void App::CutToClipboard() {
     if (!HasSelection()) return;
     // The text only leaves the document once the clipboard holds it;
     // a failed write must not lose anything (text spec C3).
-    if (SetClipboardText(SelectionForClipboard())) DeleteBackward();
+    if (!SetClipboardText(SelectionForClipboard())) return;
+    // A CSV selection is one field's text, deleted as one splice; the
+    // markdown delete body reasons about pipes and would not fit.
+    if (controller_.InTableDocument()) {
+        if (controller_.DeleteCsvSelection()) OnTextChanged();
+        return;
+    }
+    DeleteBackward();
 }
 
 void App::SelectAll() {

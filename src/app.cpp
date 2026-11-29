@@ -712,6 +712,15 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
         if (!editing_) return;
         std::string rawText;
         std::string text = ClipboardPasteRaw(hwnd_content_, &rawText);
+        // A CSV paste is records, not markdown text: the shared planner
+        // quotes each field and writes one record per line.
+        if (controller_.InTableDocument()) {
+            if (!rawText.empty() && controller_.PasteCsvText(rawText)) {
+                pending_run_active_ = false;
+                OnBufferChanged();
+            }
+            return;
+        }
         // Same in-cell paste rule as Ctrl+V: strip row syntax. The
         // selection's anchor side decides, matching CaretInTable().
         if (!text.empty() && CaretInTable())
@@ -740,7 +749,11 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
             if (!editing_) return;
             std::string sel_text = SelectionForClipboard();
             if (ClipboardCut(hwnd_content_, sel_text)) {
-                editor_.DeleteSelection();
+                // A CSV cell selection is one splice inside one field.
+                if (controller_.InTableDocument())
+                    controller_.DeleteCsvSelection();
+                else
+                    editor_.DeleteSelection();
                 OnBufferChanged();
             }
         }
@@ -861,7 +874,11 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
                 if (!sel_.Empty() && editing_) {
                     std::string sel_text = SelectionForClipboard();
                     if (ClipboardCut(hwnd_content_, sel_text)) {
-                        editor_.DeleteSelection();
+                        // A CSV cell selection is one splice inside one field.
+                        if (controller_.InTableDocument())
+                            controller_.DeleteCsvSelection();
+                        else
+                            editor_.DeleteSelection();
                         OnBufferChanged();
                     }
                 }
@@ -892,6 +909,15 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
                 if (!editing_) break;
                 std::string rawText;
                 std::string text = ClipboardPasteRaw(hwnd_content_, &rawText);
+        // A CSV paste is records, not markdown text: the shared planner
+        // quotes each field and writes one record per line.
+        if (controller_.InTableDocument()) {
+            if (!rawText.empty() && controller_.PasteCsvText(rawText)) {
+                pending_run_active_ = false;
+                OnBufferChanged();
+            }
+            break;
+        }
                 if (!text.empty()) {
                     // Tables are single-line Markdown syntax: a paste
                     // inside a cell must never introduce pipes or row
@@ -6878,7 +6904,11 @@ void AppWindow::ShowContextMenu(int screenX, int screenY) {
             // must not switch modes by itself.
             std::string sel_text = SelectionForClipboard();
             if (ClipboardCut(hwnd_content_, sel_text)) {
-                editor_.DeleteSelection();
+                // A CSV cell selection is one splice inside one field.
+                if (controller_.InTableDocument())
+                    controller_.DeleteCsvSelection();
+                else
+                    editor_.DeleteSelection();
                 OnBufferChanged();
             }
         }
@@ -6896,6 +6926,15 @@ void AppWindow::ShowContextMenu(int screenX, int screenY) {
         if (!editing_) break;
         std::string rawText;
         std::string text = ClipboardPasteRaw(hwnd_content_, &rawText);
+        // A CSV paste is records, not markdown text: the shared planner
+        // quotes each field and writes one record per line.
+        if (controller_.InTableDocument()) {
+            if (!rawText.empty() && controller_.PasteCsvText(rawText)) {
+                pending_run_active_ = false;
+                OnBufferChanged();
+            }
+            break;
+        }
         // Same in-cell paste rule as Ctrl+V: strip row syntax. The
         // selection's anchor side decides, matching CaretInTable().
         if (!text.empty() && CaretInTable())
