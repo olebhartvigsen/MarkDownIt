@@ -4345,6 +4345,96 @@ void AppWindow::QAAdvance() {
                  find_bar_.state().MatchCount(),
                  find_bar_.IsVisible() ? 1 : 0, rows, firstLine, lastLine);
         QALogLine(line);
+    } else if (state == "csv-edit" || state == "json-edit") {
+        // The pixels of an edit in progress (plan 2026-11-29, section 7.2),
+        // the twin of the mac states. Each opens its own file and sets its
+        // own mode, so the frame never depends on what the state before it
+        // left behind. The trace carries a count on either side of the edit,
+        // so a state whose edit silently stopped happening fails the smoke
+        // on the numbers instead of passing as a quiet frame.
+        std::wstring dir;
+        const size_t slash = file_path_.find_last_of(L"\\/");
+        if (slash != std::wstring::npos) {
+            dir = file_path_.substr(0, slash + 1);
+        }
+        const bool isJson = state == "json-edit";
+        // The find state before this one in the walk leaves its bar open on
+        // a query that no longer names anything here.
+        if (find_bar_.IsVisible()) CloseFindBar();
+        const std::wstring path = dir + (isJson ? L"json-tree.json"
+                                               : L"table-long.csv");
+        std::ifstream f(path.c_str(), std::ios::binary);
+        if (f.is_open()) {
+            std::stringstream ss;
+            ss << f.rdbuf();
+            LoadDocumentText(ss.str(), path);
+            if (renderer_inited_ && dw_factory_ && rt_) {
+                const D2D1_SIZE_F size = rt_->GetSize();
+                totalH_ = renderer_.Measure(doc_, size.width, 0.0f);
+            }
+            if (!editing_) SetEdit(true);
+            scrollY_ = 0.0f;
+            StopScrollAnimation();
+            UpdateScrollInfo();
+        }
+        if (isJson) {
+            // One node folded before the edit, so the frame proves the tree
+            // kept its folds across it.
+            controller_.SetJsonNodeCollapsed("/service", true);
+            OnReparseTimer();
+            const size_t bytesBefore = buffer_.Length();
+            sel_.Collapse({1});
+            // The keep of a named fold and the add both run through the
+            // shared planner: the caret sits in the root object, so the new
+            // member goes after the last one, and the caret lands in its
+            // empty key, which the next token edit names.
+            controller_.AddJsonMember();
+            controller_.InsertJsonValueText("build");
+            OnReparseTimer();
+            UpdateCaretPosition();
+            Repaint();
+            char line[192];
+            snprintf(line, sizeof(line),
+                     "qa json-edit: members=1 rows=%zu bytes=%zu->%zu",
+                     doc_.nodes.size(), bytesBefore, buffer_.Length());
+            QALogLine(line);
+        } else {
+            // The caret goes to the end of a named cell's text: row 2 (the
+            // record whose first field is "Office 02"), column 1, the city.
+            // The two typed characters are what the frame photographs.
+            size_t rows = 0;
+            uint32_t caret = 0;
+            size_t cellBefore = 0;
+            for (const Node& node : doc_.nodes) {
+                if (node.block != BlockKind::Table) continue;
+                rows = node.rows.size();
+                if (node.rows.size() > 2 && node.rows[2].cells.size() > 1) {
+                    const TableCell& cell = node.rows[2].cells[1];
+                    caret = cell.srcEnd;
+                    cellBefore = cell.text.size();
+                }
+                break;
+            }
+            sel_.Collapse({caret});
+            desiredX_ = -1.0f;
+            controller_.InsertTableCellText("zz");
+            OnReparseTimer();
+            size_t cellAfter = cellBefore;
+            for (const Node& node : doc_.nodes) {
+                if (node.block != BlockKind::Table) continue;
+                if (node.rows.size() > 2 && node.rows[2].cells.size() > 1) {
+                    cellAfter = node.rows[2].cells[1].text.size();
+                }
+                break;
+            }
+            UpdateCaretPosition();
+            Repaint();
+            char line[192];
+            snprintf(line, sizeof(line),
+                     "qa csv-edit: chars=2 rows=%zu cell=%zu->%zu", rows,
+                     cellBefore, cellAfter);
+            QALogLine(line);
+        }
     } else if (state == "diagram-sequence" || state == "diagram-gantt" ||
                state == "diagram-pie" || state == "diagram-state" ||
                state == "diagram-pie-uneven" ||

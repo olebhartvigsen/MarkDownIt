@@ -138,7 +138,7 @@ if [ -f "$DOC" ] && [ "${SMOKE_QA:-1}" = "1" ]; then
     rm -rf "$QA_DIR"
     mkdir -p "$QA_DIR"
     rm -f "$LOG"
-    MARKDOWNIT_TRACE_HITIT=1 MARKDOWNIT_QA_PDF="$QA_DIR/print-pages.pdf" MARKDOWNIT_QA_PRINT_PDF="$QA_DIR/print-ink.pdf" MARKDOWNIT_QA_TRACE_PRINT=1 MARKDOWNIT_QA_STATES="doc,wheel,find,edit,format-bar,outline,source,lines-on,lower,end,tail,tail2,narrow,wide,no-outline,grow,no-headings,svg,svg-fresh,svg-swap,svg-drawio,svg-drawio-100,zoom-hud,zoom-hud-clear,zoom-reopen,mark,welcome,welcome-click,welcome-scrolled,welcome-dark,dark,zoom-hud-dark,zoom-hud-clear,settings,keys-source,click-scroll,keys-doc,nav,print-pages,print-file,diagram-sequence,diagram-gantt,diagram-pie,diagram-state,diagram-pie-uneven,diagram-pie-many,shared,csv-pinned,csv-find,json-tree,json-find,cmd-z,print-panel" "$BIN" "$DOC" &
+    MARKDOWNIT_TRACE_HITIT=1 MARKDOWNIT_QA_PDF="$QA_DIR/print-pages.pdf" MARKDOWNIT_QA_PRINT_PDF="$QA_DIR/print-ink.pdf" MARKDOWNIT_QA_TRACE_PRINT=1 MARKDOWNIT_QA_STATES="doc,wheel,find,edit,format-bar,outline,source,lines-on,lower,end,tail,tail2,narrow,wide,no-outline,grow,no-headings,svg,svg-fresh,svg-swap,svg-drawio,svg-drawio-100,zoom-hud,zoom-hud-clear,zoom-reopen,mark,welcome,welcome-click,welcome-scrolled,welcome-dark,dark,zoom-hud-dark,zoom-hud-clear,settings,keys-source,click-scroll,keys-doc,nav,print-pages,print-file,diagram-sequence,diagram-gantt,diagram-pie,diagram-state,diagram-pie-uneven,diagram-pie-many,shared,csv-pinned,csv-find,json-tree,json-find,csv-edit,json-edit,cmd-z,print-panel" "$BIN" "$DOC" &
     PID=$!
     seen=" "
     waited=0
@@ -148,7 +148,7 @@ if [ -f "$DOC" ] && [ "${SMOKE_QA:-1}" = "1" ]; then
     # missing capture on the mac side. The six diagram states add
     # thirty seconds to the walk, so the budget keeps its headroom.
     while [ "$waited" -lt 720 ]; do
-        for name in doc wheel find edit format-bar outline source lines-on lower end tail tail2 narrow wide no-outline grow no-headings svg svg-fresh svg-swap svg-drawio svg-drawio-100 zoom-hud zoom-hud-clear zoom-reopen mark welcome welcome-scrolled dark zoom-hud-dark zoom-hud-clear settings keys-source keys-doc print-pages print-file diagram-sequence diagram-gantt diagram-pie diagram-state diagram-pie-uneven diagram-pie-many shared csv-pinned csv-find json-tree json-find cmd-z print-panel; do
+        for name in doc wheel find edit format-bar outline source lines-on lower end tail tail2 narrow wide no-outline grow no-headings svg svg-fresh svg-swap svg-drawio svg-drawio-100 zoom-hud zoom-hud-clear zoom-reopen mark welcome welcome-scrolled dark zoom-hud-dark zoom-hud-clear settings keys-source keys-doc print-pages print-file diagram-sequence diagram-gantt diagram-pie diagram-state diagram-pie-uneven diagram-pie-many shared csv-pinned csv-find json-tree json-find csv-edit json-edit cmd-z print-panel; do
             case "$seen" in *" $name "*) continue ;; esac
             if grep -q "qa state ready: $name" "$LOG" 2>/dev/null; then
                 sleep 0.6
@@ -255,6 +255,61 @@ if [ -f "$DOC" ] && [ "${SMOKE_QA:-1}" = "1" ]; then
         grep "qa json-find" "$LOG" 2>/dev/null | head -3
         exit 1
     fi
+    # The states of an edit in progress (plan 2026-11-29): csv-edit typed two
+    # characters into a named cell and json-edit added one member. Each
+    # logs the count on either side of its edit, so a state whose edit
+    # stopped happening fails here instead of passing as a quiet frame.
+    CSV_EDIT=""
+    for _ in 1 2 3 4 5 6 7 8; do
+        CSV_EDIT=$(grep "qa csv-edit:" "$LOG" 2>/dev/null | head -1)
+        [ -n "$CSV_EDIT" ] && break
+        sleep 1
+    done
+    if [ -z "$CSV_EDIT" ]; then
+        echo "launch smoke FAILED: the csv-edit state reported nothing"
+        exit 1
+    fi
+    EDIT_CHARS=$(printf '%s' "$CSV_EDIT" \
+        | sed -n 's/.*chars=\([0-9]*\).*/\1/p')
+    if [ "$EDIT_CHARS" != "2" ]; then
+        echo "launch smoke FAILED: the csv-edit state did not type two characters"
+        echo "  $CSV_EDIT"
+        exit 1
+    fi
+    CELL_IN=$(printf '%s' "$CSV_EDIT" | sed -n 's/.*cell=\([0-9]*\)->.*/\1/p')
+    CELL_OUT=$(printf '%s' "$CSV_EDIT" | sed -n 's/.*cell=[0-9]*->\([0-9]*\).*/\1/p')
+    if [ -z "$CELL_IN" ] || [ -z "$CELL_OUT" ] ||
+       [ "$CELL_OUT" -ne "$((CELL_IN + 2))" ]; then
+        echo "launch smoke FAILED: the typed characters are not in the cell"
+        echo "  $CSV_EDIT"
+        exit 1
+    fi
+    JSON_EDIT=""
+    for _ in 1 2 3 4 5 6 7 8; do
+        JSON_EDIT=$(grep "qa json-edit:" "$LOG" 2>/dev/null | head -1)
+        [ -n "$JSON_EDIT" ] && break
+        sleep 1
+    done
+    if [ -z "$JSON_EDIT" ]; then
+        echo "launch smoke FAILED: the json-edit state reported nothing"
+        exit 1
+    fi
+    EDIT_MEMBERS=$(printf '%s' "$JSON_EDIT" \
+        | sed -n 's/.*members=\([0-9]*\).*/\1/p')
+    if [ "$EDIT_MEMBERS" != "1" ]; then
+        echo "launch smoke FAILED: the json-edit state added no member"
+        echo "  $JSON_EDIT"
+        exit 1
+    fi
+    BYTES_IN=$(printf '%s' "$JSON_EDIT" | sed -n 's/.*bytes=\([0-9]*\)->.*/\1/p')
+    BYTES_OUT=$(printf '%s' "$JSON_EDIT" | sed -n 's/.*bytes=[0-9]*->\([0-9]*\).*/\1/p')
+    if [ -z "$BYTES_IN" ] || [ -z "$BYTES_OUT" ] || [ "$BYTES_OUT" -le "$BYTES_IN" ]; then
+        echo "launch smoke FAILED: the json-edit member is not in the buffer"
+        echo "  $JSON_EDIT"
+        exit 1
+    fi
+    echo "launch smoke: an edit in progress holds its count (csv $EDIT_CHARS chars, json $EDIT_MEMBERS member)"
+
     # The gutter counts: the source view always numbers its lines, and a
     # CSV table numbers the source lines its rows came from. The walk logs
     # both, so a column that stopped drawing fails here, on the numbers.

@@ -41,6 +41,10 @@ from PIL import Image
 # csv-pinned is the frozen first row of a long data file: both platforms
 # scroll the same fixture past its header, so the band they draw at the
 # pane's edge is compared instead of taken on trust.
+# csv-edit and json-edit photograph an edit in progress: the same cell with
+# two typed characters in it, and the same tree with one member added and one
+# node still folded. Their counts are asserted by the smoke scripts, so the
+# frame only has to show that the edit is drawn where the reader left it.
 # The six diagram states open one page each,
 # tests/fixtures/diagram-sequence.md and its three siblings, so the frame
 # below the page's heading holds that one diagram and nothing else. A
@@ -49,6 +53,7 @@ from PIL import Image
 # artifacts from a walk that predates a state still compare cleanly.
 STATES = ["doc", "find", "edit", "outline", "source", "lines-on", "lower", "end",
           "tail", "shared", "csv-pinned", "csv-find", "json-tree", "json-find",
+          "csv-edit", "json-edit",
           "dark", "settings",
           "diagram-sequence", "diagram-gantt", "diagram-pie",
           "diagram-state", "diagram-pie-uneven", "diagram-pie-many"]

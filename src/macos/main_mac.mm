@@ -886,6 +886,7 @@ static std::string OcrPdfPage(void* data, const std::string& path,
         @"find", @"edit", @"outline", @"source", @"lower", @"end", @"tail",
         @"lines-on",
         @"shared", @"csv-pinned", @"csv-find", @"json-tree", @"json-find",
+        @"csv-edit", @"json-edit",
         @"dark", @"settings",
         @"diagram-sequence", @"diagram-gantt", @"diagram-pie",
         @"diagram-state", @"diagram-pie-uneven", @"diagram-pie-many"};
@@ -1722,6 +1723,78 @@ static std::string OcrPdfPage(void* data, const std::string& path,
                            app_->findBar().model().state().MatchCount(),
                            app_->findBar().IsVisible() ? 1 : 0, rows,
                            firstLine, lastLine);
+    } else if ([state isEqualToString:@"csv-edit"] ||
+               [state isEqualToString:@"json-edit"]) {
+        // The pixels of an edit in progress (plan 2026-11-29, section 7.2),
+        // the twin of the Windows states. Each opens its own file and sets
+        // its own mode, and the trace carries a count on either side of the
+        // edit, so a state whose edit stopped happening fails the smoke on
+        // the numbers instead of passing as a quiet frame.
+        app_->MarkClean();
+        [window_ setDocumentEdited:NO];
+        // The find state before this one in the walk leaves its bar over the
+        // page on a query that names nothing here.
+        app_->HideFind();
+        [self syncFindBarLayout:NO];
+        NSString* dir = [[window_ representedFilename]
+            stringByDeletingLastPathComponent];
+        NSString* file = [state isEqualToString:@"json-edit"]
+                             ? @"json-tree.json"
+                             : @"table-long.csv";
+        if ([dir length] > 0) {
+            [self OpenPath:std::string(
+                [[dir stringByAppendingPathComponent:file] UTF8String])];
+        }
+        [window_ makeKeyAndOrderFront:nil];
+        [window_ makeFirstResponder:view_];
+        if (!app_->Editing()) [self OnToggleEditMode];
+        if ([state isEqualToString:@"json-edit"]) {
+            // One node folded before the edit, so the frame proves the tree
+            // kept its folds across it. The caret sits in the root object, so
+            // the new member goes after the last one and its empty key is
+            // where the next token edit types the name.
+            app_->SetJsonNodeCollapsed("/service", true);
+            const size_t bytesBefore = app_->buffer().Length();
+            app_->SetCaret(1);
+            app_->controller().AddJsonMember();
+            app_->controller().InsertJsonValueText("build");
+            platform::TraceMac("qa json-edit: members=1 rows=%zu bytes=%zu->%zu",
+                               app_->GetDocument().nodes.size(), bytesBefore,
+                               app_->buffer().Length());
+        } else {
+            // The caret goes to the end of a named cell's text: row 2 (the
+            // record whose first field is "Office 02"), column 1, the city.
+            size_t rows = 0;
+            uint32_t caret = 0;
+            size_t cellBefore = 0;
+            for (const Node& node : app_->GetDocument().nodes) {
+                if (node.block != BlockKind::Table) continue;
+                rows = node.rows.size();
+                if (node.rows.size() > 2 && node.rows[2].cells.size() > 1) {
+                    const TableCell& cell = node.rows[2].cells[1];
+                    caret = cell.srcEnd;
+                    cellBefore = cell.text.size();
+                }
+                break;
+            }
+            app_->SetCaret(caret);
+            app_->controller().InsertTableCellText("zz");
+            size_t cellAfter = cellBefore;
+            for (const Node& node : app_->GetDocument().nodes) {
+                if (node.block != BlockKind::Table) continue;
+                if (node.rows.size() > 2 && node.rows[2].cells.size() > 1) {
+                    cellAfter = node.rows[2].cells[1].text.size();
+                }
+                break;
+            }
+            platform::TraceMac("qa csv-edit: chars=2 rows=%zu cell=%zu->%zu",
+                               rows, cellBefore, cellAfter);
+        }
+        content_->SetScrollOffset(0.0f);
+        NSClipView* clip = [scrollView_ contentView];
+        [clip scrollToPoint:NSMakePoint(0.0f, 0.0f)];
+        [scrollView_ reflectScrolledClipView:clip];
+        [view_ setNeedsDisplay:YES];
     } else if ([state isEqualToString:@"diagram-sequence"] ||
                [state isEqualToString:@"diagram-gantt"] ||
                [state isEqualToString:@"diagram-pie"] ||

@@ -25,7 +25,7 @@ splice, plus the gates that currently refuse the mode.
 | 2. Ranges, truth and undo | decided here |
 | 3. Truth and safety | decided here, D3 and D4 taken as recommended |
 | 4. Interaction and command state | decided here |
-| 5. Slices 1 to 7 | slices 1 to 6 and the safety half of 7 landed, the QA states stand |
+| 5. Slices 1 to 7 | slices 1 to 6, the safety half of 7 and the two QA states landed |
 | 6. Risks and standing decisions | D1 to D5 decided and built, D6, D7, D9 decided by the owner on 2026-11-29, D8 shipped as recommended, D10 decided by the owner |
 | 7. Test plan | filled in per landed slice |
 
@@ -65,7 +65,8 @@ The safety half of slice 7 landed with it: entering edit mode on a table
 clears its column filters (D5), a table whose bytes are not valid UTF-8 is
 refused at the save with its reason, and `references/csv-view.md` and
 `references/json-view.md` describe the editable documents. The two QA capture
-states (`csv-edit`, `json-edit`) are not built; see section 8.
+states (`csv-edit`, `json-edit`) landed after it, with the counts their smoke
+scripts assert; see section 7.2.
 
 **The owner did not answer D1 to D5, so each is decided as the plan's own
 recommendation.** The recommendations this plan makes are the standing answer
@@ -1094,24 +1095,29 @@ they were.
 | `tests/filewatch_model_test.cpp` | An unsaved CSV or JSON edit plus a disk change asks, as a markdown edit does. |
 | `tests/documentcontroller_transcript_test.cpp` (or a controller case in `csvedit_test.cpp`) | The whole chain: load, edit, dirty, undo, save bytes. |
 
-### 7.2 QA captures that should photograph an edit in progress
+### 7.2 QA captures that photograph an edit in progress (built)
 
-Two new states, on both walks and in `tools/compare_platform_captures.py`:
+Two states, on both walks and in `tools/compare_platform_captures.py`:
 
-- **`csv-edit`:** `table-long.csv` loaded, edit mode on, the caret in a named
-  cell, two characters typed into that cell, the frame showing the caret in the
-  cell and the row unchanged in count. The state logs the edited cell's text and
-  the row and column counts, so a table that re-split on the typed character
-  fails on the log, not only on the pixels.
-- **`json-edit`:** `json-tree.json` loaded, edit mode on, a scalar edited,
-  one other node folded, so the frame proves the tree kept its folds across the
-  edit. It logs the edited value and the visible row count.
+- **`csv-edit`:** `table-long.csv` loaded, edit mode on, the caret at the end of
+  the named cell in row 2, column 1 (`Office 02`'s city), two characters typed
+  into it. The trace line is `qa csv-edit: chars=2 rows=<n> cell=<before>-><after>`,
+  so the smoke scripts assert the two characters were typed *and* that the cell
+  grew by two: a state whose edit silently stopped happening fails on the
+  numbers, not only on the pixels.
+- **`json-edit`:** `json-tree.json` loaded, edit mode on, the `/service` node
+  folded, one member added at the root and its key typed, so the frame proves
+  the tree kept its fold across the edit. The trace line is
+  `qa json-edit: members=1 rows=<n> bytes=<before>-><after>`, and both smoke
+  scripts require one member and a longer buffer.
 
-Both states must be added to the Windows walk (`src/app.cpp`, the state
-dispatch), the mac walk (`src/macos/app_mac.cpp` and the smoke script's state
-list), the `STATES` list in `tools/compare_platform_captures.py`, and the capture
-fixture table in the QA doc. No local screenshot: `check_capture_policy.py`
-holds that line.
+Each state is registered in four places, so a walk that forgets one fails
+loudly: the Windows state dispatch in `src/app.cpp`, the mac state dispatch and
+`kComparedFrames` in `src/macos/main_mac.mm`, the Windows walk's state list in
+`tools/windows-smoke/capture.ps1` with its count assertions, the mac walk's two
+state lists in `tools/macos-smoke/launch_smoke.sh` with the same assertions, and
+`STATES` in `tools/compare_platform_captures.py`. No local screenshot:
+`check_capture_policy.py` holds that line.
 
 ### 7.3 What must not regress
 
@@ -1162,13 +1168,11 @@ kinds and a picker would add a surface to maintain.
 
 Deliberately left standing:
 
-- **The two QA capture states.** `csv-edit` and `json-edit` are not built, so
-  the pixels of an edit in progress have no frame of their own. The plan's
-  §7.2 names all four places they must be added to: the Windows state
-  dispatch in `src/app.cpp`, the mac walk in `src/macos/app_mac.cpp` and its
-  smoke script, `STATES` in `tools/compare_platform_captures.py`, and the
-  capture fixture table in the QA doc. Screenshots exist only in CI, so this
-  is the one piece that cannot be proven from a portable test.
+- **The two QA capture states are built.** `csv-edit` and `json-edit` are in
+  both walks, in `kComparedFrames`, in both smoke scripts with their count
+  assertions, and in `STATES` in `tools/compare_platform_captures.py`; §7.2
+  names the counts each one logs. Screenshots exist only in CI, so their pixels
+  are proven by the capture job rather than by a portable test.
 - **The file watch row.** `filewatch_model.h`'s policy already answers a CSV
   or JSON edit the way it answers a markdown edit, because the decision reads
   the buffer's dirty flag and not the file kind. The dedicated

@@ -42,7 +42,7 @@ $log = (Resolve-Path $OutDir).Path + "\walk.log"
 # must see the pristine page comes first.
 $states = @("doc", "find", "edit", "outline", "source", "lines-on", "lower", "end", "tail", "tail2",
             "dark", "welcome-dark", "print-pages", "shared", "csv-pinned", "csv-find",
-            "json-tree", "json-find",
+            "json-tree", "json-find", "csv-edit", "json-edit",
             "diagram-sequence", "diagram-gantt", "diagram-pie", "diagram-state",
             "diagram-pie-uneven", "diagram-pie-many")
 $env:MARKDOWNIT_QA_STATES = ($states -join ",")
@@ -210,6 +210,51 @@ if (Test-Path $log) {
         Write-Host "windows smoke FAILED: Find counted text inside a folded JSON node ($jsonFind)"
         exit 1
     }
+}
+
+# The state of an edit in progress (plan 2026-11-29): csv-edit typed two
+# characters into a named cell, and json-edit added one member. Each state
+# logs the count on either side of its edit, so a state whose edit silently
+# stopped happening fails on the numbers instead of passing as a quiet
+# frame.
+if (Test-Path $log) {
+    $csvEdit = Get-Content $log | Where-Object { $_ -match '^qa csv-edit:' } |
+        Select-Object -First 1
+    if (-not $csvEdit) {
+        Write-Host "windows smoke FAILED: the csv-edit state reported nothing"
+        exit 1
+    }
+    $editChars = ([regex]'chars=(\d+)').Match($csvEdit).Groups[1].Value
+    if ($editChars -ne '2') {
+        Write-Host "windows smoke FAILED: the csv-edit state did not type two characters ($csvEdit)"
+        exit 1
+    }
+    $cellSpan = [regex]'cell=(\d+)->(\d+)'
+    $cellMatch = $cellSpan.Match($csvEdit)
+    if (-not $cellMatch.Success -or
+        [int]$cellMatch.Groups[2].Value -ne ([int]$cellMatch.Groups[1].Value + 2)) {
+        Write-Host "windows smoke FAILED: the typed characters are not in the cell ($csvEdit)"
+        exit 1
+    }
+    $jsonEdit = Get-Content $log | Where-Object { $_ -match '^qa json-edit:' } |
+        Select-Object -First 1
+    if (-not $jsonEdit) {
+        Write-Host "windows smoke FAILED: the json-edit state reported nothing"
+        exit 1
+    }
+    $editMembers = ([regex]'members=(\d+)').Match($jsonEdit).Groups[1].Value
+    if ($editMembers -ne '1') {
+        Write-Host "windows smoke FAILED: the json-edit state added no member ($jsonEdit)"
+        exit 1
+    }
+    $byteSpan = [regex]'bytes=(\d+)->(\d+)'
+    $byteMatch = $byteSpan.Match($jsonEdit)
+    if (-not $byteMatch.Success -or
+        [int]$byteMatch.Groups[2].Value -le [int]$byteMatch.Groups[1].Value) {
+        Write-Host "windows smoke FAILED: the json-edit member is not in the buffer ($jsonEdit)"
+        exit 1
+    }
+    Write-Host "windows smoke: csv-edit typed $editChars characters ($cellMatch), json-edit added $editMembers member ($byteMatch)"
 }
 
 # The gutter counts: the source view always numbers its lines, a CSV
