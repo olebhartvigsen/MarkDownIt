@@ -175,6 +175,11 @@ public:
                                                       std::size_t limit) const;
     void ApplyTableFilter(std::size_t column, std::size_t itemIndex);
     bool InTableDocument() const { return controller_.InTableDocument(); }
+    bool InJsonDocument() const { return controller_.InJsonDocument(); }
+    // Folds or opens one node of the .json tree. The fold state lives in
+    // the shared controller; the page is reparsed from it, which is also
+    // what keeps an open Find from counting a folded node's text.
+    void ToggleJsonNode(const std::string& path);
     // A filter typed by hand: the rows whose cell contains the text, case
     // aside. The empty text clears the column.
     void ApplyTableFilterText(std::size_t column, const std::string& query);

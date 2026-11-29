@@ -95,3 +95,21 @@ No file-type association is added for `.json` (the same choice already
 made for `.csv`): too many other applications own that extension system
 wide. The file opens through File > Open, a command line argument, or
 drag and drop.
+
+## Collapsing a node
+
+Every object and array that holds something draws a disclosure mark in
+the gutter left of its line: a down triangle when it is open, a right
+triangle when it is folded. A press on the mark is the platform's, a
+click in the shell that names the path; the fold itself is shared. The
+folded row keeps its own line (the line that opens the value) and every
+row below it leaves the document.
+
+The fold state is a **view** fact, `jsontree::ViewState` in
+`DocumentController` beside the table filters: a set of value paths
+(`/hosts[1]/city` style, with `~0` and `~1` for a key that holds `~` or
+`/`). It survives a reparse, because a path names a value rather than a
+block index, and a reload of the same file keeps it. Opening another file
+clears it. It is never written to disk, so folding a node cannot change
+the `.json` file.
+

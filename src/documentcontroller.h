@@ -276,6 +276,7 @@ public:
     // document fact: nothing is written to disk, and the paths survive a
     // reparse because they name values, not block indices.
     const jsontree::ViewState& jsonView() const { return jsonView_; }
+    void ToggleJsonNode(const std::string& path) { jsonView_.Toggle(path); }
 
     bool CaretInTable() const;
 

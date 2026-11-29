@@ -184,6 +184,7 @@ public:
     // The column whose filter button holds this document point, from the
     // buttons of the layout the last render built.
     bool TableFilterAt(float x, float y, size_t* column) const;
+    bool JsonToggleAt(float x, float y, std::string* path) const;
 
     // The position on the line delta lines above (negative) or below
     // (positive) the caret, at the column nearest desiredX.

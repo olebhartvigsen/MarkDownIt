@@ -63,6 +63,12 @@ struct LaidOutBlock {
     std::vector<std::string> images;
     // The height the images take above the text.
     float imagesHeight = 0.0f;
+    // A JSON row that opens a container: the fold mark's hit area (in
+    // document coordinates) and the path of the value it folds. A press
+    // inside the rect asks the controller to toggle that path.
+    bool jsonToggle = false;
+    platform::Rect jsonToggleRect;
+    std::string jsonPath;
     // The marker gutter the shared layout measured, widened past the
     // fixed listIndent*markerRatio+markerGutter formula when the
     // marker text itself (a two-digit ordinal like "10.") needs more
@@ -281,6 +287,10 @@ public:
     bool TableFilterAt(float docX, float docY, size_t* column) const {
         return layout::FilterButtonAt(tableFilterButtons_, docX, docY, column);
     }
+
+    // The JSON row whose fold mark holds this document point, and the
+    // path of the value it folds. False when the point is not on one.
+    bool JsonToggleAt(float docX, float docY, std::string* path) const;
 
     // The laid out blocks, which the content view uses for hit testing.
     const std::vector<LaidOutBlock>& blocks() const { return blocks_; }

@@ -63,6 +63,7 @@ LaidBlock LayoutJsonRow(const LayoutCtx& ctx, const Node& node,
     block.nodeIndex = nodeIndex;
     block.srcOffset = node.contentOffset;
     block.srcLength = node.contentLength;
+    block.jsonPath = node.jsonPath;
 
     const float em = m.codeFontSize * kPtToDip * in.zoom;
     const float step = em * kJsonIndentEm;
@@ -79,6 +80,35 @@ LaidBlock LayoutJsonRow(const LayoutCtx& ctx, const Node& node,
 
     float height = 0.0f;
     for (const platform::TextLine& line : lines) height += line.height;
+
+    // The disclosure mark sits in the gutter to the left of the row's
+    // own text, centred on the first line. Open points down, folded
+    // points right, the two shapes every tree view uses.
+    if (node.jsonCanCollapse) {
+        const float mark = em * kJsonMarkEm;
+        const float cx = block.x - step * 0.55f;
+        const float firstHeight = lines.empty() ? em : lines.front().height;
+        const float cy = *y + firstHeight * 0.5f;
+        display::FillPolygon triangle;
+        if (node.jsonCollapsed) {
+            triangle.points = {platform::Point{cx - mark, cy - mark},
+                               platform::Point{cx - mark, cy + mark},
+                               platform::Point{cx + mark, cy}};
+        } else {
+            triangle.points = {platform::Point{cx - mark, cy - mark * 0.7f},
+                               platform::Point{cx + mark, cy - mark * 0.7f},
+                               platform::Point{cx, cy + mark * 1.3f}};
+        }
+        triangle.color = ToColor(in.palette->textMuted);
+        ctx.list->items.push_back(triangle);
+
+        // The hit area is wider than the mark, the way a tree view
+        // gives the reader a target a finger can find: the whole gutter
+        // cell the mark lives in, as tall as the row's first line.
+        block.jsonToggle = true;
+        block.jsonToggleRect = platform::Rect{
+            block.x - step, *y, step, firstHeight};
+    }
 
     // One Text item per measured line, the bytes walking the row in
     // order: the paragraph rule, and the same rule the caret map reads.
@@ -99,6 +129,18 @@ LaidBlock LayoutJsonRow(const LayoutCtx& ctx, const Node& node,
     *y += height;
     block.y = *y - height;
     return block;
+}
+
+bool JsonToggleAt(const std::vector<JsonToggle>& toggles, float docX,
+                  float docY, std::string* path) {
+    for (const JsonToggle& toggle : toggles) {
+        const platform::Rect& r = toggle.rect;
+        if (docX < r.x || docX >= r.x + r.width) continue;
+        if (docY < r.y || docY >= r.y + r.height) continue;
+        if (path) *path = toggle.path;
+        return true;
+    }
+    return false;
 }
 
 }  // namespace layout

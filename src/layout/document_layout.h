@@ -167,12 +167,27 @@ struct LaidBlock {
     // the text, and the total height they charge.
     std::vector<std::string> imageUrls;
     float imagesHeight = 0.0f;
+    // A JSON row that opens a container: the fold mark's hit area, in
+    // the walk's coordinates, and the path of the value it folds.
+    bool jsonToggle = false;
+    platform::Rect jsonToggleRect;
+    std::string jsonPath;
+};
+
+// One fold mark of a .json tree: the rect a click folds, and the path
+// of the value it names. The walk collects them in document order so a
+// shell answers a press without walking the blocks again.
+struct JsonToggle {
+    platform::Rect rect;
+    std::string path;
 };
 
 // The result of one layout pass.
 struct DocumentLayout {
     display::DisplayList list;
     std::vector<LaidBlock> blocks;
+    // The disclosure marks of a .json tree, in document coordinates.
+    std::vector<JsonToggle> jsonToggles;
 };
 
 // Everything the layout needs. The metrics come in zoom scaled, like
@@ -225,6 +240,11 @@ LaidBlock LayoutTableBlock(const LayoutCtx& ctx, const Node& node,
                           uint32_t nodeIndex, float* y);
 LaidBlock LayoutJsonRow(const LayoutCtx& ctx, const Node& node,
                         uint32_t nodeIndex, float* y);
+
+// The fold mark a document point lands on. False when the point is not
+// on one.
+bool JsonToggleAt(const std::vector<JsonToggle>& toggles, float docX,
+                  float docY, std::string* path);
 LaidBlock LayoutSvgBlock(const LayoutCtx& ctx, const Node& node,
                          uint32_t nodeIndex, float* y);
 LaidBlock LayoutMermaidBlock(const LayoutCtx& ctx, const Node& node,

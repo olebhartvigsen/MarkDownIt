@@ -1907,6 +1907,21 @@ void AppWindow::OnLButtonDown(HWND hwnd, int x, int y) {
     last_click_time_ = now;
     last_click_y_ = y;
 
+    // A .json tree gives every node that holds children a fold mark, and a
+    // click on one belongs to the tree: it folds or opens that node and
+    // never moves the caret. The document is reparsed from the buffer with
+    // the new fold state, so an open Find loses a folded node's matches the
+    // same way it loses a filtered row's.
+    if (controller_.InJsonDocument() && !source_view_) {
+        std::string jsonPath;
+        if (renderer_.JsonToggleAt(docX, docY, &jsonPath)) {
+            controller_.ToggleJsonNode(jsonPath);
+            OnReparseTimer();
+            gesture_.Consume();
+            return;
+        }
+    }
+
     // A table document's header carries a filter button per column, and a
     // click on one belongs to the button: it opens the column's menu and
     // never moves the caret.

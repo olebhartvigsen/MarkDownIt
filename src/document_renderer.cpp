@@ -819,6 +819,16 @@ void DocumentRenderer::AppendBlockFromLaid(const Document& doc,
     block.images = lb.imageUrls;
     block.imagesHeight = lb.imagesHeight;
     block.markerWidth = lb.markerWidth;
+    block.jsonToggle = lb.jsonToggle;
+    block.jsonPath = lb.jsonPath;
+    if (lb.jsonToggle) {
+        // The shared rect is in the content column's coordinates; the
+        // records carry the frame origin and pad top, the same shift the
+        // block's own geometry takes above.
+        block.jsonToggleRect = lb.jsonToggleRect;
+        block.jsonToggleRect.x += originX_;
+        block.jsonToggleRect.y += metrics_.padTop;
+    }
 
     // The table record ships its own rows and heights; the renderer's
     // cell layout adds what only it keeps: the alignment of the
@@ -1644,6 +1654,19 @@ uint32_t DocumentRenderer::NormalizeToRenderedCaret(uint32_t offset) const {
 
 bool DocumentRenderer::OffsetIsRendered(uint32_t offset) const {
     return caretCache_.OffsetIsRendered(offset);
+}
+
+bool DocumentRenderer::JsonToggleAt(float docX, float docY,
+                                    std::string* path) const {
+    for (const LaidOutBlock& block : blocks_) {
+        if (!block.jsonToggle) continue;
+        const Rect& r = block.jsonToggleRect;
+        if (docX < r.x || docX >= r.x + r.width) continue;
+        if (docY < r.y || docY >= r.y + r.height) continue;
+        if (path) *path = block.jsonPath;
+        return true;
+    }
+    return false;
 }
 
 bool DocumentRenderer::RangeIsRendered(uint32_t start, uint32_t length) const {

@@ -276,6 +276,14 @@ DocumentLayout LayoutDocument(const LayoutInput& in) {
             default:
                 break;
         }
+        // A JSON row that opens a container carries its fold mark: the
+        // walk collects them so a shell answers a press with one lookup.
+        if (block.jsonToggle) {
+            JsonToggle toggle;
+            toggle.rect = block.jsonToggleRect;
+            toggle.path = block.jsonPath;
+            out.jsonToggles.push_back(std::move(toggle));
+        }
         out.blocks.push_back(block);
     }
 

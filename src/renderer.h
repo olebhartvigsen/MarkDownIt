@@ -305,6 +305,11 @@ public:
         // them, which is the space the press arrives in.
         return frame_.TableFilterAt(docX, docY, column);
     }
+    // The .json row whose fold mark holds this point, and the path of
+    // the value it folds. False when the point is not on one.
+    bool JsonToggleAt(float docX, float docY, std::string* path) const {
+        return frame_.JsonToggleAt(docX, docY, path);
+    }
     void ClearSvgCache();
     svg::SvgDoc* GetSvgDoc(const Node& n, float availW);
 

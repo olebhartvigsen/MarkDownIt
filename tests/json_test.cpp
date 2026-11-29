@@ -2,7 +2,10 @@
 // (plan: .hermes/plans/2026-11-16_140000-json-viewer-support.md).
 
 #include "json.h"
+#include "document_renderer.h"
 #include "documentfile.h"
+#include "fake_text_engine.h"
+#include "jsondocument.h"
 #include "jsontree.h"
 #include "gtest_lite.h"
 
@@ -225,4 +228,56 @@ TEST(JsonTree, AMalformedBodyIsDeclined) {
                                               nullptr);
     const jsontree::Tree tree = jsontree::Scan(buffer);
     EXPECT_FALSE(tree.ok);
+}
+
+// Every container that holds something carries a fold mark, the mark
+// answers a press at its own place, and folding through the state the
+// controller holds removes the rows under it.
+TEST(JsonTree, EveryContainerHasAFoldMarkAndFoldingRemovesItsRows) {
+    const std::string buffer = DecodeFileText(
+        "{\"a\":{\"b\":[1,2]},\"c\":true}", "d.json", nullptr);
+    jsontree::ViewState view;
+    Document doc;
+    ASSERT_TRUE(jsondoc::BuildDocument(buffer, view, &doc));
+
+    fake::FakeTextEngine engine;
+    platform::DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(BaseMetrics(), BasePalette());
+    renderer.SetEditing(false);
+    renderer.SetSourceText(&buffer);
+    renderer.Measure(doc, 800.0f);
+
+    std::size_t marks = 0;
+    float mx = 0.0f, my = 0.0f;
+    for (const auto& block : renderer.blocks()) {
+        if (!block.jsonToggle) continue;
+        ++marks;
+        if (block.jsonPath == "/a") {
+            mx = block.jsonToggleRect.x + block.jsonToggleRect.width * 0.5f;
+            my = block.jsonToggleRect.y + block.jsonToggleRect.height * 0.5f;
+            EXPECT_TRUE(block.jsonToggleRect.width > 0.0f);
+            EXPECT_TRUE(block.jsonToggleRect.height > 0.0f);
+        }
+    }
+    // The root, /a and /a/b hold children; the two numbers and /c do not.
+    EXPECT_EQ(marks, static_cast<std::size_t>(3));
+
+    std::string hit;
+    ASSERT_TRUE(renderer.JsonToggleAt(mx, my, &hit));
+    EXPECT_EQ(hit, std::string("/a"));
+    // The mark sits left of the row's text and does not cover it.
+    EXPECT_FALSE(renderer.JsonToggleAt(mx + 200.0f, my, &hit));
+
+    // The press folds the node in the view state, and the rebuild drops
+    // the subtree. The state is a view fact: it names paths, so a reparse
+    // of the same buffer lands on the same node.
+    view.Toggle("/a");
+    Document folded;
+    ASSERT_TRUE(jsondoc::BuildDocument(buffer, view, &folded));
+    EXPECT_EQ(folded.nodes.size(), static_cast<std::size_t>(3));
+    EXPECT_TRUE(view.Collapsed("/a"));
+    Document again;
+    ASSERT_TRUE(jsondoc::BuildDocument(buffer, view, &again));
+    EXPECT_EQ(again.nodes.size(), static_cast<std::size_t>(3));
 }

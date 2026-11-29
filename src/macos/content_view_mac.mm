@@ -492,6 +492,10 @@ bool ContentView::TableFilterAt(float x, float y, size_t* column) const {
     return renderer_.TableFilterAt(x, y, column);
 }
 
+bool ContentView::JsonToggleAt(float x, float y, std::string* path) const {
+    return renderer_.JsonToggleAt(x, y, path);
+}
+
 uint32_t ContentView::HitTestPoint(float x, float y) const {
     // The point arrives in document coordinates, because the scroll
     // view scrolls the whole view.
@@ -1284,6 +1288,19 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
                                                  static_cast<float>(point.y));
         if (card >= 0) {
             app_->RequestOpenFile(content_->WelcomePathForCard(card));
+            gesture_.Consume();
+            return;
+        }
+    }
+
+    // A .json tree gives every node that holds children a fold mark, and a
+    // press on one folds or opens that node where the reader pressed; the
+    // caret stays put, and the page is reparsed with the new fold state.
+    if (app_ && app_->InJsonDocument()) {
+        std::string jsonPath;
+        if (content_->JsonToggleAt(static_cast<float>(point.x),
+                                   static_cast<float>(point.y), &jsonPath)) {
+            app_->ToggleJsonNode(jsonPath);
             gesture_.Consume();
             return;
         }

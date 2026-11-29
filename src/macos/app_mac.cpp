@@ -613,6 +613,12 @@ void App::ApplyTableFilter(std::size_t column, std::size_t itemIndex) {
     Reparse();
 }
 
+void App::ToggleJsonNode(const std::string& path) {
+    if (!controller_.InJsonDocument()) return;
+    controller_.ToggleJsonNode(path);
+    Reparse();
+}
+
 void App::ApplyTableFilterText(std::size_t column,
                                const std::string& query) {
     if (!controller_.InTableDocument()) return;
