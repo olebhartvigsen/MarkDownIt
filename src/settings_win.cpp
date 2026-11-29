@@ -40,6 +40,19 @@ AppSettings LoadSettings() {
         s.analyticsEnabled = (an != 0);
     }
 
+    // Document line numbers, beside the file association and the
+    // statistics switch. Absent means the default, which is off: an old
+    // settings block must keep rendering a document exactly as it did.
+    StoredFlag ln;
+    DWORD lnValue = 0, lnSize = sizeof(lnValue), lnType = 0;
+    if (RegQueryValueExW(hKey, L"DocumentLineNumbers", nullptr, &lnType,
+            reinterpret_cast<BYTE*>(&lnValue), &lnSize) == ERROR_SUCCESS &&
+        lnType == REG_DWORD && lnSize == sizeof(lnValue)) {
+        ln.present = true;
+        ln.value = lnValue != 0;
+    }
+    s.documentLineNumbers = ResolveStoredFlag(ln, false);
+
     val = 0; sz = sizeof(val); type = 0;
     if (RegQueryValueExW(hKey, L"ContentWidth", nullptr, &type,
             reinterpret_cast<BYTE*>(&val), &sz) == ERROR_SUCCESS &&
@@ -151,6 +164,10 @@ void SaveSettings(const AppSettings& s) {
     DWORD ae = s.analyticsEnabled ? 1u : 0u;
     RegSetValueExW(hKey, L"AnalyticsEnabled", 0, REG_DWORD,
         reinterpret_cast<BYTE*>(&ae), sizeof(ae));
+
+    DWORD ln = s.documentLineNumbers ? 1u : 0u;
+    RegSetValueExW(hKey, L"DocumentLineNumbers", 0, REG_DWORD,
+        reinterpret_cast<BYTE*>(&ln), sizeof(ln));
 
     DWORD cw = static_cast<DWORD>(s.contentWidthMode);
     RegSetValueExW(hKey, L"ContentWidth", 0, REG_DWORD,

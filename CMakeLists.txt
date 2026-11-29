@@ -359,6 +359,7 @@ if(BUILD_TESTS AND APPLE)
         tests/csvdocument_test.cpp
         tests/find_table_test.cpp
         tests/linegutter_test.cpp
+        tests/settings_test.cpp
         tests/json_test.cpp
         tests/code_table_layout_test.cpp
         tests/run_spans_test.cpp
@@ -512,6 +513,7 @@ elseif(BUILD_TESTS)
         tests/csvdocument_test.cpp
         tests/find_table_test.cpp
         tests/linegutter_test.cpp
+        tests/settings_test.cpp
         tests/json_test.cpp
         tests/code_table_layout_test.cpp
         tests/run_spans_test.cpp

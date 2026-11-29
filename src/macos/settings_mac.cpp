@@ -285,6 +285,16 @@ void MacSettings::Load() {
         settings_.analyticsEnabled = analyticsEnabled;
     }
 
+    // Document line numbers, beside the file association and the
+    // statistics switch. A missing key keeps the default, which is off.
+    StoredFlag documentLineNumbers;
+    if (FindJsonBool(text, "documentLineNumbers",
+                     &documentLineNumbers.value)) {
+        documentLineNumbers.present = true;
+    }
+    settings_.documentLineNumbers =
+        ResolveStoredFlag(documentLineNumbers, false);
+
     int contentWidthMode = settings_.contentWidthMode;
     double number = 0.0;
     if (FindJsonNumber(text, "contentWidthMode", &number)) {
@@ -349,6 +359,8 @@ bool MacSettings::Save() const {
         << (settings_.analyticsEnabled ? "true" : "false") << ",\n";
     out << "  \"fileAssoc\": " << (settings_.fileAssoc ? "true" : "false")
         << ",\n";
+    out << "  \"documentLineNumbers\": "
+        << (settings_.documentLineNumbers ? "true" : "false") << ",\n";
     out << "  \"contentWidthMode\": " << settings_.contentWidthMode << ",\n";
     out << "  \"themeMode\": " << settings_.themeMode << ",\n";
     out << "  \"zoomFactor\": " << settings_.zoomFactor << ",\n";

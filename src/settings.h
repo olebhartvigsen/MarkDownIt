@@ -20,6 +20,21 @@ struct RecentFile {
     std::string  preview;   // first ~300 chars of content for card preview
 };
 
+// A boolean read back from a settings store: whether the store held the
+// value at all, and the value it held. Both stores pass their read
+// through this, so an absent value means the same default on both ports
+// and neither read path can grow a rule of its own.
+struct StoredFlag {
+    bool present = false;
+    bool value = false;
+};
+
+// The choice a store's read means: the value it held when it held one,
+// and the caller's default when it did not.
+inline bool ResolveStoredFlag(const StoredFlag& stored, bool fallback) {
+    return stored.present ? stored.value : fallback;
+}
+
 struct AppSettings {
     // Whether .md and .markdown file extensions are registered to MarkDownIt.
     bool fileAssoc = true;
@@ -29,6 +44,13 @@ struct AppSettings {
     // document; PRIVACY.md is the payload contract and src/analytics.h
     // builds it. Turning this off stops all sending for that machine.
     bool analyticsEnabled = true;
+
+    // Line numbers in the normal document view. The shared gutter draws
+    // a number per source line there when this is on. It is OFF by
+    // default, so a rendered document looks exactly as it does without
+    // the feature unless the reader asks for numbers. The source view
+    // has no setting: it always numbers its lines.
+    bool documentLineNumbers = false;
 
     // Document pane width mode.
     //   0 = Standard (800 DIP, the original default)
