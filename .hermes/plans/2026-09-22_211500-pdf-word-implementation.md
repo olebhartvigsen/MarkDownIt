@@ -2,6 +2,30 @@
 
 Spec: `references/office-import-export-spec.md` (flyttet hertil i `9d3d068`).
 
+**Status (2026-11-29): partial.**
+Landed, T1 to T7:
+- Vendored miniz, pugixml and pdfio, wired through `cmake/sources.cmake`.
+- Import, export and the bridge in `src/office/docx_import.cpp`,
+  `docx_export.cpp`, `pdf_export.cpp`, `pdf_import.cpp`,
+  `markdown_bridge.cpp` and `office_session.cpp`.
+- Suites `tests/office_docx_import_test.cpp`,
+  `tests/office_docx_export_test.cpp`, `tests/office_pdf_export_test.cpp`,
+  `tests/office_pdf_import_test.cpp` and `tests/office_session_test.cpp`.
+- The oracle and drift gates in `tools/office-oracle/`, run by the
+  `office-oracle` job in `.github/workflows/build.yml`.
+
+Not landed, all outside milestone 1 and open on both platforms:
+- Page setup kept across an import and export round trip.
+- PDF/A output.
+- Images carried in the office model.
+- Warnings for section breaks.
+
+The four are tracked in `references/macos-port-status.md` and in the 23
+October gap-closure plan; this plan closes milestone 1 only.
+
+*Earlier status, as recorded then: the "Lukket (31. oktober 2026)" section
+below is kept unchanged.*
+
 ## Arkitektur
 
 Zero-dependency som resten af projektet. Alt statisk linket, ingen ny runtime.
