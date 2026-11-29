@@ -848,28 +848,30 @@ void DocumentController::SpliceWithUndo(uint32_t offset, uint32_t length,
     undo_.Push(entry);
 }
 
-void DocumentController::ApplyCellSplice(const csvedit::Splice& splice,
-                                         bool deleting) {
-    const std::string& text = buffer_.Text();
+void DocumentController::ApplyTextSplice(std::uint32_t offset,
+                                         std::uint32_t length,
+                                         const std::string& text,
+                                         std::uint32_t caret, bool deleting) {
+    const std::string& source = buffer_.Text();
     std::string removed;
-    if (splice.offset < text.size()) {
+    if (offset < source.size()) {
         const std::uint32_t available =
-            static_cast<std::uint32_t>(text.size() - splice.offset);
-        removed = text.substr(splice.offset, (std::min)(splice.length, available));
+            static_cast<std::uint32_t>(source.size() - offset);
+        removed = source.substr(offset, (std::min)(length, available));
     }
     const Selection before = sel_;
-    buffer_.Splice(splice.offset, splice.length, splice.text);
-    sel_.Collapse({splice.caret});
+    buffer_.Splice(offset, length, text);
+    sel_.Collapse({caret});
     UndoEntry entry{};
-    entry.offset = splice.offset;
+    entry.offset = offset;
     entry.removed = removed;
-    entry.inserted = splice.text;
+    entry.inserted = text;
     entry.selBefore = before;
     entry.selAfter = sel_;
     entry.timestamp = platform::GetMonotonicMs();
     // Typing coalesces with the run before it (contiguous splices), and a
-    // backspace run coalesces the way a delete run does. A whole field
-    // rewrite is not contiguous, so it stands as its own step.
+    // backspace run coalesces the way a delete run does. A whole field or
+    // token rewrite is not contiguous, so it stands as its own step.
     entry.type = deleting ? EditType::Delete : EditType::Insert;
     undo_.Push(entry);
     NotifyDocumentChanged();
@@ -891,7 +893,8 @@ bool DocumentController::InsertTableCellText(const std::string& typed) {
                          &splice)) {
         return false;
     }
-    ApplyCellSplice(splice, false);
+    ApplyTextSplice(splice.offset, splice.length, splice.text, splice.caret,
+                    false);
     return true;
 }
 
@@ -909,8 +912,44 @@ bool DocumentController::DeleteTableCellText(bool forward) {
                 : csvedit::DeleteBefore(buffer_.Text(), delimiter,
                                         sel_.active.offset, &splice);
     if (!planned) return false;
-    ApplyCellSplice(splice, true);
+    ApplyTextSplice(splice.offset, splice.length, splice.text, splice.caret,
+                    true);
     return true;
+}
+
+bool DocumentController::InsertJsonValueText(const std::string& typed) {
+    if (!editing_ || !fileFormat_.isJson) return false;
+    // Slice 2 edits one scalar token: a selection would have to be deleted
+    // and re-escaped across tokens, and that is its own slice.
+    if (!sel_.Empty()) return false;
+    jsonedit::Splice splice;
+    if (!jsonedit::Insert(buffer_.Text(), sel_.active.offset, typed, &splice)) {
+        return false;
+    }
+    ApplyTextSplice(splice.offset, splice.length, splice.text, splice.caret,
+                    false);
+    return true;
+}
+
+bool DocumentController::DeleteJsonValueText(bool forward) {
+    if (!editing_ || !fileFormat_.isJson) return false;
+    if (!sel_.Empty()) return false;
+    jsonedit::Splice splice;
+    const bool planned =
+        forward ? jsonedit::DeleteAfter(buffer_.Text(), sel_.active.offset,
+                                        &splice)
+                : jsonedit::DeleteBefore(buffer_.Text(), sel_.active.offset,
+                                         &splice);
+    if (!planned) return false;
+    ApplyTextSplice(splice.offset, splice.length, splice.text, splice.caret,
+                    true);
+    return true;
+}
+
+bool DocumentController::CanSave(std::string* reason) const {
+    if (reason) reason->clear();
+    if (!fileFormat_.isJson) return true;
+    return jsonedit::Validate(buffer_.Text(), reason);
 }
 
 void DocumentController::RecordPendingFormatUndo(
@@ -944,6 +983,7 @@ void DocumentController::LoadFile(const std::string& raw,
                                   const std::string& pathUtf8) {
     const std::string text = DecodeFileText(raw, pathUtf8, &fileFormat_);
     buffer_.SetText(text);
+    loadedText_ = text;
     undo_.Clear();
     sel_.Collapse(CaretPos{0});
     pending_ = PendingFormatState{};
@@ -962,5 +1002,9 @@ void DocumentController::LoadFile(const std::string& raw,
 }
 
 std::string DocumentController::BytesForSaving() const {
-    return EncodeFileText(buffer_.Text(), fileFormat_);
+    // A .json buffer that still equals what the file delivered keeps the
+    // file's own compact bytes; once an edit changed it, the pretty body is
+    // the document and is written as it is (decision D3).
+    return EncodeFileText(buffer_.Text(), fileFormat_,
+                          buffer_.Text() != loadedText_);
 }

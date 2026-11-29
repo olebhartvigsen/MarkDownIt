@@ -3256,11 +3256,28 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     [self saveCurrentDocument];
 }
 
+// A .json body that no longer parses is refused with the parser's own
+// error, line and column included (decision D4). The window stays open and
+// the edit stays in the buffer, so the reader can repair it: the promise is
+// that MarkDownIt never writes a broken .json over a good file.
+- (BOOL)refuseUnsavableDocument {
+    std::string refusal;
+    if (app_->controller().CanSave(&refusal)) return NO;
+    NSAlert* alert = [[NSAlert alloc] init];
+    alert.messageText = @"Save refused";
+    alert.informativeText =
+        [NSString stringWithUTF8String:refusal.c_str()];
+    [alert addButtonWithTitle:@"OK"];
+    [alert runModal];
+    return YES;
+}
+
 // Saves the document, and says whether it worked.
 - (BOOL)saveCurrentDocument {
     if (app_->filePath().empty()) {
         return [self saveDocumentAs];
     }
+    if ([self refuseUnsavableDocument]) return NO;
     if (![self writeToPath:app_->filePath()]) return NO;
     app_->MarkClean();
     [window_ setDocumentEdited:NO];
@@ -3302,6 +3319,7 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 
 // Saves the document under a new name, and says whether it worked.
 - (BOOL)saveDocumentAs {
+    if ([self refuseUnsavableDocument]) return NO;
     NSSavePanel* panel = [NSSavePanel savePanel];
     [panel setAllowedFileTypes:@[@"md", @"markdown"]];
     [panel setNameFieldStringValue:@"Untitled.md"];

@@ -425,6 +425,10 @@ void App::InsertTable(int cols, int rows) {
 
 void App::HandleTab(bool backwards) {
     if (!editing_) return;
+    // A .json row has no indentation of its own and a written tab would
+    // change the body's bytes, so Tab stands still here until the row walk
+    // lands.
+    if (controller_.InJsonDocument()) return;
     // Markdown tables keep each cell on one source line, so inside a
     // table Tab moves between cells through the shared table model
     // instead of inserting indentation. The selection's anchor side
@@ -1129,6 +1133,10 @@ void App::SetMarkedText(const std::string& utf8) {
     // field without quoting. The input method's commit arrives through
     // InsertText, which owns the field splice.
     if (controller_.InTableDocument()) return;
+    // A JSON scalar has no marked text state either: the marked bytes would
+    // land in the token without escaping. The commit arrives through
+    // InsertText, which owns the token splice.
+    if (controller_.InJsonDocument()) return;
     if (!editor_.HasComposition()) editor_.BeginComposition();
     editor_.SetCompositionText(utf8);
 }
@@ -1178,6 +1186,13 @@ void App::InsertText(const std::string& text) {
         controller_.InsertTableCellText(filtered);
         return;
     }
+    // A JSON scalar is not markdown either: the shared token planner
+    // escapes the keystroke and refuses anything that would leave the body
+    // unparsable.
+    if (controller_.InJsonDocument()) {
+        controller_.InsertJsonValueText(filtered);
+        return;
+    }
     const std::string escaped =
         EscapeForInsert(buffer_, sel_.active.offset, filtered,
                         IsOffsetInTable(document_, sel_.active.offset));
@@ -1214,6 +1229,12 @@ void App::DeleteBackward() {
         controller_.DeleteTableCellText(false);
         return;
     }
+    // A JSON scalar deletes one character of its own value, never a quote,
+    // a comma or half an escape sequence.
+    if (controller_.InJsonDocument()) {
+        controller_.DeleteJsonValueText(false);
+        return;
+    }
     if (!sel_.Empty()) {
         editor_.DeleteSelection();
         OnTextChanged();
@@ -1243,6 +1264,11 @@ void App::DeleteForward() {
         controller_.DeleteTableCellText(true);
         return;
     }
+    // The forward twin of the JSON branch above.
+    if (controller_.InJsonDocument()) {
+        controller_.DeleteJsonValueText(true);
+        return;
+    }
     if (!sel_.Empty()) {
         editor_.DeleteSelection();
         OnTextChanged();
@@ -1259,8 +1285,10 @@ void App::DeleteForward() {
 void App::DeleteWordBackward() {
     if (!editing_) return;
     // A CSV cell's deletes are field bounded; a word step would run across
-    // the delimiters, so the option-key variant is refused there.
+    // the delimiters, so the option-key variant is refused there. A JSON
+    // scalar's deletes are token bounded for the same reason.
     if (controller_.InTableDocument()) return;
+    if (controller_.InJsonDocument()) return;
     // A delete resets the typing run but keeps the pending format: the
     // next characters still get it, without an empty format object
     // left behind (text guide, fed og kursiv ved et tomt caret rule
@@ -1282,6 +1310,8 @@ void App::DeleteWordBackward() {
 void App::DeleteWordForward() {
     if (!editing_) return;
     if (controller_.InTableDocument()) return;
+    // The forward twin: a JSON scalar's deletes stay inside the token.
+    if (controller_.InJsonDocument()) return;
     // A delete resets the typing run but keeps the pending format: the
     // next characters still get it, without an empty format object
     // left behind (text guide, fed og kursiv ved et tomt caret rule
@@ -1311,6 +1341,9 @@ void App::InsertParagraphBreak() {
     // A CSV record ends at a line break: Return is not a paragraph break
     // there, and markdown paragraph rules must never see a table's bytes.
     if (controller_.InTableDocument()) return;
+    // The same holds for a JSON body: a paragraph break would split a value
+    // across lines and stop the document parsing.
+    if (controller_.InJsonDocument()) return;
     // The shared controller refuses the break the table model has no
     // place for; a refused edit is not a change.
     if (editor_.InsertParagraphBreak(document_)) OnTextChanged();

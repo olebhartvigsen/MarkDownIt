@@ -158,6 +158,23 @@ TEST(DocumentFile, UserFencedJsonFileKeepsItsFence) {
     EXPECT_EQ(c.BytesForSaving(), raw);
 }
 
+TEST(DocumentFile, AnEditedJsonSavesItsPrettyBodyAndAnUntouchedOneItsOwnBytes) {
+    DocumentController c;
+    c.LoadFile("{\"a\":1,\"b\":[2,3]}", "data.json");
+    // An open-and-save of a file nobody touched round-trips its compact bytes.
+    EXPECT_EQ(c.BytesForSaving(), std::string("{\"a\":1,\"b\":[2,3]}"));
+
+    // One value changed: the pretty body is the document from then on
+    // (decision D3), so no other line of the file moves.
+    c.SetEditing(true);
+    const std::uint32_t at = static_cast<std::uint32_t>(
+        c.buffer().Text().find("\"a\": 1") + 5);
+    c.selection().Collapse(CaretPos{at});
+    ASSERT_TRUE(c.InsertJsonValueText("9"));
+    EXPECT_EQ(c.BytesForSaving(),
+              std::string("{\n  \"a\": 9,\n  \"b\": [\n    2,\n    3\n  ]\n}\n"));
+}
+
 TEST(DocumentFile, ImportedTextWithNoPathIsNeverFenced) {
     DocumentController c;
     c.LoadFile("graph TD\n", "");

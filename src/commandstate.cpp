@@ -10,10 +10,12 @@ namespace commands {
 
 namespace {
 
-// The commands a CSV cell edit needs: the mode switch, the save, and the two
-// history steps. Everything else that writes the whole text keeps standing
-// down until its own slice. Named here so the command state test asserts this
-// list and not a copy of it.
+// The commands a one-field or one-scalar edit needs: the mode switch, the
+// save, and the two history steps. Everything else that writes the whole
+// text keeps standing down until its own slice. Named here so the command
+// state test asserts this list and not a copy of it. A CSV table (slice 1)
+// and a .json document (slice 2) share it: both are edited one token at a
+// time and both save through BytesForSaving.
 bool CellDocumentCommand(CommandId id) {
     switch (id) {
     case CommandId::EditToggle:
@@ -303,11 +305,16 @@ bool Enabled(CommandId id, const Context& ctx) {
     if (req.needsMarkdown && (ctx.diagram || ctx.inCode)) return false;
     if (req.needsJson && !ctx.jsonDocument) return false;
     if (ctx.jsonDocument) {
-        // A .json file is viewed, not edited: no editing, no markdown, no
-        // table edits, and the mode switch has no second mode to switch to.
-        if (req.needsEditing || req.needsMarkdown) return false;
-        if (req.needsWritable) return false;
+        // A .json file is edited one scalar at a time (plan 2026-11-29,
+        // slice 2). Markdown and the table commands stay down, and of the
+        // commands that write the text as a whole only the ones a scalar
+        // edit needs are live.
+        if (req.needsMarkdown) return false;
         if (req.table != TableNeed::None) return false;
+        if ((req.needsEditing || req.needsWritable) &&
+            !CellDocumentCommand(id)) {
+            return false;
+        }
     }
     if (ctx.tableDocument) {
         // A CSV table's cells are edited one field at a time (plan

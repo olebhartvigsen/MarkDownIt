@@ -135,7 +135,8 @@ std::string DecodeFileText(const std::string& raw,
     return text;
 }
 
-std::string EncodeFileText(const std::string& text, const FileFormat& format) {
+std::string EncodeFileText(const std::string& text, const FileFormat& format,
+                           bool edited) {
     std::string content = text;
     if (format.isMmd && format.mmdWrapped) {
         content = UnwrapLangFence("mermaid", content);
@@ -147,9 +148,14 @@ std::string EncodeFileText(const std::string& text, const FileFormat& format) {
         content = UnwrapLangFence("json", content);
         // The buffer holds the pretty-printed body; a file the user
         // never edited should round-trip to its original compact bytes
-        // rather than being rewritten in the viewer's own shape.
-        json::ParseResult parsed = json::Parse(content);
-        if (parsed.ok) content = json::Compact(parsed.root);
+        // rather than being rewritten in the viewer's own shape. After an
+        // edit the pretty body IS the reader's document, so it is written
+        // as it stands (decision D3): compacting it would fold every line
+        // of a file one value was changed in.
+        if (!edited) {
+            json::ParseResult parsed = json::Parse(content);
+            if (parsed.ok) content = json::Compact(parsed.root);
+        }
     }
     std::string out;
     if (format.hasBom) out += "\xEF\xBB\xBF";

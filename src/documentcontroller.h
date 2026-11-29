@@ -47,6 +47,7 @@
 #include "csvedit.h"
 #include "csvfilter.h"
 #include "jsontree.h"
+#include "jsonedit.h"
 #include "documentfile.h"
 #include "dom.h"
 #include "editcontroller.h"
@@ -122,7 +123,10 @@ public:
     std::string BytesForSaving() const;
     // The text has no file behind it any more (an import, a new
     // document): no BOM, no fence, LF line ends.
-    void ForgetFile() { fileFormat_ = FileFormat{}; }
+    void ForgetFile() {
+        fileFormat_ = FileFormat{};
+        loadedText_.clear();
+    }
     const FileFormat& fileFormat() const { return fileFormat_; }
 
     // Family 2: headings and lists. SetHeading takes the resolved
@@ -261,9 +265,22 @@ public:
     bool DeleteTableCellText(bool forward);
 
     // The document came from a standalone .json file: a pretty-printed
-    // fence shown read-only, the same stance InTableDocument takes for
-    // CSV (see references/json-view.md).
+    // fence shown as a tree, and since plan 2026-11-29 slice 2 edited one
+    // scalar at a time (see references/json-view.md).
     bool InJsonDocument() const { return fileFormat_.isJson; }
+
+    // One JSON scalar is one token of the buffer. These plan the splice with
+    // jsonedit, record one undo entry and move the caret. They refuse in read
+    // mode, outside a scalar token, and whenever the planned bytes would
+    // leave the body unparsable.
+    bool InsertJsonValueText(const std::string& typed);
+    bool DeleteJsonValueText(bool forward);
+
+    // Whether the document may be written, and the reason when it may not:
+    // a .json whose fence body no longer parses is refused with the parser's
+    // own error, line and column included (decision D4). Every other kind
+    // answers yes.
+    bool CanSave(std::string* reason) const;
 
     // The text the "Open in JSON Editor Online" command copies to the
     // clipboard: the pretty-printed body, with the synthetic fence
@@ -366,6 +383,13 @@ private:
     PendingFormatState pending_;
     bool editing_ = false;
     FileFormat fileFormat_;
+    // The buffer text as the file delivered it. A .json save writes the
+    // pretty body once an edit has changed the buffer (decision D3), and
+    // compacts only while the buffer still equals what was loaded, so an
+    // open-and-save of an untouched file keeps its own bytes. Compared
+    // rather than read from the dirty flag, because the flag clears on
+    // every save and would compact the reader's document on the second one.
+    std::string loadedText_;
     // The filters on the open table's columns. Empty for every other kind of
     // document, and cleared when another file is loaded.
     csvfilter::State tableFilters_;
@@ -386,9 +410,12 @@ private:
     // the caret moves to where the operation says.
     void RewriteTableSpan(uint32_t start, uint32_t length,
                           const std::string& text, uint32_t caret);
-    // The one body behind InsertTableCellText and DeleteTableCellText: the
-    // splice, one undo entry, the caret where csvedit says.
-    void ApplyCellSplice(const csvedit::Splice& splice, bool deleting);
+    // The one body behind InsertTableCellText, DeleteTableCellText and the
+    // JSON scalar pair: the splice, one undo entry, the caret where the
+    // planner says.
+    void ApplyTextSplice(std::uint32_t offset, std::uint32_t length,
+                         const std::string& text, std::uint32_t caret,
+                         bool deleting);
     // The shared insert of a table block at the caret (grid insert and
     // paste): separator lines, trailing break, one splice.
     bool InsertTableBlock(const std::string& table, uint32_t firstCellCaret);

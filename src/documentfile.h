@@ -51,5 +51,8 @@ std::string DecodeFileText(const std::string& raw,
                            const std::string& pathUtf8, FileFormat* format);
 
 // The bytes to write for the buffer text: the fence taken away, the line
-// ends and the BOM put back.
-std::string EncodeFileText(const std::string& text, const FileFormat& format);
+// ends and the BOM put back. `edited` says the buffer no longer equals what
+// was loaded, which is what keeps a .json save from compacting the pretty
+// body the reader has been editing (decision D3).
+std::string EncodeFileText(const std::string& text, const FileFormat& format,
+                           bool edited = false);

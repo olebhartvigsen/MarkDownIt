@@ -1141,6 +1141,10 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
             break;
         }
         case VK_TAB: {
+            // A .json row has no markdown meaning and no indentation to
+            // give: Tab would write spaces into the body and change the
+            // file's shape, so it does nothing until the row walk lands.
+            if (!source_view_ && controller_.InJsonDocument()) break;
             // Markdown tables keep each cell on one source line. Tab moves
             // between cells instead of inserting indentation or changing the
             // table prefix. Shift+Tab moves in the opposite direction.
@@ -1218,6 +1222,13 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
                 if (!ctrl) controller_.DeleteTableCellText(false);
                 break;
             }
+            // A JSON scalar deletes through the shared token body: one
+            // character of the value, never a quote, a comma or half an
+            // escape sequence. A word step is refused with it.
+            if (!source_view_ && controller_.InJsonDocument()) {
+                if (!ctrl) controller_.DeleteJsonValueText(false);
+                break;
+            }
             // Structural Backspace must see the current document, including
             // an item whose last character was just deleted during debounce.
             if (!ctrl && !source_view_ && reparse_pending_ &&
@@ -1243,6 +1254,11 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
                 if (!ctrl) controller_.DeleteTableCellText(true);
                 break;
             }
+            // The forward twin of the JSON branch above.
+            if (!source_view_ && controller_.InJsonDocument()) {
+                if (!ctrl) controller_.DeleteJsonValueText(true);
+                break;
+            }
             const size_t lengthBefore = buffer_.Length();
             if (ctrl) {
                 editor_.DeleteWordForward();
@@ -1266,6 +1282,9 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
             // key does nothing. Markdown paragraph rules must never see a
             // table document's bytes.
             if (controller_.InTableDocument() && !source_view_) break;
+            // The same holds for a JSON body: a paragraph break would split
+            // a value across lines and stop the document parsing.
+            if (controller_.InJsonDocument() && !source_view_) break;
             // In source view the parsed model may be stale (the reparse
             // timer does not run there), so Return inserts plain text
             // instead of deciding structure from stale offsets.
@@ -2589,6 +2608,16 @@ void AppWindow::OnImeComposition(LPARAM lp) {
         ImmReleaseContext(hwnd_content_, context);
         return;
     }
+    // A JSON scalar takes the committed string the same way: the planner
+    // escapes it and refuses it when it cannot sit in the token. The marked
+    // text has no token state, so it is not drawn there.
+    if (!source_view_ && controller_.InJsonDocument()) {
+        if (hasResult && !result.empty()) {
+            controller_.InsertJsonValueText(result);
+        }
+        ImmReleaseContext(hwnd_content_, context);
+        return;
+    }
 
     if (!ime_composing_) {
         ime_selection_before_ = sel_;
@@ -2717,6 +2746,18 @@ void AppWindow::OnChar(HWND hwnd, wchar_t ch) {
             }
             return;
         }
+        // A JSON scalar is not markdown either: the keystroke goes through
+        // the shared token planner, which escapes it and refuses anything
+        // that would leave the body unparsable.
+        if (controller_.InJsonDocument()) {
+            if (source_view_) {
+                editor_.InsertText(ins);
+                OnBufferChanged();
+            } else {
+                controller_.InsertJsonValueText(ins);
+            }
+            return;
+        }
         ins = EscapeForInsert(buffer_, sel_.active.offset, ins,
                               IsOffsetInTable(doc_, sel_.active.offset));
         ApplyPendingTypingFormat(ins);
@@ -2751,6 +2792,15 @@ void AppWindow::OnChar(HWND hwnd, wchar_t ch) {
             OnBufferChanged();
         } else {
             controller_.InsertTableCellText(ins2);
+        }
+        return;
+    }
+    if (controller_.InJsonDocument()) {
+        if (source_view_) {
+            editor_.InsertText(ins2);
+            OnBufferChanged();
+        } else {
+            controller_.InsertJsonValueText(ins2);
         }
         return;
     }
@@ -4570,6 +4620,17 @@ void AppWindow::UpdateTitleBar() {
 }
 
 bool AppWindow::DoSave(const std::wstring& path) {
+    // A .json body that no longer parses is refused with the parser's own
+    // error, line and column included (decision D4). The window stays open
+    // and the edit stays in the buffer, so the reader can repair it: the
+    // promise is that MarkDownIt never writes a broken .json over a good
+    // file.
+    std::string refusal;
+    if (!controller_.CanSave(&refusal)) {
+        MessageBoxW(hwnd_, ImeUtf8ToWide(refusal).c_str(),
+                    L"Save refused", MB_OK | MB_ICONWARNING);
+        return false;
+    }
     // The bytes for the disk: fence taken away, BOM and line ends put
     // back (controller_.BytesForSaving).
     const std::string out = controller_.BytesForSaving();

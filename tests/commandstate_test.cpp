@@ -442,20 +442,41 @@ TEST(CommandState, FromDocumentReadsTheController) {
 
 // A .json file is read-only like a table document, and
 // OpenInJsonEditor is the one command that needs it.
-TEST(CommandState, JsonDocumentIsReadOnlyAndEnablesTheEditorHandoff) {
+TEST(CommandState, AJsonDocumentCarriesOnlyTheScalarEditCommands) {
     using commands::CommandId;
     commands::Context ctx = Reading();
     ctx.jsonDocument = true;
 
-    EXPECT_FALSE(Enabled(CommandId::EditToggle, ctx));
-    EXPECT_FALSE(Enabled(CommandId::Bold, ctx));
-    EXPECT_FALSE(Enabled(CommandId::InsertTable, ctx));
+    // The mode switch now acts on the kind, and save waits for edit mode
+    // like everywhere else.
+    EXPECT_TRUE(Enabled(CommandId::EditToggle, ctx));
+    EXPECT_FALSE(Enabled(CommandId::Save, ctx));
+
+    commands::Context editing = Editing();
+    editing.jsonDocument = true;
+    EXPECT_TRUE(Enabled(CommandId::EditToggle, editing));
+    EXPECT_TRUE(Enabled(CommandId::Save, editing));
+    editing.canUndo = true;
+    editing.canRedo = true;
+    EXPECT_TRUE(Enabled(CommandId::Undo, editing));
+    EXPECT_TRUE(Enabled(CommandId::Redo, editing));
+
+    // Nothing that writes the text as a whole, means markdown, or is a table
+    // command comes back with the scalars.
+    EXPECT_FALSE(Enabled(CommandId::Bold, editing));
+    EXPECT_FALSE(Enabled(CommandId::Heading1, editing));
+    EXPECT_FALSE(Enabled(CommandId::InsertTable, editing));
+    EXPECT_FALSE(Enabled(CommandId::AddRowAbove, editing));
+    EXPECT_FALSE(Enabled(CommandId::Replace, editing));
+    EXPECT_FALSE(Enabled(CommandId::Paste, editing));
+    EXPECT_FALSE(Enabled(CommandId::Cut, editing));
+    EXPECT_FALSE(Enabled(CommandId::Outline, ctx));
+
+    // The view and the hand-off are unchanged.
     EXPECT_TRUE(Enabled(CommandId::SourceView, ctx));
     EXPECT_TRUE(Enabled(CommandId::OpenInJsonEditor, ctx));
     // Find is a read: the view draws text, so it can be searched.
     EXPECT_TRUE(Enabled(CommandId::Find, ctx));
-    // Replace writes, so it stands down.
-    EXPECT_FALSE(Enabled(CommandId::Replace, ctx));
 
     commands::Context notJson = Reading();
     EXPECT_FALSE(Enabled(CommandId::OpenInJsonEditor, notJson));
