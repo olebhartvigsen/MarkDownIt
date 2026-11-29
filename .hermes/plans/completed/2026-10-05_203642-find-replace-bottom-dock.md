@@ -1,7 +1,19 @@
 # Unified Find bar with bottom dock (Find and Find/Replace in one control)
 
-**Status:** Implemented on both platforms; the plan below records
-the design as written.
+**Status (2026-11-29): complete.**
+Landed on both ports, with the design as written: one model behind both
+functions (`FindBarModel` in `src/findbar_model.*`), an explicit
+`FindBarMode` and `SetMode` (`src/findbar.h:90`, `:99`), a `WS_CHILD` strip
+(`src/findbar.cpp:709`) with `Dock()` at `:216` called from
+`ResizeContentWindow` (`src/app.cpp:3343`), the mode gate and the read-only
+gate on the replace controls (`src/findbar.cpp:550`), and
+`tests/findbar_window_test.cpp` asserting the parent, the full client width
+and the bottom edge. Commit `a89b3fb` merged the two functions and docked the
+bar. The mac bar is `src/macos/findbar_mac.mm`.
+
+*Earlier status, as recorded then: "Implemented on both platforms; the plan
+below records the design as written."*
+
 **Goal:** Ctrl+F and Ctrl+H open the same bar. The chosen function decides what is
 enabled. The bar sits at the bottom of the app window as a docked toolbar strip.
 

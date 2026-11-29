@@ -1,6 +1,6 @@
 # The macOS port: what is there and what is not
 
-The plan is `.hermes/plans/2026-09-12_203000-macos-port.md`. This is the
+The plan is `.hermes/plans/completed/2026-09-12_203000-macos-port.md`. This is the
 state of the port against that plan, written on October 22, 2026, when
 the branch `feat/macos-port` was green on both platforms. It was
 refreshed on October 23, 2026, after the five-batch spec-gap closure.
@@ -182,7 +182,7 @@ CarbonCore has a `struct Marker` of its own and AppKit pulls it in.
 
 Five batches then took every standing spec in `references/` and closed
 what the mac build was missing, each one a push with its CI run green
-(the list is in `.hermes/plans/2026-10-23_004116-macos-spec-gap-closure.md`):
+(the list is in `.hermes/plans/completed/2026-10-23_004116-macos-spec-gap-closure.md`):
 
 - the caret model (the text spec's M rules and the word-processor
   guidelines' acceptance list), the table keyboard and paste, and the
@@ -199,7 +199,7 @@ what the mac build was missing, each one a push with its CI run green
   the mermaid measurement
 
 The typography plan
-(`.hermes/plans/2026-08-12_105500-markdown-layout-typography.md`)
+(`.hermes/plans/completed/2026-08-12_105500-markdown-layout-typography.md`)
 was walked task by task; its status section lists the evidence for
 each task on the mac renderer. The palette is shared
 (`src/theme.h`), so the table, quote, code and text colours cannot
@@ -401,7 +401,7 @@ geometry on both platforms; [github-markdown-style.md](github-markdown-style.md)
 holds the current numbers. The notes below describe the shared arithmetic
 where it still applies.
 
-`.hermes/plans/2026-08-12_105500-markdown-layout-typography.md` was
+`.hermes/plans/completed/2026-08-12_105500-markdown-layout-typography.md` was
 written for the Windows renderer, and the mac renderer had answers of
 its own for most of it: one fixed gap after every block instead of the
 gap that belongs to the pair of blocks, table columns sized by their

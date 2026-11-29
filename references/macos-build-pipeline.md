@@ -356,7 +356,7 @@ harmless off Windows.
 
 Go, staged. Preferred architecture: Cocoa + Core Graphics + Core Text, zero
 shipped dependencies, a mirror of the Windows design. The task breakdown is
-the 8-task plan in `.hermes/plans/2026-09-12_203000-macos-port.md`, with
+the 8-task plan in `.hermes/plans/completed/2026-09-12_203000-macos-port.md`, with
 acceptance criteria per task. Rough shape:
 
 1. Native test gate: stub header, parser guard, macos test job. Small, and

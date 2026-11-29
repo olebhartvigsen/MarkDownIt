@@ -4,6 +4,20 @@
 > CI, oracle, and manual Windows GUI checks are complete. See "Closure status
 > (2026-09-16)" near the end.
 
+**Status (2026-11-29): complete.**
+The five dagre phases are `src/mermaid/layout_acyclic.cpp`,
+`layout_rank.cpp`, `layout_normalize.cpp`, `layout_order.cpp` and
+`layout_position.cpp`, with edge routing in `layout_edges.cpp` and the
+direction transform there. The oracle fixtures and goldens are
+`tests/mermaid/golden/01` to `09`, gated by `tests/mermaid_golden_test.cpp`
+and `tools/mermaid-oracle`, and the fallback to a code block is tested in
+`tests/mermaid_validation_test.cpp`. Closed on `1a5c334`; the later sharing
+work moved drawing to `src/mermaid/painter.cpp` and measurement to
+`src/mermaid/layout_measure.cpp`, which the audit closure below records.
+
+*Earlier status, as recorded then: the "Closure status (2026-09-16)" and
+"Audit closure (October 31, 2026)" sections below are kept unchanged.*
+
 > **For Hermes:** Use subagent-driven-development to implement this plan task-by-task.
 > Every task ends with a green oracle-comparison run. Do not advance on a red gate.
 
