@@ -59,14 +59,14 @@ Metrics Measure(uint32_t maxLine, const LayoutMetrics& metrics,
 // The marks of a source view: one per display line that begins a source
 // line. A line wrapped at the column keeps no number of its own, because
 // its number is the one above it; a blank source line keeps one, because
-// it is a line. `lines` are the laid out display lines in order, and
-// `visToSrc` maps the block's drawn bytes to the source (the identity in
-// a source view), so the line number comes from the buffer and never
-// from a count of display lines. Tops start at zero; the caller adds the
-// block's own top.
+// it is a line. `lines` are the laid out display lines in order. Each
+// display line's drawn text is found in the buffer after the one before
+// it, so the answer does not depend on whether an engine keeps the line
+// breaks in its run text: DirectWrite drops them, Core Text keeps them,
+// and both number the same lines. Tops start at zero; the caller adds
+// the block's own top.
 std::vector<Mark> MarksForSourceLines(
-    const std::string& source, const std::vector<platform::TextLine>& lines,
-    const std::vector<uint32_t>& visToSrc);
+    const std::string& source, const std::vector<platform::TextLine>& lines);
 
 // One right aligned text item per mark, appended to the list in order.
 void Append(const Metrics& gutter, const std::vector<Mark>& marks,

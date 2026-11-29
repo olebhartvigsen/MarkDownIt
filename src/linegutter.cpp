@@ -48,48 +48,59 @@ Metrics Measure(uint32_t maxLine, const LayoutMetrics& metrics,
 }
 
 std::vector<Mark> MarksForSourceLines(
-    const std::string& source, const std::vector<platform::TextLine>& lines,
-    const std::vector<uint32_t>& visToSrc) {
+    const std::string& source, const std::vector<platform::TextLine>& lines) {
     std::vector<Mark> marks;
-    size_t drawn = 0;      // bytes the display lines above have drawn
-    uint32_t scanned = 0;  // source bytes counted into lineNo
+    size_t pos = 0;          // the next source byte no display line drew
     uint32_t lineNo = 1;
+    bool startsLine = true;  // the next display line begins a source line
     float top = 0.0f;
     for (const platform::TextLine& line : lines) {
-        const size_t here = drawn;
-        for (const platform::GlyphRun& run : line.runs) {
-            drawn += run.text.size();
-        }
-        // The source byte this display line starts at, through the block's
-        // own map when it covers the position.
-        const uint32_t at =
-            here < visToSrc.size() ? visToSrc[here]
-                                   : static_cast<uint32_t>(here);
-        if (at > scanned && at <= source.size()) {
-            for (uint32_t i = scanned; i < at; ++i) {
-                if (source[i] == '\n') ++lineNo;
-            }
-            scanned = at;
-        }
-        // A display line begins a source line when the byte before it is a
-        // break. A wrapped continuation does not, so it draws no second
-        // number for one line.
-        const bool startsLine =
-            at <= source.size() &&
-            (at == 0 || (at > 0 && source[at - 1] == '\n'));
-        if (startsLine && at < source.size()) {
+        if (startsLine && pos < source.size()) {
             Mark mark;
             mark.line = lineNo;
             mark.top = top;
             mark.height = line.height;
             marks.push_back(mark);
         }
-        // A blank source line reaches the layout as a display line with no
-        // runs on some engines; its break is still one byte of the buffer,
-        // so it is consumed here. Without this the line after a blank one
-        // would be numbered with the line above it.
-        if (here == drawn && drawn < source.size() && source[drawn] == '\n') {
-            ++drawn;
+        std::string drawn;
+        for (const platform::GlyphRun& run : line.runs) drawn += run.text;
+        if (!drawn.empty()) {
+            // The source view draws the buffer verbatim, so the display
+            // line is a slice of it. Finding the slice skips whatever the
+            // engine did not report (a break, a dropped trailing space)
+            // without guessing at the bytes.
+            const size_t found = source.find(drawn, pos);
+            if (found != std::string::npos) {
+                pos = found + drawn.size();
+            } else if (pos + drawn.size() <= source.size()) {
+                pos += drawn.size();
+            } else {
+                pos = source.size();
+            }
+        }
+        // What stands between the drawn bytes and the next line: spaces
+        // and tabs are still part of this source line, a break ends it,
+        // and anything else means the column wrapped it. An engine that
+        // keeps the break in the drawn text has already moved past it.
+        bool endedLine = !drawn.empty() && drawn.back() == '\n';
+        if (!endedLine) {
+            size_t probe = pos;
+            while (probe < source.size() &&
+                   (source[probe] == ' ' || source[probe] == '\t')) {
+                ++probe;
+            }
+            if (probe < source.size() && source[probe] == '\n') {
+                pos = probe + 1;
+                endedLine = true;
+            }
+        }
+        if (endedLine) {
+            ++lineNo;
+            startsLine = true;
+        } else {
+            // A wrapped continuation of the same source line, or the end
+            // of the buffer.
+            startsLine = false;
         }
         top += line.height;
     }

@@ -62,7 +62,7 @@ TEST(LineGutter, ASourceLineIsNumberedOnceEvenWhenItWraps) {
     // No map: the source view's drawn text is the buffer, so the byte
     // index is the source offset.
     const std::vector<linegutter::Mark> marks =
-        linegutter::MarksForSourceLines(source, lines, {});
+        linegutter::MarksForSourceLines(source, lines);
     ASSERT_EQ(marks.size(), static_cast<std::size_t>(4));
     const uint32_t expected[] = {1, 2, 3, 4};
     // The wrapped continuation takes its own row, so line 3's number sits
@@ -75,12 +75,14 @@ TEST(LineGutter, ASourceLineIsNumberedOnceEvenWhenItWraps) {
 }
 
 // An engine that reports a blank source line as a display line with no
-// runs must not lose its break, or the line after it borrows the number
-// above it.
+// runs, and drops the breaks from its run text (DirectWrite does both),
+// must still number every source line once.
 TEST(LineGutter, ABlankLineKeepsItsOwnNumber) {
     const std::string source = "a\n\nb\n";
     std::vector<platform::TextLine> lines;
-    const char* drawn[] = {"a\n", "", "b\n"};
+    // The DirectWrite shape: no break in any run, a blank line with no
+    // runs at all.
+    const char* drawn[] = {"a", "", "b"};
     for (const char* text : drawn) {
         platform::TextLine line;
         if (*text != '\0') {
@@ -93,11 +95,31 @@ TEST(LineGutter, ABlankLineKeepsItsOwnNumber) {
         lines.push_back(std::move(line));
     }
     const std::vector<linegutter::Mark> marks =
-        linegutter::MarksForSourceLines(source, lines, {});
+        linegutter::MarksForSourceLines(source, lines);
     ASSERT_EQ(marks.size(), static_cast<std::size_t>(3));
     const uint32_t expected[] = {1, 2, 3};
     for (std::size_t i = 0; i < marks.size(); ++i) {
         EXPECT_EQ(marks[i].line, expected[i]);
+    }
+
+    // The Core Text shape keeps the breaks in the run text and gives the
+    // same three numbers.
+    std::vector<platform::TextLine> kept;
+    const char* withBreaks[] = {"a\n", "\n", "b\n"};
+    for (const char* text : withBreaks) {
+        platform::TextLine line;
+        platform::GlyphRun run;
+        run.text = text;
+        run.font.size = 16.0f;
+        line.runs.push_back(run);
+        line.height = 20.0f;
+        kept.push_back(std::move(line));
+    }
+    const std::vector<linegutter::Mark> same =
+        linegutter::MarksForSourceLines(source, kept);
+    ASSERT_EQ(same.size(), static_cast<std::size_t>(3));
+    for (std::size_t i = 0; i < same.size(); ++i) {
+        EXPECT_EQ(same[i].line, expected[i]);
     }
 }
 

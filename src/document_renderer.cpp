@@ -813,8 +813,7 @@ void DocumentRenderer::LayoutSourceBlocks(float x, float width, float* y) {
     // One number per source line the view draws, at the line's own top:
     // a source line wrapped at the column keeps the number of its first
     // display line and none for the rest.
-    sourceMarks_ =
-        linegutter::MarksForSourceLines(text, block.lines, block.visToSrc);
+    sourceMarks_ = linegutter::MarksForSourceLines(text, block.lines);
     for (linegutter::Mark& mark : sourceMarks_) mark.top += block.y;
     lineNumbersDrawn_ = static_cast<uint32_t>(sourceMarks_.size());
     *y += block.height;
