@@ -271,6 +271,60 @@ TEST(TableLayout, ADataTablePutsEveryCellInTheFixedFace) {
     EXPECT_FALSE(run.font.monospace);
 }
 
+// A data table that shows numbers gives the column its own width, starts
+// the grid after it, and draws one number per row on the row's source
+// line: a row whose quoted field held a newline still shows where the row
+// started, and a filtered set is numbered from the file, not from one.
+TEST(TableLayout, ANumberedDataTableReservesTheColumnAndNumbersItsRows) {
+    Node n;
+    n.block = BlockKind::Table;
+    n.tableMonospace = true;
+    TableRow header;
+    header.cells.push_back(Cell(U"name", true, 0, 4));
+    header.cells.push_back(Cell(U"note", true, 5, 9));
+    header.sourceLine = 1;
+    TableRow multi;
+    multi.cells.push_back(Cell(U"Ole", false, 10, 13));
+    multi.cells.push_back(Cell(U"two lines", false, 14, 23));
+    multi.sourceLine = 2;  // the row spans lines 2 to 4
+    TableRow last;
+    last.cells.push_back(Cell(U"Anna", false, 24, 28));
+    last.cells.push_back(Cell(U"plain", false, 29, 34));
+    last.sourceLine = 5;
+    n.rows.push_back(header);
+    n.rows.push_back(multi);
+    n.rows.push_back(last);
+
+    Rig rig(400.0f);
+    rig.ctx.hasLineGutter = true;
+    rig.ctx.lineGutter =
+        linegutter::Measure(9, kM, &rig.engine, 1.0f);
+    ASSERT_TRUE(rig.ctx.lineGutter.width > 0.0f);
+    float y = 40.0f;
+    layout::LaidBlock b = layout::LayoutTableBlock(rig.ctx, n, 0, &y);
+    ASSERT_TRUE(b.table != nullptr);
+    EXPECT_EQ(b.table->gutterMarks, 3u);
+    // The grid starts after the column, and the block covers both.
+    NEAR(b.table->colXs[0], rig.ctx.lineGutter.width);
+    EXPECT_GE(b.width, rig.ctx.lineGutter.width + 400.0f - 0.01f);
+
+    // Three numbers, each inside the column and left of the grid, in row
+    // order: 1, 2 and 5, never 1, 2, 3.
+    std::vector<std::string> numbers;
+    for (const display::Item& item : rig.list.items) {
+        const Text* text = std::get_if<Text>(&item);
+        if (!text || text->line.runs.empty()) continue;
+        if (text->x < rig.ctx.lineGutter.width) {
+            numbers.push_back(text->line.runs.front().text);
+            EXPECT_EQ(text->srcLength, 0u);
+        }
+    }
+    ASSERT_EQ(numbers.size(), static_cast<size_t>(3));
+    EXPECT_EQ(numbers[0], std::string("1"));
+    EXPECT_EQ(numbers[1], std::string("2"));
+    EXPECT_EQ(numbers[2], std::string("5"));
+}
+
 TEST(TableLayout, ADataTablePutsAFilterButtonOnEveryHeaderColumn) {
     // The header of a table document carries one funnel per column, and the
     // button's hit area is the whole right gutter of that header cell.

@@ -92,6 +92,9 @@ struct LaidTable {
     // translates by this instead of re-reading the block.
     float headerTop = 0.0f;
     display::DisplayList header;
+    // The row numbers the walk drew in the table's column. Zero for a table
+    // that shows none, so a QA walk can count them.
+    uint32_t gutterMarks = 0;
 };
 
 

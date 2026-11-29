@@ -121,6 +121,11 @@ struct TableCell {
 // A table row: list of cells.
 struct TableRow {
     std::vector<TableCell> cells;
+    // The 1 based source line the row starts on, for the line-number
+    // gutter. A row is not always one line: a quoted field may hold a
+    // newline, so this is the line of the row's first field. A filtered
+    // data set keeps the numbers its surviving rows had in the file.
+    uint32_t sourceLine = 0;
 };
 
 // A block-level node. The renderer's input unit.

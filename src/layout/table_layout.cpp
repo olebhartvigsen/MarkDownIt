@@ -457,13 +457,17 @@ LaidBlock LayoutTableBlock(const LayoutCtx& ctx, const Node& node,
     }
     // The width the grid and the washes cover: the page's column for a
     // markdown table, the columns' own sum for a data table that outgrew it.
+    // A table that shows numbers gives the column its own width first, so
+    // the grid starts after it and the numbers sit left of the cells.
+    const float numbers = ctx.hasLineGutter ? ctx.lineGutter.width : 0.0f;
     float tableWidth = 0.0f;
     for (const float w : t.colWs) tableWidth += w;
     if (!(tableWidth > 0.0f)) tableWidth = in.contentWidth;
+    tableWidth += numbers;
     block.width = tableWidth;
     t.colXs.assign(columnCount + 1, 0.0f);
     {
-        float x = 0.0f;
+        float x = numbers;
         for (size_t c = 0; c < columnCount; ++c) {
             t.colXs[c] = x;
             x += t.colWs[c];
@@ -566,13 +570,13 @@ LaidBlock LayoutTableBlock(const LayoutCtx& ctx, const Node& node,
         const bool dataTable = node.tableMonospace;
         if (headerRow) {
             if (m.tableHeaderFill || dataTable)
-                fill(0.0f, rowTop, tableWidth, rowH,
+                fill(numbers, rowTop, tableWidth - numbers, rowH,
                      ToColor(dataTable ? in.palette->tableRowAlt
                                        : in.palette->tableHeaderBg),
                      r == 0);
         } else if (!dataTable &&
                    (m.tableBodyFill || (m.tableZebra && r % 2 == 1))) {
-            fill(0.0f, rowTop, tableWidth, rowH,
+            fill(numbers, rowTop, tableWidth - numbers, rowH,
                  ToColor(in.palette->tableRowAlt), false);
         }
         rowTop += rowH;
@@ -586,9 +590,9 @@ LaidBlock LayoutTableBlock(const LayoutCtx& ctx, const Node& node,
     for (size_t r = 0; r < t.rowHeights.size(); ++r) {
         const float rowH = t.rowHeights[r];
         if (r == 0 && m.tableVerticalLines)
-            fill(0.0f, rowTop, tableWidth, 1.0f, grid, true);
-        fill(0.0f, rowTop + rowH - 1.0f, tableWidth, 1.0f, grid,
-             r == 0);
+            fill(numbers, rowTop, tableWidth - numbers, 1.0f, grid, true);
+        fill(numbers, rowTop + rowH - 1.0f, tableWidth - numbers, 1.0f,
+             grid, r == 0);
         for (size_t c = 0; c <= t.columnCount && m.tableVerticalLines; ++c) {
             float gx = TableColumnX(t, c);
             if (c >= t.columnCount) gx = tableWidth - 1.0f;
@@ -617,7 +621,8 @@ LaidBlock LayoutTableBlock(const LayoutCtx& ctx, const Node& node,
         t.header.items.insert(
             t.header.items.begin(),
             display::FillRect{
-                platform::Rect{0.0f, top, tableWidth, t.headerHeight},
+                platform::Rect{numbers, top, tableWidth - numbers,
+                               t.headerHeight},
                 PinnedHeaderFill(m, *in.palette, node.tableMonospace)});
 
         // The words go with the band. The page's cells are each port's own
@@ -716,6 +721,41 @@ LaidBlock LayoutTableBlock(const LayoutCtx& ctx, const Node& node,
             }
             t.cellsText.items.push_back(display::PopClip{});
         }
+    }
+
+    // The row numbers, in the column left of the grid. Every row names the
+    // source line it starts on, so a quoted field with a newline inside
+    // still shows the row's first line, and a filtered set keeps the
+    // numbers the surviving rows had in the file.
+    if (numbers > 0.0f && ctx.hasLineGutter) {
+        std::vector<linegutter::Mark> marks;
+        float markTop = top;
+        for (size_t r = 0; r < t.rowHeights.size() && r < node.rows.size();
+             ++r) {
+            if (node.rows[r].sourceLine > 0) {
+                linegutter::Mark mark;
+                mark.line = node.rows[r].sourceLine;
+                mark.top = markTop;
+                mark.height = t.rowHeights[r];
+                marks.push_back(mark);
+            }
+            markTop += t.rowHeights[r];
+        }
+        display::DisplayList numbersList;
+        linegutter::Append(ctx.lineGutter, marks, m, *in.palette, in.engine,
+                           &numbersList);
+        // The header row's number travels with the band a scrolling view
+        // pins, so the column keeps its first number while the body goes
+        // under it.
+        const bool headerNumber = headerRowPresent && !marks.empty() &&
+                                  marks.front().line == node.rows[0].sourceLine;
+        for (std::size_t i = 0; i < numbersList.items.size(); ++i) {
+            ctx.list->items.push_back(numbersList.items[i]);
+            if (headerNumber && i == 0) {
+                t.header.items.push_back(numbersList.items[i]);
+            }
+        }
+        t.gutterMarks = static_cast<uint32_t>(marks.size());
     }
 
     if (!node.tableFilterActive.empty() && !t.rowHeights.empty()) {

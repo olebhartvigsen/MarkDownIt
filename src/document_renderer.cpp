@@ -858,6 +858,9 @@ void DocumentRenderer::AppendBlockFromLaid(const Document& doc,
     block.x = originX_ + lb.x;
     block.y = metrics_.padTop + lb.y;
     block.tableRecord = lb.table;
+    if (lb.table) {
+        lineNumbersDrawn_ += lb.table->gutterMarks;
+    }
     block.width = lb.width;
     block.height = lb.height;
     block.lines = lb.lines;

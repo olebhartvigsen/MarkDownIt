@@ -188,6 +188,17 @@ Document BuildDocument(const std::string& utf8Text,
     const std::vector<std::size_t> visible =
         csvfilter::VisibleRows(table, filters);
 
+    // The line numbers of a data file are always on, so the document's
+    // column is measured once from the file's last line. A file holding a
+    // newline inside a quoted field still counts every source line, which
+    // is why the count is the buffer's, not the rows'.
+    doc.lineNumbers = true;
+    std::uint32_t lines = 1;
+    for (const char c : utf8Text) {
+        if (c == '\n') ++lines;
+    }
+    doc.sourceMaxLine = lines;
+
     Node node;
     node.block = BlockKind::Table;
     // A file of data is read in a fixed font, so a column of figures lines up
@@ -207,9 +218,26 @@ Document BuildDocument(const std::string& utf8Text,
         node.tableFilterActive[c] = filters.Active(c);
     }
 
+    // The line counter of the rows, advanced once through the buffer as
+    // the visible rows walk forward: a data set of twenty thousand rows
+    // costs one pass, not one pass per row.
+    std::size_t lineScan = 0;
+    std::uint32_t lineNo = 1;
     for (const std::size_t r : visible) {
         TableRow row;
         const bool header = table.hasHeader && r == 0;
+        // The row's line comes from the range the reader recorded for its
+        // first field, so a quoted field holding a newline still shows the
+        // line the row starts on rather than the one it ends on.
+        if (r < table.sources.size() && !table.sources[r].empty()) {
+            const std::uint32_t start = table.sources[r][0].start;
+            for (std::size_t i = lineScan;
+                 i < start && i < utf8Text.size(); ++i) {
+                if (utf8Text[i] == '\n') ++lineNo;
+            }
+            if (start > lineScan) lineScan = start;
+            row.sourceLine = lineNo;
+        }
         row.cells.reserve(table.rows[r].size());
         for (std::size_t c = 0; c < table.rows[r].size(); ++c) {
             const std::string& text = table.rows[r][c];

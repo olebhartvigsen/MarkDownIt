@@ -94,6 +94,44 @@ TEST(CsvDocument, FourRowsInFiveDecideANumericColumn) {
     EXPECT_EQ(FirstTable(thin)->aligns[0], ColumnAlign::Left);
 }
 
+// A row's number is the line it starts on, and a quoted field may hold a
+// newline: the row that spans three lines shows its first line and the row
+// after it shows the line it really sits on. A filter keeps the numbers
+// the surviving rows had in the file.
+TEST(CsvDocument, ARowCarriesTheSourceLineItStartsOn) {
+    const std::string text =
+        "name,note\n"
+        "Ole,\"two\nlines\nhere\"\n"
+        "Anna,plain\n";
+    const Document doc = csvdoc::BuildDocument(text, "notes.csv");
+    EXPECT_TRUE(doc.lineNumbers);
+    // Every source line counts, whether or not a row starts on it.
+    EXPECT_EQ(doc.sourceMaxLine, 6u);
+    const Node* table = FirstTable(doc);
+    ASSERT_TRUE(table != nullptr);
+    ASSERT_EQ(table->rows.size(), 3u);
+    const uint32_t expected[] = {1, 2, 5};
+    for (std::size_t r = 0; r < 3; ++r) {
+        EXPECT_EQ(table->rows[r].sourceLine, expected[r]);
+    }
+
+    // Filtering keeps the numbers the survivors had: the header row stays
+    // anyway, and the row that survives is still line 5, not line 2.
+    csvfilter::State filters;
+    csvfilter::Filter filter;
+    filter.column = 0;
+    filter.exact = true;
+    filter.query = "Anna";
+    filters.filters.push_back(filter);
+    const Document filtered =
+        csvdoc::BuildDocument(text, "notes.csv", filters);
+    const Node* shown = FirstTable(filtered);
+    ASSERT_TRUE(shown != nullptr);
+    ASSERT_EQ(shown->rows.size(), 2u);
+    EXPECT_EQ(shown->rows[0].sourceLine, 1u);
+    EXPECT_EQ(shown->rows[1].sourceLine, 5u);
+}
+
 TEST(CsvDocument, ACappedFileSaysWhatItLeftOut) {
     std::string text = "a,b\n";
     for (std::size_t i = 0; i < csv::kMaxRows + 3; ++i) {
