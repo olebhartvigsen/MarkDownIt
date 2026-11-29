@@ -85,25 +85,20 @@ const Requirements& RequirementsOf(CommandId id) {
         r.outsideTable = true;
         return r;
     }();
-    // Find draws its match where the text is. A table document paints its
-    // own cells, so a match would land nowhere: the column filters are the
-    // search a table has.
-    static const Requirements kFind = [] {
-        Requirements r = Doc();
-        r.needsTextDocument = true;
-        return r;
-    }();
+    // Find draws its match where the text is, and every document kind
+    // draws text: a table draws its cells and the JSON view draws its
+    // tree, and both carry the map from what is drawn back to the file's
+    // bytes. Only displayed text is searched, so a filtered row and a
+    // collapsed subtree stay out of the count (owner decision).
+    static const Requirements kFind = Doc();
     static const Requirements kFindStep = [] {
         Requirements r = Doc();
         r.needsQuery = true;
-        r.needsTextDocument = true;
         return r;
     }();
-    static const Requirements kReplace = [] {
-        Requirements r = Doc(true);
-        r.needsTextDocument = true;
-        return r;
-    }();
+    // Replace still writes, so a read-only kind refuses it through
+    // needsEditing and needsWritable.
+    static const Requirements kReplace = Doc(true);
     static const Requirements kMark = [] {
         Requirements r = Doc();
         r.needsSelection = true;
@@ -293,7 +288,7 @@ bool Enabled(CommandId id, const Context& ctx) {
         // A CSV table is read, and a .json file is viewed the same way:
         // no editing, no markdown, no table edits, and the mode switch
         // has no second mode to switch to.
-        if (req.needsEditing || req.needsMarkdown || req.needsTextDocument)
+        if (req.needsEditing || req.needsMarkdown)
             return false;
         if (req.needsWritable) return false;
         if (req.table != TableNeed::None) return false;

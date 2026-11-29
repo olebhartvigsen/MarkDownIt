@@ -118,14 +118,9 @@ struct CsvRig {
 }  // namespace
 
 // A cell's text is plainly on screen, so Find has to count it and land on
-// it. The CSV bridge used to leave every cell's source range at zero, so
-// the layout cache mapped the whole table onto byte 0 and the scope filter
-// rejected every candidate.
-//
-// The first branch is the reproduction, and it reports itself as a skip so
-// this commit stays green: it pins what the code does today (zero matches
-// for text the reader can see). The fix commit deletes that branch, and
-// everything below it becomes the contract.
+// it. It used to count zero: the CSV bridge left every cell's source
+// range at zero, so the layout cache mapped the whole table onto byte 0
+// and the scope filter rejected every candidate.
 TEST(FindInTable, TheVisibleCellTextIsFound) {
     const std::string csv = "name,city\nOle,Aarhus\nAnna,Odense\n";
     CsvRig rig(csv, csvfilter::State{});
@@ -134,17 +129,13 @@ TEST(FindInTable, TheVisibleCellTextIsFound) {
     const std::size_t at = csv.find("Odense");
     ASSERT_TRUE(at != std::string::npos);
     FindReplaceState state = rig.Find("Odense");
-    if (!rig.cache.RangeIsRendered(static_cast<uint32_t>(at), 6)) {
-        EXPECT_EQ(state.MatchCount(), static_cast<size_t>(0));
-        SKIP_TEST("Find cannot see a CSV cell: every cell maps to source "
-                  "byte 0, so the scope filter rejects the whole table. The "
-                  "fix commit removes this branch");
-    }
-
     EXPECT_TRUE(rig.cache.RangeIsRendered(
         static_cast<uint32_t>(at), 6));
 
     EXPECT_EQ(state.MatchCount(), static_cast<size_t>(1));
+    // Navigation from the top of the document lands on the match, the way
+    // Find Next moves through a page.
+    EXPECT_TRUE(state.MoveNext(0));
     ASSERT_TRUE(state.HasCurrentMatch());
     TextMatch match{};
     ASSERT_TRUE(state.CurrentMatch(&match));
@@ -176,4 +167,81 @@ TEST(FindInTable, TheVisibleCellTextIsFound) {
         ++washes;
     }
     EXPECT_GT(washes, 0);
+}
+
+// A row a column filter has hidden is not displayed, so Find does not
+// search it: its text is still in the file, but the reader cannot see it,
+// and the count would name a match no one can check (owner decision,
+// 2026-11-29). Filtering happens in the node list, so the row has no cells
+// and its bytes are not drawn text.
+TEST(FindInTable, AFilteredRowIsNotSearched) {
+    const std::string csv = "name,city\nOle,Aarhus\nAnna,Odense\n";
+    csvfilter::State filters;
+    filters.Set(1, "Aarhus");
+    CsvRig rig(csv, filters);
+    ASSERT_TRUE(rig.ok);
+
+    const std::size_t hidden = csv.find("Odense");
+    ASSERT_TRUE(hidden != std::string::npos);
+    EXPECT_FALSE(rig.cache.RangeIsRendered(
+        static_cast<uint32_t>(hidden), 6));
+
+    FindReplaceState state = rig.Find("Odense");
+    EXPECT_EQ(state.MatchCount(), static_cast<size_t>(0));
+    // Navigation cannot land on the hidden row either.
+    EXPECT_TRUE(!state.MoveNext(0));
+    EXPECT_TRUE(!state.HasCurrentMatch());
+
+    // The row that is still displayed is searchable, so the rule is about
+    // the row, not about the table.
+    FindReplaceState visible = rig.Find("Aarhus");
+    EXPECT_EQ(visible.MatchCount(), static_cast<size_t>(1));
+}
+
+// A cell whose text is not one contiguous source run: a doubled quote in
+// a quoted field is two source bytes drawn as one. The offsets after the
+// gap must stay exact, or Find marks the wrong bytes.
+TEST(FindInTable, ADoubledQuoteKeepsTheOffsetsAfterIt) {
+    const std::string csv = "name,note\nOle,\"say \"\"hi\"\" now\"\n";
+    CsvRig rig(csv, csvfilter::State{});
+    ASSERT_TRUE(rig.ok);
+
+    const std::size_t hi = csv.find("hi");
+    const std::size_t now = csv.find("now");
+    ASSERT_TRUE(hi != std::string::npos);
+    ASSERT_TRUE(now != std::string::npos);
+
+    FindReplaceState afterGap = rig.Find("now");
+    EXPECT_EQ(afterGap.MatchCount(), static_cast<size_t>(1));
+    ASSERT_TRUE(afterGap.MoveNext(0));
+    TextMatch match{};
+    ASSERT_TRUE(afterGap.CurrentMatch(&match));
+    EXPECT_EQ(match.start, static_cast<uint32_t>(now));
+
+    FindReplaceState nearGap = rig.Find("hi");
+    EXPECT_EQ(nearGap.MatchCount(), static_cast<size_t>(1));
+    ASSERT_TRUE(nearGap.MoveNext(0));
+    ASSERT_TRUE(nearGap.CurrentMatch(&match));
+    EXPECT_EQ(match.start, static_cast<uint32_t>(hi));
+
+    float x = 0.0f, y = 0.0f, h = 0.0f;
+    EXPECT_TRUE(rig.cache.OffsetToCaretRect(match.start, &x, &y, &h));
+}
+
+// A file that starts with a byte order mark: the mark is not text, but the
+// offsets Find reports are offsets into the buffer the app holds, so the
+// shift the reader applies must not leak into them.
+TEST(FindInTable, AByteOrderMarkDoesNotShiftTheOffsets) {
+    const std::string csv = "\xEF\xBB\xBFname,city\nOle,Aarhus\nAnna,Odense\n";
+    CsvRig rig(csv, csvfilter::State{});
+    ASSERT_TRUE(rig.ok);
+
+    const std::size_t at = csv.find("Odense");
+    ASSERT_TRUE(at != std::string::npos);
+    FindReplaceState state = rig.Find("Odense");
+    EXPECT_EQ(state.MatchCount(), static_cast<size_t>(1));
+    ASSERT_TRUE(state.MoveNext(0));
+    TextMatch match{};
+    ASSERT_TRUE(state.CurrentMatch(&match));
+    EXPECT_EQ(match.start, static_cast<uint32_t>(at));
 }

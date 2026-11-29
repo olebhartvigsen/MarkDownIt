@@ -68,13 +68,25 @@ std::string Thousands(std::size_t value) {
     return out;
 }
 
-Node ParagraphOf(const std::string& utf8) {
+// A notice the reader is shown about the file, not text the file holds.
+// Its bytes come from the bridge, so it is parked at the end of the
+// buffer with no source length: Find, the caret and a click must never
+// map it onto bytes a table cell owns. Before this, the notice's text
+// mapped onto the first bytes of the file, which made a hidden row's
+// text look drawn and put a caret for the notice inside the table.
+Node ParagraphOf(const std::string& utf8, std::size_t at) {
     Node node;
     node.block = BlockKind::Paragraph;
     InlineBlock text;
     text.kind = InlineKind::Text;
     text.text = ToUtf32(utf8);
+    text.srcOffset = static_cast<uint32_t>(at);
+    text.srcLength = 0;
     node.children.push_back(std::move(text));
+    node.srcOffset = static_cast<uint32_t>(at);
+    node.srcLength = 0;
+    node.contentOffset = static_cast<uint32_t>(at);
+    node.contentLength = 0;
     return node;
 }
 
@@ -164,11 +176,12 @@ Document BuildDocument(const std::string& utf8Text,
     const csv::Table table = csv::Parse(utf8Text, DelimiterHintForPath(pathUtf8));
 
     if (table.unsupportedEncoding) {
-        doc.nodes.push_back(ParagraphOf(NoticeText(table)));
+        doc.nodes.push_back(ParagraphOf(NoticeText(table), utf8Text.size()));
         return doc;
     }
     if (table.rows.empty()) {
-        doc.nodes.push_back(ParagraphOf("This file holds no rows."));
+        doc.nodes.push_back(
+            ParagraphOf("This file holds no rows.", utf8Text.size()));
         return doc;
     }
 
@@ -198,10 +211,42 @@ Document BuildDocument(const std::string& utf8Text,
         TableRow row;
         const bool header = table.hasHeader && r == 0;
         row.cells.reserve(table.rows[r].size());
-        for (const std::string& text : table.rows[r]) {
+        for (std::size_t c = 0; c < table.rows[r].size(); ++c) {
+            const std::string& text = table.rows[r][c];
             TableCell cell;
             cell.text = ToUtf32(text);
             cell.isHeader = header;
+            // The bytes behind this cell, so Find, the caret and a click
+            // reach the cell the reader sees instead of byte zero.
+            if (r < table.sources.size() && c < table.sources[r].size()) {
+                const csv::CellSource& source = table.sources[r][c];
+                cell.srcOffset = source.start;
+                cell.srcEnd = source.end;
+                if (source.mapCount > 0 &&
+                    source.mapFirst + source.mapCount <=
+                        table.gapEnds.size()) {
+                    // The text is not one contiguous run, so the per code
+                    // unit map says where each drawn byte came from: the
+                    // index AppendCellMapping and the caret read.
+                    std::uint32_t byte = 0;
+                    for (char32_t cp : cell.text) {
+                        if (byte >= source.mapCount) break;
+                        const std::uint32_t unitStart =
+                            byte == 0 ? source.start
+                                      : table.gapEnds[source.mapFirst + byte - 1];
+                        const std::uint32_t unitEnd =
+                            table.gapEnds[source.mapFirst + byte];
+                        const std::uint32_t units = cp > 0xFFFF ? 2u : 1u;
+                        for (std::uint32_t k = 0; k < units; ++k) {
+                            cell.u16ToSrc.push_back(unitStart);
+                            cell.u16ToSrcEnd.push_back(unitEnd);
+                        }
+                        byte += cp <= 0x7F ? 1u
+                              : cp <= 0x7FF ? 2u
+                              : cp <= 0xFFFF ? 3u : 4u;
+                    }
+                }
+            }
             row.cells.push_back(std::move(cell));
         }
         node.rows.push_back(std::move(row));
@@ -235,7 +280,8 @@ Document BuildDocument(const std::string& utf8Text,
         if (!notice.empty()) notice += " ";
         notice += filtered;
     }
-    if (!notice.empty()) doc.nodes.push_back(ParagraphOf(notice));
+    if (!notice.empty())
+        doc.nodes.push_back(ParagraphOf(notice, utf8Text.size()));
     return doc;
 }
 

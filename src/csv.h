@@ -11,6 +11,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -22,9 +23,33 @@ constexpr std::size_t kMaxRows = 20000;
 constexpr std::size_t kMaxColumns = 64;
 constexpr std::size_t kMaxCellBytes = 1024 * 1024;
 
+// Where a cell's drawn text came from in the file.
+//
+// The table view maps what it draws back to the bytes on disk through
+// these, which is what lets Find, the caret and a click work in a file of
+// data the way they work in prose. `start` is the first source byte of the
+// text, `end` the byte just past it. A cell whose text is not one
+// contiguous run (a doubled quote inside quotes is two source bytes drawn
+// as one) names its slice of `Table::gapEnds`, one entry per drawn byte:
+// byte i ends at gapEnds[mapFirst + i], and its start is the cell's start
+// for the first byte or the end of the byte before it. mapCount 0 means
+// the text is contiguous.
+struct CellSource {
+    std::uint32_t start = 0;
+    std::uint32_t end = 0;
+    std::uint32_t mapFirst = 0;
+    std::uint32_t mapCount = 0;
+};
+
 struct Table {
     // UTF-8 cell text, every row padded to the widest row.
     std::vector<std::vector<std::string>> rows;
+    // The source range of each cell's text, the same shape and padded the
+    // same way. Only the rows the caps keep carry one.
+    std::vector<std::vector<CellSource>> sources;
+    // The per byte end map of the cells whose text is not contiguous, in
+    // the order they were read.
+    std::vector<std::uint32_t> gapEnds;
     char delimiter = ',';
     bool hasHeader = false;
     // How many records the file held, which can be more than rows.size().

@@ -636,6 +636,13 @@ void App::Reparse() {
     buffer_.ClearReparseRange();
     if (contentView_) contentView_->OnDocumentChanged();
     if (documentChanged_) documentChanged_();
+    // Find searches displayed text, and a reparse can change what is
+    // displayed: a CSV column filter hides rows, and a row that is gone
+    // must leave the count. OnDocumentChanged relaid the page above, so
+    // the renderer answers what is on screen now (the Windows shell runs
+    // the same refresh after its forced repaint).
+    if (findBar_ && findBar_->model().state().HasQuery())
+        RefreshFindResults(false);
 }
 
 // The formatting goes away from the selection: the whole body lives

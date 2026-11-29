@@ -1412,6 +1412,14 @@ void AppWindow::OnReparseTimer() {
     // and the caret to disappear.
     ForceRepaintNow();
 
+    // Find searches displayed text, and a reparse can change what is
+    // displayed: a CSV column filter hides rows, and a row that is gone
+    // must leave the count. Re-run the open query against the layout
+    // that was just rebuilt, the same rule the source-view toggle
+    // follows (guide 4).
+    if (find_bar_.IsVisible() && find_bar_.state().HasQuery())
+        RefreshFindResults(false);
+
     // Outline refresh rides the reparse: every document change that
     // can alter headings (typing, paste, cut, undo, redo) flows through
     // here, so one hook covers the whole spec event table.

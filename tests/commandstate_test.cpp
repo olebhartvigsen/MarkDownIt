@@ -108,9 +108,13 @@ TEST(CommandState, ATableDocumentRefusesWhatWouldWriteToIt) {
 
     // Reading a table still works: it is what the document is for.
     EXPECT_TRUE(Enabled(CommandId::ZoomIn, ctx));
-    // Not Find: its match has to be drawn in the text, and a table draws
-    // cells. The column filters are the search a table has.
-    EXPECT_FALSE(Enabled(CommandId::Find, ctx));
+    // Find too: a table draws its cells, each cell carries the map from
+    // its drawn text back to the file, and the wash is painted in the
+    // cell. Only displayed text is searched, so a filtered row is not
+    // counted (find_table_test.cpp holds the search to that rule).
+    EXPECT_TRUE(Enabled(CommandId::Find, ctx));
+    // Replace would write, so the read-only kind refuses it.
+    EXPECT_FALSE(Enabled(CommandId::Replace, ctx));
     // The source view is a view, not a write: it shows the bytes the file
     // holds, which is exactly what a reader of a table may want to check.
     EXPECT_TRUE(Enabled(CommandId::SourceView, ctx));
@@ -393,6 +397,10 @@ TEST(CommandState, JsonDocumentIsReadOnlyAndEnablesTheEditorHandoff) {
     EXPECT_FALSE(Enabled(CommandId::InsertTable, ctx));
     EXPECT_TRUE(Enabled(CommandId::SourceView, ctx));
     EXPECT_TRUE(Enabled(CommandId::OpenInJsonEditor, ctx));
+    // Find is a read: the view draws text, so it can be searched.
+    EXPECT_TRUE(Enabled(CommandId::Find, ctx));
+    // Replace writes, so it stands down.
+    EXPECT_FALSE(Enabled(CommandId::Replace, ctx));
 
     commands::Context notJson = Reading();
     EXPECT_FALSE(Enabled(CommandId::OpenInJsonEditor, notJson));
