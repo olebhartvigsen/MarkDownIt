@@ -677,29 +677,21 @@ void DocumentRenderer::LayoutSourceBlocks(float x, float width, float* y) {
     runs.push_back(std::move(run));
 
     block.lines = engine_->MeasureWrapped(runs, width, 0.0f);
-    // The source view's line box is the code role's, which is what the
-    // Direct2D view drew: the block was built with lineHeightEm set, so
-    // DirectWrite's uniform spacing made the box the multiplier times the
-    // em (the font size), with the glyphs centred in it by half leading.
-    // The engine's natural line box is a different number, and the two
-    // engines answer it differently, so deriving the pitch from it splits
-    // the ports. The box is the em times the multiplier here, exactly the
-    // rule BuildBlock applies for a lineHeightEm, with the face's own
-    // ascent placing the baseline.
+    // The source view's line box is the code card's, which is the box the
+    // Windows view has always drawn: the engine's own line spacing times the
+    // theme's multiplier. ApplyLineSpacing multiplies the em instead, which
+    // sets the raw buffer a third of a line per line tighter than the card it
+    // copies, and the capture with the rendered page then no longer lines up.
     {
-        const FontSpec& face = runs.front().font;
-        float natural = 0.0f;
-        float ascent = 0.0f;
-        if (!engine_->FontBox(face, &natural, &ascent) ||
-            !(natural > 0.0f)) {
-            natural = face.size > 0.0f ? face.size : 1.0f;
-            ascent = natural * 0.8f;
-        }
-        const float height = metrics_.codeLineHeight * face.size;
-        const float baseline = (height - natural) * 0.5f + ascent;
+        const float natural = engine_->LineHeight(runs.front().font);
+        const float fontBox =
+            natural > 0.0f ? natural : runs.front().font.size;
+        const float height = metrics_.codeLineHeight * fontBox;
+        const float halfLeading = (height - fontBox) * 0.5f;
         for (TextLine& line : block.lines) {
+            const float ascent = line.ascent > 0.0f ? line.ascent : fontBox;
             line.height = height;
-            line.ascent = baseline;
+            line.ascent = halfLeading + ascent;
         }
     }
     for (const TextLine& line : block.lines) {
