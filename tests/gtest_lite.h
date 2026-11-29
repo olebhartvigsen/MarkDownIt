@@ -29,6 +29,13 @@ namespace testlite {
 inline int& checks() { static int n = 0; return n; }
 inline int& failures() { static int n = 0; return n; }
 
+// A test that documents a gap the fix has not closed yet. The body calls
+// SKIP_TEST at its first line with the reason, so the suite stays green
+// and the gap is visible in every run instead of in a bug report. The
+// test still answers --list, so the parity inventory keeps both runners
+// in step. Removing the call is the first thing the fix commit does.
+inline int& skips() { static int n = 0; return n; }
+
 // Known-failing tests. A test that documents an unimplemented budget should
 // report loudly on every run without blocking unrelated work, so failures
 // inside it are counted as expected. A TEST_XFAIL whose assertions all pass
@@ -69,6 +76,12 @@ struct Registrar {
 // bug cannot hide behind the marker.
 #define TEST_XFAIL(suite, name) static void run_##suite##_##name(); static testlite::Registrar reg_##suite##_##name(#suite "." #name, run_##suite##_##name, true); static void run_##suite##_##name()
 
+// Stop a test at its first line and report it as skipped, with the reason
+// on stdout. The runner keeps the suite green and prints the count, so a
+// known gap is visible without failing the build.
+#define SKIP_TEST(reason) do { testlite::skips()++; \
+    std::cout << "  SKIP " << (reason) << "\n"; return; } while (0)
+
 // Run the following assertion as expected-to-fail within a TEST_XFAIL body.
 #define EXPECT_GAP_TRUE(a) do { testlite::in_xfail() = true; EXPECT_TRUE(a); testlite::in_xfail() = false; } while(0)
 #define EXPECT_GAP_EQ(a, b) do { testlite::in_xfail() = true; EXPECT_EQ(a, b); testlite::in_xfail() = false; } while(0)
@@ -106,15 +119,19 @@ struct Registrar {
             std::cout << t.name << "\n"; \
         return 0; \
     } \
-    int passed = 0; int xfailed = 0; \
+    int passed = 0; int xfailed = 0; int skipped = 0; \
     std::vector<std::string> unexpected; \
     for (auto& t : testlite::registry()) { \
         size_t before = testlite::failures(); \
         int xb = testlite::xfail_checks(); \
         int up = testlite::xfail_unexpected_passes(); \
+        int sk = testlite::skips(); \
         std::cout << "[ RUN ] " << t.name << std::endl; \
         t.fn(); \
-        if (t.xfail) { \
+        if (testlite::skips() > sk) { \
+            std::cout << "[ SKIP ] " << t.name << "\n"; \
+            skipped++; \
+        } else if (t.xfail) { \
             if (testlite::failures() > before || testlite::xfail_checks() > xb) { \
                 std::cout << "[ XFAIL ] " << t.name << " (known gap, see comment)\n"; \
                 xfailed++; \
@@ -130,7 +147,8 @@ struct Registrar {
     } \
     std::cout << "\n" << testlite::checks() << " checks, " \
               << testlite::failures() << " failures, " << passed \
-              << " passed, " << xfailed << " known gaps\n"; \
+              << " passed, " << xfailed << " known gaps, " << skipped \
+              << " skipped\n"; \
     for (const auto& n : unexpected) { \
         std::cerr << "  UNEXPECTED PASS: " << n << " (remove its XFAIL marker)\n"; \
     } \

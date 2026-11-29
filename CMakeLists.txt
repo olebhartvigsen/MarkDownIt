@@ -357,6 +357,7 @@ if(BUILD_TESTS AND APPLE)
         tests/csv_test.cpp
         tests/csvfilter_test.cpp
         tests/csvdocument_test.cpp
+        tests/find_table_test.cpp
         tests/json_test.cpp
         tests/code_table_layout_test.cpp
         tests/run_spans_test.cpp
@@ -508,6 +509,7 @@ elseif(BUILD_TESTS)
         tests/csv_test.cpp
         tests/csvfilter_test.cpp
         tests/csvdocument_test.cpp
+        tests/find_table_test.cpp
         tests/json_test.cpp
         tests/code_table_layout_test.cpp
         tests/run_spans_test.cpp
