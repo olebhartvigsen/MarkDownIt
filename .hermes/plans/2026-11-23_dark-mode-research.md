@@ -3,6 +3,27 @@
 Date: 2026-11-23
 Scope: one dark appearance that works on Windows and macOS, selected by the user and by the system, without touching the document.
 
+**Status (2026-11-29): partial.**
+P0 to P3 and P5 are built: `src/thememode.h` (`ResolveAppearance`, the
+`MARKDOWNIT_THEME` override), the per-style dark palettes in `src/theme.h`,
+the Windows shell sequence, `src/macos/system_theme_mac.mm`, the `dark` and
+`welcome-dark` QA states, and the contrast and mode suites. Run `45430894834`
+on `27f68f4` is green on thirteen jobs. The Verdict leaves two P4 items open;
+both are named below, and one has since closed.
+
+- JSON syntax tokens. The phase row lists them with the callout tokens; they
+  have since landed in `ApplyDarkUiColours` (`src/theme.h:769`), which sets
+  `jsonKey`, `jsonString`, `jsonNumber` and `jsonLiteral` for all three dark
+  palettes. This item is closed.
+- Callout box tokens. Still open: `calloutBg` and `calloutLabel`
+  (`src/theme.h:721`) are only set in the light palettes, and
+  `src/layout/quote_layout.cpp:52` and `:92` paint them as they are, so a
+  callout is a light pastel box on a dark page.
+
+*Earlier status, as recorded then: the implementation status and Verdict
+sections below are kept unchanged; the Verdict's "two P4 items" means the two
+named above.*
+
 ## The shape of the feature
 
 `references/night-mode-reference.md` already defines the behavior contract. It asks for three modes and two models:

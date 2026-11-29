@@ -1,5 +1,34 @@
 # ELK layered port: an oracle first
 
+**Status (2026-11-29): partial.**
+The oracle and the explanation are in; the ELK ordering, the ELK routing, the
+CI gate and the goldens' retirement are not.
+
+- Landed, phase 1: `tools/elk-oracle/elk_oracle.mjs` with its pinned settings
+  and the nine generated goldens in `tests/mermaid/golden-elk/` (`1fc3425`).
+- Landed, phase 2: the 267 point difference is explained below as the cycle
+  break, and recorded in `1fc3425`. No code change was made from it.
+- Landed, partly, for phase 3: the engine has a greedy Eades-Lin-Smyth cycle
+  breaker (`MakeAcyclic`, `src/mermaid/layout_acyclic.cpp`, `600573e`), but it
+  is not ELK's tie-break, since `02-shapes-edges` still differs by 267 points
+  in the plan's own table. Crossing minimisation is still dagre's DFS init and
+  median/barycenter sweeps (`src/mermaid/layout_order.cpp`), and the
+  coordinate assignment ports dagre's `bk.js`
+  (`src/mermaid/layout_position.cpp`), not ELK's alignment bands.
+- Not landed, phase 3: ELK's ordering tie-breaking. `04-crossing` still shows
+  74 points of max x and `06-siblings` 53 points.
+- Not landed, phase 4: routing. `src/mermaid/layout_edges.cpp` draws a
+  polyline through dummy centres with a border clip, not ELK's orthogonal
+  routing with separate edge-node and edge-edge spacings.
+- Not landed, phase 5: no job anywhere reads `tests/mermaid/golden-elk/`.
+  There is no loader and no mention in `.github/workflows/build.yml`, so the
+  port is still judged by `tests/mermaid_elk_fixtures_test.cpp` properties
+  alone.
+- Not started, phase 6: the dagre goldens in `tests/mermaid/golden/` remain
+  the only golden gate.
+- Reason: the phases are ordered and work stopped after phase 2. Nothing was
+  dropped.
+
 ## Why
 
 The app lays Mermaid flowcharts out with an ELK-shaped profile over the
