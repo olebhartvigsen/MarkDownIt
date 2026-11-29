@@ -60,6 +60,7 @@ std::vector<Mark> MarksForSourceLines(
             mark.line = lineNo;
             mark.top = top;
             mark.height = line.height;
+            mark.ascent = line.ascent;
             marks.push_back(mark);
         }
         std::string drawn;
@@ -131,6 +132,13 @@ void Append(const Metrics& gutter, const std::vector<Mark>& marks,
         // height and the number's differ.
         if (mark.height > 0.0f) {
             line.height = mark.height;
+            if (line.ascent > line.height) line.ascent = line.height;
+        }
+        // The row's own baseline wins: the number's face may answer a
+        // taller natural box on one engine, and a number a line below its
+        // text reads as a different line.
+        if (mark.ascent > 0.0f) {
+            line.ascent = mark.ascent;
             if (line.ascent > line.height) line.ascent = line.height;
         }
         display::Text item;

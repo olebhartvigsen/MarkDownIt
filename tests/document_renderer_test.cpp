@@ -1720,10 +1720,21 @@ TEST(DocumentRenderer, SourceModePaintsTheNumbersInTheColumn) {
     int numbers = 0;
     const char* expected[] = {"1", "2"};
     std::size_t next = 0;
+    const auto isNumber = [&](const std::string& text) {
+        return text == "1" || text == "2";
+    };
     for (const RecordingTarget::Text& drawn : target.texts) {
         if (next < 2 && drawn.text == expected[next]) {
-            // Painted left of the text column, in the muted ink.
+            // Painted left of the text column...
             EXPECT_LT(drawn.x, block.x);
+            // ...and on the baseline of the line it numbers, so the two
+            // engines' natural boxes cannot drop a number a line low.
+            bool onLineBaseline = false;
+            for (const RecordingTarget::Text& other : target.texts) {
+                if (isNumber(other.text)) continue;
+                if (other.baseline == drawn.baseline) onLineBaseline = true;
+            }
+            EXPECT_TRUE(onLineBaseline);
             ++numbers;
             ++next;
         }

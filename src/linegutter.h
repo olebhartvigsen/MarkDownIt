@@ -35,6 +35,11 @@ struct Mark {
     // The row's own line box, so the number sits on the same baseline as
     // the text beside it.
     float height = 0.0f;
+    // The ascent of the row's own first text line. Zero keeps the number's
+    // measured ascent. The two engines answer different natural boxes for
+    // the number's face, so the row's own baseline is what keeps a number
+    // level with its line on both ports.
+    float ascent = 0.0f;
 };
 
 // The column: a digit count, the whole width including its gaps, and the

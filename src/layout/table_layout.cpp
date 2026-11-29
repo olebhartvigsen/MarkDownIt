@@ -737,6 +737,20 @@ LaidBlock LayoutTableBlock(const LayoutCtx& ctx, const Node& node,
                 mark.line = node.rows[r].sourceLine;
                 mark.top = markTop;
                 mark.height = t.rowHeights[r];
+                // The row's text is centred in its cell, so the baseline
+                // the number shares is the cell's own first-line baseline.
+                if (r < t.cells.size() && !t.cells[r].empty() &&
+                    !t.cells[r][0].lines.empty()) {
+                    float textHeight = 0.0f;
+                    for (const platform::TextLine& line :
+                         t.cells[r][0].lines) {
+                        textHeight += line.height;
+                    }
+                    const float lead =
+                        (std::max)(m.cellPadY,
+                                   (t.rowHeights[r] - textHeight) * 0.5f);
+                    mark.ascent = lead + t.cells[r][0].lines.front().ascent;
+                }
                 marks.push_back(mark);
             }
             markTop += t.rowHeights[r];

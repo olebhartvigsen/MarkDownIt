@@ -132,6 +132,7 @@ LaidBlock LayoutJsonRow(const LayoutCtx& ctx, const Node& node,
         mark.line = node.sourceLine;
         mark.top = *y;
         mark.height = lines.empty() ? em : lines.front().height;
+        if (!lines.empty()) mark.ascent = lines.front().ascent;
         linegutter::Append(ctx.lineGutter, {mark}, m, *in.palette, in.engine,
                            ctx.list);
     }
