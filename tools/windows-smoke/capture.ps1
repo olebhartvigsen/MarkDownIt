@@ -42,6 +42,7 @@ $log = (Resolve-Path $OutDir).Path + "\walk.log"
 # must see the pristine page comes first.
 $states = @("doc", "find", "edit", "outline", "source", "lower", "end", "tail", "tail2",
             "dark", "welcome-dark", "print-pages", "shared", "csv-pinned", "csv-find",
+            "json-tree", "json-find",
             "diagram-sequence", "diagram-gantt", "diagram-pie", "diagram-state",
             "diagram-pie-uneven", "diagram-pie-many")
 $env:MARKDOWNIT_QA_STATES = ($states -join ",")
@@ -183,6 +184,30 @@ if (Test-Path $log) {
     }
     if ([int]$matches -lt 1) {
         Write-Host "windows smoke FAILED: Find found no match in the visible cell ($findLine)"
+        exit 1
+    }
+}
+
+
+# A .json tree with one node folded: the json-tree state reports the rows
+# it drew, and json-find searches a word that only lives inside the folded
+# subtree, so zero matches is the assertion. Find on a collapsed node is
+# supposed to find nothing; a count above zero means it searched text the
+# reader cannot see.
+if (Test-Path $log) {
+    $jsonTree = Get-Content $log | Where-Object { $_ -match "^qa json-tree:" } |
+        Select-Object -First 1
+    if (-not $jsonTree) {
+        Write-Host "windows smoke FAILED: the json-tree state reported no rows"
+        exit 1
+    }
+    $jsonFind = Get-Content $log | Where-Object { $_ -match "^qa json-find:" } |
+        Select-Object -First 1
+    $jsonMatches = if ($jsonFind) {
+        ([regex]"matches=(\d+)").Match($jsonFind).Groups[1].Value
+    } else { "" }
+    if ($jsonMatches -ne "0") {
+        Write-Host "windows smoke FAILED: Find counted text inside a folded JSON node ($jsonFind)"
         exit 1
     }
 }

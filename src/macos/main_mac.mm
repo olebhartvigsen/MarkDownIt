@@ -838,7 +838,8 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     // wheel left behind.
     static NSString* const kComparedFrames[] = {
         @"find", @"edit", @"outline", @"source", @"lower", @"end", @"tail",
-        @"shared", @"csv-pinned", @"csv-find", @"dark", @"settings",
+        @"shared", @"csv-pinned", @"csv-find", @"json-tree", @"json-find",
+        @"dark", @"settings",
         @"diagram-sequence", @"diagram-gantt", @"diagram-pie",
         @"diagram-state", @"diagram-pie-uneven", @"diagram-pie-many"};
     for (NSString* pinned : kComparedFrames) {
@@ -1570,6 +1571,38 @@ static std::string OcrPdfPage(void* data, const std::string& path,
             app_->GetDocument().nodes.size(),
             [[view_ qaPinnedProbe] UTF8String],
             [[view_ qaBlockList] UTF8String]);
+    } else if ([state isEqualToString:@"json-tree"] ||
+               [state isEqualToString:@"json-find"]) {
+        // A .json tree with one node folded, the twin of the Windows
+        // states: json-tree photographs the tree and its disclosure
+        // marks, json-find the search that must not count the folded
+        // subtree. Both open their own file.
+        app_->MarkClean();
+        [window_ setDocumentEdited:NO];
+        NSString* jsonDir = [[window_ representedFilename]
+            stringByDeletingLastPathComponent];
+        if ([jsonDir length] > 0) {
+            [self OpenPath:std::string(
+                [[jsonDir stringByAppendingPathComponent:@"json-tree.json"]
+                    UTF8String])];
+        }
+        [view_ syncFrameToContent];
+        app_->ToggleJsonNode("/hosts");
+        if ([state isEqualToString:@"json-find"]) {
+            app_->ShowFind(FindBarMode::Find);
+            app_->findBar().model().SetSearchText(L"Viborg");
+            app_->RefreshFindResults(false);
+        }
+        content_->SetScrollOffset(0.0f);
+        NSClipView* jsonClip = [scrollView_ contentView];
+        [jsonClip scrollToPoint:NSMakePoint(0.0f, 0.0f)];
+        [scrollView_ reflectScrolledClipView:jsonClip];
+        [view_ setNeedsDisplay:YES];
+        platform::TraceMac("qa %s: matches=%zu rows=%zu visible=%d",
+                           [state UTF8String],
+                           app_->findBar().model().state().MatchCount(),
+                           app_->GetDocument().nodes.size(),
+                           app_->findBar().IsVisible() ? 1 : 0);
     } else if ([state isEqualToString:@"csv-find"]) {
         // Find inside a table document, the twin of the Windows state: a
         // word that is plainly in a cell, with the bar open and the match

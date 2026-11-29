@@ -1,0 +1,18 @@
+{
+  "service": {
+    "name": "Odense Data Hub",
+    "region": "Fyn"
+  },
+  "hosts": [
+    {
+      "host": "srv-01",
+      "city": "Odense"
+    },
+    {
+      "host": "srv-02",
+      "city": "Viborg"
+    }
+  ],
+  "enabled": true,
+  "ratio": 0.75
+}

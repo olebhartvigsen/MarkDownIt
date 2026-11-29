@@ -113,3 +113,13 @@ block index, and a reload of the same file keeps it. Opening another file
 clears it. It is never written to disk, so folding a node cannot change
 the `.json` file.
 
+## Find in the tree
+
+Find searches only what is displayed, the owner's rule for a filtered
+CSV row applied to a folded subtree (`references/csv-view.md`, plan
+2026-11-29). The document is built from `jsontree::VisibleRows`, so a
+folded node's rows are not in the node list, not in the caret records
+and not in the match count, and Find Next cannot land on them.
+`tests/find_table_test.cpp` pins it with a query that only lives inside
+a folded node. The fence markers and the indentation are not drawn text,
+so they are unsearchable too, which the same suite checks.

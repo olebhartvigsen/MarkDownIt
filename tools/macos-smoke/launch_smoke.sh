@@ -138,7 +138,7 @@ if [ -f "$DOC" ] && [ "${SMOKE_QA:-1}" = "1" ]; then
     rm -rf "$QA_DIR"
     mkdir -p "$QA_DIR"
     rm -f "$LOG"
-    MARKDOWNIT_TRACE_HITIT=1 MARKDOWNIT_QA_PDF="$QA_DIR/print-pages.pdf" MARKDOWNIT_QA_PRINT_PDF="$QA_DIR/print-ink.pdf" MARKDOWNIT_QA_TRACE_PRINT=1 MARKDOWNIT_QA_STATES="doc,wheel,find,edit,format-bar,outline,source,lower,end,tail,tail2,narrow,wide,no-outline,grow,no-headings,svg,svg-fresh,svg-swap,svg-drawio,svg-drawio-100,zoom-hud,zoom-hud-clear,zoom-reopen,mark,welcome,welcome-click,welcome-scrolled,welcome-dark,dark,zoom-hud-dark,zoom-hud-clear,settings,keys-source,click-scroll,keys-doc,nav,print-pages,print-file,diagram-sequence,diagram-gantt,diagram-pie,diagram-state,diagram-pie-uneven,diagram-pie-many,shared,csv-pinned,csv-find,cmd-z,print-panel" "$BIN" "$DOC" &
+    MARKDOWNIT_TRACE_HITIT=1 MARKDOWNIT_QA_PDF="$QA_DIR/print-pages.pdf" MARKDOWNIT_QA_PRINT_PDF="$QA_DIR/print-ink.pdf" MARKDOWNIT_QA_TRACE_PRINT=1 MARKDOWNIT_QA_STATES="doc,wheel,find,edit,format-bar,outline,source,lower,end,tail,tail2,narrow,wide,no-outline,grow,no-headings,svg,svg-fresh,svg-swap,svg-drawio,svg-drawio-100,zoom-hud,zoom-hud-clear,zoom-reopen,mark,welcome,welcome-click,welcome-scrolled,welcome-dark,dark,zoom-hud-dark,zoom-hud-clear,settings,keys-source,click-scroll,keys-doc,nav,print-pages,print-file,diagram-sequence,diagram-gantt,diagram-pie,diagram-state,diagram-pie-uneven,diagram-pie-many,shared,csv-pinned,csv-find,json-tree,json-find,cmd-z,print-panel" "$BIN" "$DOC" &
     PID=$!
     seen=" "
     waited=0
@@ -148,7 +148,7 @@ if [ -f "$DOC" ] && [ "${SMOKE_QA:-1}" = "1" ]; then
     # missing capture on the mac side. The six diagram states add
     # thirty seconds to the walk, so the budget keeps its headroom.
     while [ "$waited" -lt 720 ]; do
-        for name in doc wheel find edit format-bar outline source lower end tail tail2 narrow wide no-outline grow no-headings svg svg-fresh svg-swap svg-drawio svg-drawio-100 zoom-hud zoom-hud-clear zoom-reopen mark welcome welcome-scrolled dark zoom-hud-dark zoom-hud-clear settings keys-source keys-doc print-pages print-file diagram-sequence diagram-gantt diagram-pie diagram-state diagram-pie-uneven diagram-pie-many shared csv-pinned csv-find cmd-z print-panel; do
+        for name in doc wheel find edit format-bar outline source lower end tail tail2 narrow wide no-outline grow no-headings svg svg-fresh svg-swap svg-drawio svg-drawio-100 zoom-hud zoom-hud-clear zoom-reopen mark welcome welcome-scrolled dark zoom-hud-dark zoom-hud-clear settings keys-source keys-doc print-pages print-file diagram-sequence diagram-gantt diagram-pie diagram-state diagram-pie-uneven diagram-pie-many shared csv-pinned csv-find json-tree json-find cmd-z print-panel; do
             case "$seen" in *" $name "*) continue ;; esac
             if grep -q "qa state ready: $name" "$LOG" 2>/dev/null; then
                 sleep 0.6
@@ -233,6 +233,26 @@ if [ -f "$DOC" ] && [ "${SMOKE_QA:-1}" = "1" ]; then
     if [ "$CSV_FIND" -lt 1 ]; then
         echo "launch smoke FAILED: Find found no match in the visible cell"
         grep "qa csv-find" "$LOG" 2>/dev/null | head -3
+        exit 1
+    fi
+    # A .json tree with one node folded: json-find searches a word that
+    # only lives inside the folded subtree, so zero matches is the
+    # assertion. Find on a collapsed node must find nothing.
+    JSON_FIND=""
+    for _ in 1 2 3 4 5 6 7 8; do
+        JSON_FIND=$(grep "qa json-find:" "$LOG" 2>/dev/null \
+            | sed -n 's/.*qa json-find: matches=\([0-9]*\).*/\1/p' | head -1)
+        [ -n "$JSON_FIND" ] && break
+        sleep 1
+    done
+    if [ -z "$JSON_FIND" ]; then
+        echo "launch smoke FAILED: the json-find state reported no match count"
+        grep "qa json-find" "$LOG" 2>/dev/null | head -3
+        exit 1
+    fi
+    if [ "$JSON_FIND" != "0" ]; then
+        echo "launch smoke FAILED: Find counted text inside a folded JSON node"
+        grep "qa json-find" "$LOG" 2>/dev/null | head -3
         exit 1
     fi
     # Pagination: the walk prints the fixture's pages into a PDF and reports

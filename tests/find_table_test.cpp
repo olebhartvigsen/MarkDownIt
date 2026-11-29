@@ -16,6 +16,8 @@
 
 #include "csvdocument.h"
 #include "document_renderer.h"
+#include "documentfile.h"
+#include "jsondocument.h"
 #include "fake_text_engine.h"
 #include "findstate.h"
 #include "layoutcache.h"
@@ -107,6 +109,54 @@ struct CsvRig {
 
     // Count the matches of a query through the scope filter, the way
     // FindReplaceState does on every keystroke.
+    FindReplaceState Find(const std::string& query) {
+        FindReplaceState state;
+        state.SetSearchText(query);
+        state.Refresh(text, &RenderedScope, &cache);
+        return state;
+    }
+};
+
+
+// The same rig for a .json document: the buffer the app holds (the
+// pretty-printed body inside its synthetic fence), the tree the bridge
+// builds from it under a fold state, and the shared renderer's caret
+// records. Folding a node is a state change plus a rebuild, exactly what
+// a press on a disclosure mark does in both shells.
+struct JsonRig {
+    std::string text;
+    jsontree::ViewState view;
+    Document doc;
+    fake::FakeTextEngine engine;
+    DocumentRenderer renderer;
+    RecordingTarget target;
+    LayoutCache cache;
+    bool ok = false;
+
+    JsonRig(const std::string& fileText, const jsontree::ViewState& state)
+        : view(state) {
+        text = DecodeFileText(fileText, "data.json", nullptr);
+        Rebuild();
+    }
+
+    void Rebuild() {
+        doc = Document{};
+        if (!jsondoc::BuildDocument(text, view, &doc)) {
+            ok = false;
+            return;
+        }
+        renderer.SetTextEngine(&engine);
+        renderer.SetRenderTarget(&target);
+        renderer.SetTheme(BaseMetrics(), BasePalette());
+        renderer.SetEditing(false);
+        renderer.SetSourceText(&text);
+        renderer.Measure(doc, 900.0f);
+        cache.Clear();
+        cache.SetSourceText(&text);
+        for (const BlockLayout& bl : renderer.CaretBlocks()) cache.Add(bl);
+        ok = !renderer.CaretBlocks().empty();
+    }
+
     FindReplaceState Find(const std::string& query) {
         FindReplaceState state;
         state.SetSearchText(query);
@@ -261,4 +311,66 @@ TEST(FindInTable, AMultibyteCellKeepsTheOffsetsAfterIt) {
     TextMatch match{};
     ASSERT_TRUE(state.CurrentMatch(&match));
     EXPECT_EQ(match.start, static_cast<uint32_t>(at));
+}
+
+// A .json value the page draws is found, and navigation lands in its own
+// row: the tree rows carry the file's bytes, so a match inside a value
+// keeps its exact offsets.
+TEST(FindInJsonTree, AnExpandedValueIsFound) {
+    JsonRig rig("{\"city\":\"Odense\",\"zip\":\"5000\"}", jsontree::ViewState{});
+    ASSERT_TRUE(rig.ok);
+    const std::size_t at = rig.text.find("Odense");
+    ASSERT_TRUE(at != std::string::npos);
+    FindReplaceState state = rig.Find("Odense");
+    EXPECT_EQ(state.MatchCount(), static_cast<size_t>(1));
+    ASSERT_TRUE(state.MoveNext(0));
+    TextMatch match{};
+    ASSERT_TRUE(state.CurrentMatch(&match));
+    EXPECT_EQ(match.start, static_cast<uint32_t>(at));
+    float x = 0.0f, y = 0.0f, h = 0.0f;
+    EXPECT_TRUE(rig.cache.OffsetToCaretRect(match.start, &x, &y, &h));
+}
+
+// A folded node is not displayed, so Find does not search it: it is not
+// in the node list, not in the caret records, and not in the count, and
+// Find Next cannot land on it (owner decision, 2026-11-29, applied to the
+// tree the same way it applies to a filtered CSV row).
+TEST(FindInJsonTree, ACollapsedNodeIsNotSearched) {
+    jsontree::ViewState folded;
+    folded.Toggle("/address");
+    JsonRig rig(
+        "{\"name\":\"Odense\",\"address\":{\"city\":\"Aarhus\"}}",
+        folded);
+    ASSERT_TRUE(rig.ok);
+
+    const std::size_t hidden = rig.text.find("Aarhus");
+    ASSERT_TRUE(hidden != std::string::npos);
+    EXPECT_FALSE(rig.cache.RangeIsRendered(
+        static_cast<uint32_t>(hidden), 6));
+
+    FindReplaceState state = rig.Find("Aarhus");
+    EXPECT_EQ(state.MatchCount(), static_cast<size_t>(0));
+    EXPECT_TRUE(!state.MoveNext(0));
+    EXPECT_TRUE(!state.HasCurrentMatch());
+
+    // The folded row itself is still on screen, and the values outside it
+    // are still searchable, so the rule is about the subtree.
+    FindReplaceState outside = rig.Find("Odense");
+    EXPECT_EQ(outside.MatchCount(), static_cast<size_t>(1));
+
+    // Opening the node puts its text back in the count.
+    rig.view.Toggle("/address");
+    rig.Rebuild();
+    ASSERT_TRUE(rig.ok);
+    FindReplaceState opened = rig.Find("Aarhus");
+    EXPECT_EQ(opened.MatchCount(), static_cast<size_t>(1));
+}
+
+// The fence markers and the indentation are not drawn data: the word a
+// fence names and the spaces a depth adds must not be searchable text.
+TEST(FindInJsonTree, TheFenceAndTheIndentAreNotSearched) {
+    JsonRig rig("{\"a\":{\"b\":1}}", jsontree::ViewState{});
+    ASSERT_TRUE(rig.ok);
+    EXPECT_EQ(rig.Find("json").MatchCount(), static_cast<size_t>(0));
+    EXPECT_EQ(rig.Find("```").MatchCount(), static_cast<size_t>(0));
 }

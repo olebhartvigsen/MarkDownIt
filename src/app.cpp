@@ -4071,6 +4071,46 @@ void AppWindow::QAAdvance() {
                  "qa csv-pinned: scroll=%.0f editing=%d",
                  (double)scrollY_, editing_ ? 1 : 0);
         QALogLine(line);
+    } else if (state == "json-tree" || state == "json-find") {
+        // A .json tree, with one node folded: the json-tree state is the
+        // picture of the tree and its disclosure marks, and json-find adds
+        // the search that must not count the folded subtree. Both open
+        // their own file, the twin of the mac walk's states.
+        std::wstring dir;
+        const size_t slash = file_path_.find_last_of(L"\\/");
+        if (slash != std::wstring::npos) {
+            dir = file_path_.substr(0, slash + 1);
+        }
+        const std::wstring path = dir + L"json-tree.json";
+        std::ifstream f(path.c_str(), std::ios::binary);
+        if (f.is_open()) {
+            std::stringstream ss;
+            ss << f.rdbuf();
+            LoadDocumentText(ss.str(), path);
+            if (renderer_inited_ && dw_factory_ && rt_) {
+                const D2D1_SIZE_F size = rt_->GetSize();
+                totalH_ = renderer_.Measure(doc_, size.width, 0.0f);
+            }
+            // Fold the hosts array, so one subtree is gone from the page
+            // and from everything Find may search.
+            controller_.ToggleJsonNode("/hosts");
+            OnReparseTimer();
+            if (state == "json-find") {
+                ShowFindReplace(false);
+                find_bar_.SetSearchText(L"Viborg");
+                RefreshFindResults(false);
+            }
+            scrollY_ = 0.0f;
+            StopScrollAnimation();
+            UpdateScrollInfo();
+            Repaint();
+        }
+        char line[192];
+        snprintf(line, sizeof(line),
+                 "qa %s: matches=%zu rows=%zu visible=%d",
+                 state.c_str(), find_bar_.state().MatchCount(),
+                 doc_.nodes.size(), find_bar_.IsVisible() ? 1 : 0);
+        QALogLine(line);
     } else if (state == "csv-find") {
         // Find inside a table document: a word that is plainly in a cell,
         // with the bar open and the match count in the log. The state

@@ -48,7 +48,8 @@ from PIL import Image
 # state missing from either side's rects is skipped, not failed, so
 # artifacts from a walk that predates a state still compare cleanly.
 STATES = ["doc", "find", "edit", "outline", "source", "lower", "end",
-          "tail", "shared", "csv-pinned", "csv-find", "dark", "settings",
+          "tail", "shared", "csv-pinned", "csv-find", "json-tree", "json-find",
+          "dark", "settings",
           "diagram-sequence", "diagram-gantt", "diagram-pie",
           "diagram-state", "diagram-pie-uneven", "diagram-pie-many"]
 
