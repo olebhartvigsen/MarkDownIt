@@ -4,6 +4,21 @@
 > verification step. The compile gate is CI (windows-2022); the manual proof
 > is the user's machine, because no CI step can open a print dialog.
 
+**Status (2026-11-29): partial, owner verification only.**
+Every code task landed. The shared pieces are `PlayWithOrigin` and
+`PaintBandPage` in `src/layout/print_pages.*` and `print_paint_test.cpp`; the
+contract pieces are `src/print_contract_abi.h`, `PrintSourceWin` in
+`src/print_winrt.*` and the wiring in `src/app.cpp`, with the classic panel as
+the fallback. The contract milestone went in as `494b6ba`, was repaired in
+`9bc049b` (run `44633739360`, 12/12 green) and the preview scale fix is
+`7801e24`. Task 8's `IPrintDocumentPackageStatusEvent` sink was dropped on
+purpose: `PrintTask.Completed` already reports failures and treats cancel as
+silence. What remains is on the user's machine, not in the tree: Ctrl+P with a
+fed preview pane, a paper print and a Microsoft Print to PDF pass. That is
+owner verification, not a code gap.
+
+*Earlier status, as recorded then: the execution log below is kept unchanged.*
+
 **Goal:** Ctrl+P on Windows opens the modern print dialog with a live page
 preview fed by MarkDownIt, through the Windows.Graphics.Printing contract,
 with every piece that is not genuinely Windows-native living in shared code.
