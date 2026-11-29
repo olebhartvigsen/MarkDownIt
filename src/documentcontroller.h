@@ -44,6 +44,7 @@
 #include <string>
 
 #include "caret.h"
+#include "csvedit.h"
 #include "csvfilter.h"
 #include "jsontree.h"
 #include "documentfile.h"
@@ -245,9 +246,19 @@ public:
         return fileFormat_.isMmd || fileFormat_.isSvg;
     }
 
-    // The document is a CSV or TSV table: read, filtered and copied, never
-    // edited, so every command that writes to the text stands down.
+    // The document is a CSV or TSV table: read, filtered and copied, and
+    // edited one field at a time since plan 2026-11-29 (slice 1). Every
+    // editing command that acts on the whole text still stands down; the
+    // cell bodies below are the only writes.
     bool InTableDocument() const { return fileFormat_.isTable; }
+
+    // One CSV cell is a field of the file. These two plan the splice with
+    // csvedit, record one undo entry and move the caret. They refuse in read
+    // mode, outside a field, and in a padded grid position. The delimiter is
+    // the one the file was read with, so an edit can never re-split the table
+    // it is editing.
+    bool InsertTableCellText(const std::string& typed);
+    bool DeleteTableCellText(bool forward);
 
     // The document came from a standalone .json file: a pretty-printed
     // fence shown read-only, the same stance InTableDocument takes for
@@ -375,6 +386,9 @@ private:
     // the caret moves to where the operation says.
     void RewriteTableSpan(uint32_t start, uint32_t length,
                           const std::string& text, uint32_t caret);
+    // The one body behind InsertTableCellText and DeleteTableCellText: the
+    // splice, one undo entry, the caret where csvedit says.
+    void ApplyCellSplice(const csvedit::Splice& splice, bool deleting);
     // The shared insert of a table block at the caret (grid insert and
     // paste): separator lines, trailing break, one splice.
     bool InsertTableBlock(const std::string& table, uint32_t firstCellCaret);

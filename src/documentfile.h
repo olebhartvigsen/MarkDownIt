@@ -25,6 +25,11 @@ struct FileFormat {
     bool isJson = false;
     // A CSV or TSV file: the table view reads it, and nothing is wrapped.
     bool isTable = false;
+    // The delimiter the file was read with, sniffed once at load and then
+    // handed to every later parse and to the edit path. Re-sniffing an edited
+    // file could answer differently and re-split the table under the reader,
+    // so the answer is kept here. 0 means no table.
+    char tableDelimiter = 0;
     bool mmdWrapped = false;
     bool svgWrapped = false;
     bool jsonWrapped = false;

@@ -24,6 +24,7 @@ set(MARKDOWNIT_CORE_SOURCES
     src/csv.cpp
     src/csvfilter.cpp
     src/csvdocument.cpp
+    src/csvedit.cpp
     src/json.cpp
     src/jsontree.cpp
     src/jsondocument.cpp

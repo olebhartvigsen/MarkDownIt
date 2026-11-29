@@ -1155,11 +1155,13 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
                     desiredX_ = -1.0f;
                     UpdateCaretPosition();
                     Repaint();
-                } else if (!shift) {
+                } else if (!shift && !controller_.InTableDocument()) {
                     // Tab from the last cell appends a blank row with the
                     // active column count and puts the caret in its first
                     // cell. One undo entry removes row and caret change.
-                    // The controller owns the body (family 5).
+                    // The controller owns the body (family 5). A CSV record
+                    // is not a markdown row, so the Table document stops at
+                    // its last cell until the row commands land.
                     controller_.AppendRowToTable();
                     desiredX_ = -1.0f;
                     UpdateCaretPosition();
@@ -1208,6 +1210,14 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
         case VK_BACK: {
             pending_run_active_ = false;
             pending_run_suffix_bytes_ = 0;
+            // A CSV cell deletes through the shared field body: the deleted
+            // bytes are the ones behind the caret in that field, never a
+            // delimiter and never half of a doubled quote. Ctrl+Backspace is
+            // refused with it: a word step would run across the delimiters.
+            if (!source_view_ && controller_.InTableDocument()) {
+                if (!ctrl) controller_.DeleteTableCellText(false);
+                break;
+            }
             // Structural Backspace must see the current document, including
             // an item whose last character was just deleted during debounce.
             if (!ctrl && !source_view_ && reparse_pending_ &&
@@ -1228,6 +1238,11 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
         case VK_DELETE: {
             pending_run_active_ = false;
             pending_run_suffix_bytes_ = 0;
+            // The forward twin of the CSV branch above.
+            if (!source_view_ && controller_.InTableDocument()) {
+                if (!ctrl) controller_.DeleteTableCellText(true);
+                break;
+            }
             const size_t lengthBefore = buffer_.Length();
             if (ctrl) {
                 editor_.DeleteWordForward();
@@ -1246,6 +1261,11 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
         case VK_RETURN:
             pending_run_active_ = false;
             pending_run_suffix_bytes_ = 0;
+            // A CSV record ends at a line break, so Return is not a
+            // paragraph break there: until a quoted field can take one, the
+            // key does nothing. Markdown paragraph rules must never see a
+            // table document's bytes.
+            if (controller_.InTableDocument() && !source_view_) break;
             // In source view the parsed model may be stale (the reparse
             // timer does not run there), so Return inserts plain text
             // instead of deciding structure from stale offsets.
@@ -1403,7 +1423,8 @@ void AppWindow::OnReparseTimer() {
     // do not each own a copy of the policy.
     ReparseDocument(buffer_.Text(), ImeWideToUtf8(file_path_),
                     controller_.tableFilters(), controller_.jsonView(), doc_,
-                    buffer_.reparseRange());
+                    buffer_.reparseRange(),
+                    controller_.fileFormat().tableDelimiter);
     buffer_.ClearReparseRange();
     layout_cache_.Clear();
     renderer_.ClearSvgCache();
@@ -2557,6 +2578,18 @@ void AppWindow::OnImeComposition(LPARAM lp) {
         preedit = ImeWideToUtf8(readComposition(GCS_COMPSTR));
     }
 
+    // A CSV cell takes the committed string through the field planner. The
+    // marked text has no cell state (its raw splices would land between the
+    // quotes), so it is not drawn there, and the commit is quoted like any
+    // other typed text.
+    if (controller_.InTableDocument()) {
+        if (hasResult && !result.empty()) {
+            controller_.InsertTableCellText(result);
+        }
+        ImmReleaseContext(hwnd_content_, context);
+        return;
+    }
+
     if (!ime_composing_) {
         ime_selection_before_ = sel_;
         uint32_t sourceLength = static_cast<uint32_t>(buffer_.Text().size());
@@ -2671,6 +2704,19 @@ void AppWindow::OnChar(HWND hwnd, wchar_t ch) {
         }
         has_surrogate_ = false;
         std::string ins(utf8);
+        // A CSV cell takes the keystroke through the shared cell body: the
+        // splice is planned against the field the caret is in, so the
+        // markdown escaping never runs on a field's bytes. In the source
+        // view the reader edits the bytes themselves, unescaped.
+        if (controller_.InTableDocument()) {
+            if (source_view_) {
+                editor_.InsertText(ins);
+                OnBufferChanged();
+            } else {
+                controller_.InsertTableCellText(ins);
+            }
+            return;
+        }
         ins = EscapeForInsert(buffer_, sel_.active.offset, ins,
                               IsOffsetInTable(doc_, sel_.active.offset));
         ApplyPendingTypingFormat(ins);
@@ -2696,6 +2742,18 @@ void AppWindow::OnChar(HWND hwnd, wchar_t ch) {
         utf8[2] = 0x80 | (cp & 0x3F);
     }
     std::string ins2(utf8);
+    // The same branch as the surrogate pair above: a table document's cell
+    // takes the keystroke through the shared field planner, and a source
+    // view of the same file takes it as bytes.
+    if (controller_.InTableDocument()) {
+        if (source_view_) {
+            editor_.InsertText(ins2);
+            OnBufferChanged();
+        } else {
+            controller_.InsertTableCellText(ins2);
+        }
+        return;
+    }
     // Escape markdown metacharacters in the typed text.
     ins2 = EscapeForInsert(buffer_, sel_.active.offset, ins2,
                            IsOffsetInTable(doc_, sel_.active.offset));
@@ -2759,14 +2817,16 @@ void AppWindow::LoadDocumentText(const std::string& raw, const std::wstring& pat
 
     doc_ = Document{};
     ParseDocument(utf8, ImeWideToUtf8(path), controller_.tableFilters(),
-                  controller_.jsonView(), doc_);
+                  controller_.jsonView(), doc_,
+                  controller_.fileFormat().tableDelimiter);
     file_path_ = path;
     // A relative image or SVG path in this document resolves against
     // the directory that holds it, not the process's working directory.
     renderer_.SetBaseDir(imagepath::DirectoryOf(ImeWideToUtf8(path)));
-    // A table document is read, never written: it opens in reading mode
-    // even when the window was editing the file before it.
-    if (controller_.fileFormat().isTable && editing_) SetEdit(false);
+    // A table document is a CSV or a TSV and its cells are edited one field
+    // at a time (plan 2026-11-29, slice 1), so it opens in reading mode like
+    // any file; the reader enters edit mode with the same toggle. Nothing
+    // here has to force the mode off any more.
     ClearDirty();
     scrollY_ = 0.0f;
     StopScrollAnimation();
@@ -2844,7 +2904,8 @@ void AppWindow::Reload() {
     float savedY = scrollY_;
     doc_ = Document{};
     ParseDocument(utf8, ImeWideToUtf8(file_path_), controller_.tableFilters(),
-                  controller_.jsonView(), doc_);
+                  controller_.jsonView(), doc_,
+                  controller_.fileFormat().tableDelimiter);
     // The buffer pointer may have been reallocated; stale layouts, SVG
     // documents and decoded bitmaps are all bound to the old content.
     layout_cache_.Clear();

@@ -11,11 +11,16 @@ bool IsDelimiter(char c) {
 }
 
 // One field of a record: its decoded text and where that text sits in the
-// file. The end map is kept only when the text is not one contiguous run.
+// file, plus the whole field the text came from (quotes included) and whether
+// the file quoted it. The end map is kept only when the text is not one
+// contiguous run.
 struct Field {
     std::string text;
     std::uint32_t start = 0;
     std::uint32_t end = 0;
+    std::uint32_t fieldStart = 0;
+    std::uint32_t fieldEnd = 0;
+    bool quoted = false;
     std::vector<std::uint32_t> gapEnds;
 };
 
@@ -39,16 +44,23 @@ public:
         std::vector<std::uint32_t> ends;
         std::uint32_t start = static_cast<std::uint32_t>(at_);
         std::uint32_t end = start;
+        // The whole field, quotes included, and the file's own quoting
+        // choice. Both travel to FieldRange for the edit path.
+        std::uint32_t fieldStart = static_cast<std::uint32_t>(at_);
+        bool fieldQuoted = false;
         const auto append = [&](char c, std::uint32_t srcEnd) {
             if (ends.empty()) start = static_cast<std::uint32_t>(at_);
             field.push_back(c);
             ends.push_back(srcEnd);
             end = srcEnd;
         };
-        const auto finish = [&](std::vector<Field>* out) {
+        const auto finish = [&](std::vector<Field>* out, std::uint32_t fieldEnd) {
             Field done;
             done.start = start;
             done.end = end;
+            done.fieldStart = fieldStart;
+            done.fieldEnd = fieldEnd;
+            done.quoted = fieldQuoted;
             // Contiguous when the drawn bytes cover the whole source span
             // between the first and the last: a doubled quote leaves a
             // byte unaccounted for and makes the map necessary.
@@ -58,6 +70,7 @@ public:
             field.clear();
             ends.clear();
             start = end = static_cast<std::uint32_t>(at_);
+            fieldQuoted = false;
         };
 
         bool quoted = false;
@@ -84,25 +97,29 @@ public:
             }
             if (c == '"') {
                 quoted = true;
+                fieldQuoted = true;
                 ++at_;
                 if (ends.empty()) start = static_cast<std::uint32_t>(at_);
                 continue;
             }
             if (c == delimiter_) {
+                const std::uint32_t termAt = static_cast<std::uint32_t>(at_);
                 ++at_;
-                finish(fields);
+                finish(fields, termAt);
+                fieldStart = static_cast<std::uint32_t>(at_);
                 continue;
             }
             if (c == '\r' || c == '\n') {
+                const std::uint32_t termAt = static_cast<std::uint32_t>(at_);
                 ++at_;
                 if (c == '\r' && at_ < text_.size() && text_[at_] == '\n') ++at_;
-                finish(fields);
+                finish(fields, termAt);
                 return true;
             }
             append(c, static_cast<std::uint32_t>(at_ + 1));
             ++at_;
         }
-        finish(fields);
+        finish(fields, static_cast<std::uint32_t>(at_));
         return true;
     }
 
@@ -217,6 +234,40 @@ bool LooksLikeHeader(const std::vector<std::vector<std::string>>& rows) {
     return false;
 }
 
+bool FieldAt(const std::string& utf8Text, char delimiter, std::uint32_t at,
+             FieldRange* out) {
+    if (!IsDelimiter(delimiter)) return false;
+    std::string text = utf8Text;
+    static const unsigned char kUtf8Bom[] = {0xEF, 0xBB, 0xBF};
+    std::uint32_t bomBytes = 0;
+    if (StartsWith(text, kUtf8Bom, sizeof(kUtf8Bom))) {
+        text.erase(0, 3);
+        bomBytes = 3;
+    }
+    if (at < bomBytes) return false;
+    const std::uint32_t target = at - bomBytes;
+
+    Reader reader(text, delimiter);
+    std::vector<Field> fields;
+    while (reader.ReadRecord(&fields)) {
+        for (const Field& field : fields) {
+            if (target >= field.fieldStart && target <= field.fieldEnd) {
+                if (out) {
+                    out->start = field.fieldStart + bomBytes;
+                    out->end = field.fieldEnd + bomBytes;
+                    out->textStart = field.start + bomBytes;
+                    out->textEnd = field.end + bomBytes;
+                    out->quoted = field.quoted;
+                }
+                return true;
+            }
+        }
+        // The record is behind the caret and held no field for it.
+        if (!fields.empty() && fields.back().fieldEnd >= target) return false;
+    }
+    return false;
+}
+
 Table Parse(const std::string& utf8Text, char hint) {
     Table table;
 
@@ -269,6 +320,7 @@ Table Parse(const std::string& utf8Text, char hint) {
             }
             std::string cell = field.text;
             CellSource source;
+            source.present = true;
             source.start = field.start + bomBytes;
             source.end = field.end + bomBytes;
             if (!field.gapEnds.empty()) {

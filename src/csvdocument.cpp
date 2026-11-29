@@ -115,6 +115,12 @@ char DelimiterHintForPath(const std::string& pathUtf8) {
     return 0;  // a .csv file is comma or semicolon, so it is sniffed
 }
 
+char DelimiterOf(const std::string& utf8Text, const std::string& pathUtf8) {
+    const char hint = DelimiterHintForPath(pathUtf8);
+    if (hint != 0) return hint;
+    return csv::SniffDelimiter(utf8Text);
+}
+
 std::string NoticeText(const csv::Table& table) {
     if (table.unsupportedEncoding) {
         return "This file is not UTF-8. MarkDownIt cannot read a CSV file in "
@@ -135,6 +141,26 @@ std::string NoticeText(const csv::Table& table) {
         text += "Some cells are longer than one megabyte and are cut short.";
     }
     return text;
+}
+
+bool CaretInPaddedCell(const Document& doc, std::uint32_t offset) {
+    for (const Node& node : doc.nodes) {
+        if (node.block != BlockKind::Table) continue;
+        for (const TableRow& row : node.rows) {
+            // The padding is always the tail of a row, and it shares its
+            // position with the end of the row's last real field. Asking the
+            // last cell that covers the offset is therefore the honest
+            // answer: at that boundary the reader is closer to the padding.
+            const TableCell* covering = nullptr;
+            for (const TableCell& cell : row.cells) {
+                if (offset >= cell.srcOffset && offset <= cell.srcEnd) {
+                    covering = &cell;
+                }
+            }
+            if (covering != nullptr) return covering->padded;
+        }
+    }
+    return false;
 }
 
 std::string FilterNotice(const csv::Table& table, std::size_t shownRows,
@@ -171,9 +197,11 @@ std::string FilterNotice(const csv::Table& table, std::size_t shownRows,
 
 Document BuildDocument(const std::string& utf8Text,
                        const std::string& pathUtf8,
-                       const csvfilter::State& filters) {
+                       const csvfilter::State& filters,
+                       char delimiter) {
     Document doc;
-    const csv::Table table = csv::Parse(utf8Text, DelimiterHintForPath(pathUtf8));
+    const char hint = delimiter != 0 ? delimiter : DelimiterHintForPath(pathUtf8);
+    const csv::Table table = csv::Parse(utf8Text, hint);
 
     if (table.unsupportedEncoding) {
         doc.nodes.push_back(ParagraphOf(NoticeText(table), utf8Text.size()));
@@ -239,11 +267,28 @@ Document BuildDocument(const std::string& utf8Text,
             row.sourceLine = lineNo;
         }
         row.cells.reserve(table.rows[r].size());
+        // A record shorter than the widest row is padded to the grid; the
+        // padding has no bytes in the file, so it is marked and its position
+        // is the end of the row's own last field. The edit path refuses a
+        // caret in it rather than guessing a field.
+        std::uint32_t lastEnd = 0;
+        for (const csv::CellSource& source : table.sources[r]) {
+            if (source.present) lastEnd = source.end;
+        }
         for (std::size_t c = 0; c < table.rows[r].size(); ++c) {
             const std::string& text = table.rows[r][c];
             TableCell cell;
             cell.text = ToUtf32(text);
             cell.isHeader = header;
+            const bool present =
+                c < table.sources[r].size() && table.sources[r][c].present;
+            if (!present) {
+                cell.padded = true;
+                cell.srcOffset = lastEnd;
+                cell.srcEnd = lastEnd;
+                row.cells.push_back(std::move(cell));
+                continue;
+            }
             // The bytes behind this cell, so Find, the caret and a click
             // reach the cell the reader sees instead of byte zero.
             if (r < table.sources.size() && c < table.sources[r].size()) {

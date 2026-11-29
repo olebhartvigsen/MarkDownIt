@@ -1,0 +1,56 @@
+// Editing one field of a CSV file as text (plan:
+// .hermes/plans/2026-11-29_170614-editable-csv-and-json.md, slice 1).
+//
+// The buffer of a .csv document holds the file's own bytes, so an edit is a
+// splice into those bytes and nothing else. This module answers the one
+// question the typing path has: given the text, the file's delimiter and the
+// caret, what splice puts the typed bytes in the cell the caret is in, and
+// where does the caret go after it.
+//
+// It is pure text in, splice out. No TextBuffer, no Document, no window, so
+// the decisions are testable and both ports get the same answer.
+//
+// The quoting rule is the file's own. A field the file quoted stays quoted; a
+// field the file left bare stays bare until its text needs quotes. Untouched
+// fields keep their bytes, which is what makes a save a small diff and not a
+// rewrite of every line.
+
+#pragma once
+
+#include <cstdint>
+#include <string>
+
+namespace csvedit {
+
+// One splice the caller applies: replace [offset, offset + length) with text,
+// then put the caret at `caret`.
+struct Splice {
+    std::uint32_t offset = 0;
+    std::uint32_t length = 0;
+    std::string text;
+    std::uint32_t caret = 0;
+};
+
+// Whether a field's text has to be quoted to stay one field: it holds the
+// delimiter, a quote or a line break. A leading or trailing space does not
+// count, because the reader keeps every byte and quoting it would rewrite
+// bytes nobody edited.
+bool NeedsQuotes(const std::string& text, char delimiter);
+
+// The bytes of one field. `forceQuoted` keeps a field the file quoted quoted.
+std::string QuoteField(const std::string& text, char delimiter,
+                       bool forceQuoted = false);
+
+// A typed string at a caret inside a field. False when the caret is not in a
+// field of a record, or when there is nothing to insert.
+bool Insert(const std::string& utf8Text, char delimiter, std::uint32_t caret,
+            const std::string& typed, Splice* out);
+
+// The character or doubled quote before / after the caret, removed. The
+// field's quoting is kept as it was, so a field may stay quoted with no need.
+bool DeleteBefore(const std::string& utf8Text, char delimiter,
+                  std::uint32_t caret, Splice* out);
+bool DeleteAfter(const std::string& utf8Text, char delimiter,
+                 std::uint32_t caret, Splice* out);
+
+}  // namespace csvedit

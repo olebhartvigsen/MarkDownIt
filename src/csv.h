@@ -39,7 +39,30 @@ struct CellSource {
     std::uint32_t end = 0;
     std::uint32_t mapFirst = 0;
     std::uint32_t mapCount = 0;
+    // A field the file really has. A row shorter than the widest is padded to
+    // the grid, and the padding carries this false: it is a grid position, not
+    // a field, and the edit path refuses it.
+    bool present = false;
 };
+
+// One field as the reader sees it, quotes and all. The edit path needs the
+// whole field, not just its text: a typed character that needs quotes rewrites
+// the field's bytes from its first quote to its last, and the file's own
+// quoting choice is read from `quoted`.
+struct FieldRange {
+    std::uint32_t start = 0;      // first byte of the field, an opening quote included
+    std::uint32_t end = 0;        // byte just past the field, a closing quote included
+    std::uint32_t textStart = 0;  // first byte of the field's text
+    std::uint32_t textEnd = 0;    // byte just past the field's text
+    bool quoted = false;
+};
+
+// The field that holds `at`, a byte offset in the same frame Parse answers
+// in (the caller's text, BOM included). A caret at the field's end belongs to
+// that field, and a caret at a delimiter belongs to the field before it, the
+// way the reader counts a field as written. False when `at` is not in a field.
+bool FieldAt(const std::string& utf8Text, char delimiter, std::uint32_t at,
+             FieldRange* out);
 
 struct Table {
     // UTF-8 cell text, every row padded to the widest row.

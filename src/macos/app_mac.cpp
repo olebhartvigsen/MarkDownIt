@@ -437,9 +437,10 @@ void App::HandleTab(bool backwards) {
             SetCaret(tableOffset);
             return;
         }
-        if (!backwards) {
+        if (!backwards && !controller_.InTableDocument()) {
             // Tab from the last cell appends a blank row and puts the
-            // caret in its first cell.
+            // caret in its first cell. A CSV record is not a markdown
+            // row, so a table document stops at its last cell.
             AppendRowToTable();
         }
         // Shift+Tab from the first cell stays where it is.
@@ -642,7 +643,8 @@ void App::Reparse() {
     // which is what the Windows build does too. The user still sees their text.
     if (!ReparseDocument(buffer_.Text(), filePath_,
                          controller_.tableFilters(), controller_.jsonView(),
-                         document_, buffer_.reparseRange())) {
+                         document_, buffer_.reparseRange(),
+                         controller_.fileFormat().tableDelimiter)) {
         return;
     }
     buffer_.ClearReparseRange();
@@ -1123,6 +1125,10 @@ static uint32_t Utf16Length(const std::string& text) {
 
 void App::SetMarkedText(const std::string& utf8) {
     if (!editing_) return;
+    // A CSV cell has no marked text state: the marked bytes would land in the
+    // field without quoting. The input method's commit arrives through
+    // InsertText, which owns the field splice.
+    if (controller_.InTableDocument()) return;
     if (!editor_.HasComposition()) editor_.BeginComposition();
     editor_.SetCompositionText(utf8);
 }
@@ -1164,7 +1170,14 @@ void App::InsertText(const std::string& text) {
 
     // A typed character that would otherwise be markdown syntax is
     // escaped, so the text stays plain text. This is what the Windows
-    // application does as well.
+    // application does as well. A CSV cell is not markdown: its keystroke
+    // goes through the shared field planner, so the markdown escaping never
+    // runs on a field's bytes.
+    if (controller_.InTableDocument()) {
+        // The controller plans the field splice and notifies the change.
+        controller_.InsertTableCellText(filtered);
+        return;
+    }
     const std::string escaped =
         EscapeForInsert(buffer_, sel_.active.offset, filtered,
                         IsOffsetInTable(document_, sel_.active.offset));
@@ -1195,6 +1208,12 @@ void App::DeleteBackward() {
     // 4).
     pendingRunActive_ = false;
     pendingRunSuffixBytes_ = 0;
+    // A CSV cell is edited one field at a time: a selection that crosses a
+    // delimiter is refused, never deleted across cells.
+    if (controller_.InTableDocument()) {
+        controller_.DeleteTableCellText(false);
+        return;
+    }
     if (!sel_.Empty()) {
         editor_.DeleteSelection();
         OnTextChanged();
@@ -1218,6 +1237,12 @@ void App::DeleteForward() {
     // 4).
     pendingRunActive_ = false;
     pendingRunSuffixBytes_ = 0;
+    // The twin of DeleteBackward: one field, no delimiter, no cross cell
+    // selection.
+    if (controller_.InTableDocument()) {
+        controller_.DeleteTableCellText(true);
+        return;
+    }
     if (!sel_.Empty()) {
         editor_.DeleteSelection();
         OnTextChanged();
@@ -1233,6 +1258,9 @@ void App::DeleteForward() {
 
 void App::DeleteWordBackward() {
     if (!editing_) return;
+    // A CSV cell's deletes are field bounded; a word step would run across
+    // the delimiters, so the option-key variant is refused there.
+    if (controller_.InTableDocument()) return;
     // A delete resets the typing run but keeps the pending format: the
     // next characters still get it, without an empty format object
     // left behind (text guide, fed og kursiv ved et tomt caret rule
@@ -1253,6 +1281,7 @@ void App::DeleteWordBackward() {
 
 void App::DeleteWordForward() {
     if (!editing_) return;
+    if (controller_.InTableDocument()) return;
     // A delete resets the typing run but keeps the pending format: the
     // next characters still get it, without an empty format object
     // left behind (text guide, fed og kursiv ved et tomt caret rule
@@ -1279,6 +1308,9 @@ void App::InsertSoftBreak() {
 
 void App::InsertParagraphBreak() {
     if (!editing_) return;
+    // A CSV record ends at a line break: Return is not a paragraph break
+    // there, and markdown paragraph rules must never see a table's bytes.
+    if (controller_.InTableDocument()) return;
     // The shared controller refuses the break the table model has no
     // place for; a refused edit is not a change.
     if (editor_.InsertParagraphBreak(document_)) OnTextChanged();

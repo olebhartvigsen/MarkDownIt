@@ -91,19 +91,38 @@ const commands::CommandId kDiagramKeeps[] = {
     commands::CommandId::ZoomReset,
 };
 
-// A CSV table is read, filtered and copied. Every command that writes to
-// the text stands down, and so does the switch to the mode that would let it.
-TEST(CommandState, ATableDocumentRefusesWhatWouldWriteToIt) {
+// A CSV table's cells are edited one field at a time (plan 2026-11-29,
+// slice 1). The mode switch, the save and the two history steps are live;
+// every command that writes the whole text still stands down.
+TEST(CommandState, ATableDocumentCarriesOnlyTheCellEditCommands) {
     using commands::CommandId;
     commands::Context ctx = Reading();
     ctx.tableDocument = true;
 
-    EXPECT_FALSE(Enabled(CommandId::EditToggle, ctx));
-    EXPECT_FALSE(Enabled(CommandId::Bold, ctx));
-    EXPECT_FALSE(Enabled(CommandId::Heading1, ctx));
-    EXPECT_FALSE(Enabled(CommandId::InsertTable, ctx));
-    EXPECT_FALSE(Enabled(CommandId::AddRowAbove, ctx));
-    // A table has no headings, so there is no outline to show.
+    // The way in, and the way back out: the mode switch acts on the kind now.
+    EXPECT_TRUE(Enabled(CommandId::EditToggle, ctx));
+    // Save waits for edit mode like everywhere else; the mode is where the
+    // history starts, so undo has nothing to do yet.
+    EXPECT_FALSE(Enabled(CommandId::Save, ctx));
+
+    commands::Context editing = Editing();
+    editing.tableDocument = true;
+    EXPECT_TRUE(Enabled(CommandId::EditToggle, editing));
+    EXPECT_TRUE(Enabled(CommandId::Save, editing));
+    editing.canUndo = true;
+    editing.canRedo = true;
+    EXPECT_TRUE(Enabled(CommandId::Undo, editing));
+    EXPECT_TRUE(Enabled(CommandId::Redo, editing));
+
+    // Everything that writes the text as a whole, or means markdown, or is
+    // a markdown table command, keeps the answer it had before the cells.
+    EXPECT_FALSE(Enabled(CommandId::Bold, editing));
+    EXPECT_FALSE(Enabled(CommandId::Heading1, editing));
+    EXPECT_FALSE(Enabled(CommandId::InsertTable, editing));
+    EXPECT_FALSE(Enabled(CommandId::AddRowAbove, editing));
+    EXPECT_FALSE(Enabled(CommandId::Replace, editing));
+    EXPECT_FALSE(Enabled(CommandId::Paste, editing));
+    EXPECT_FALSE(Enabled(CommandId::Cut, editing));
     EXPECT_FALSE(Enabled(CommandId::Outline, ctx));
 
     // Reading a table still works: it is what the document is for.
@@ -113,8 +132,6 @@ TEST(CommandState, ATableDocumentRefusesWhatWouldWriteToIt) {
     // cell. Only displayed text is searched, so a filtered row is not
     // counted (find_table_test.cpp holds the search to that rule).
     EXPECT_TRUE(Enabled(CommandId::Find, ctx));
-    // Replace would write, so the read-only kind refuses it.
-    EXPECT_FALSE(Enabled(CommandId::Replace, ctx));
     // The source view is a view, not a write: it shows the bytes the file
     // holds, which is exactly what a reader of a table may want to check.
     EXPECT_TRUE(Enabled(CommandId::SourceView, ctx));
@@ -124,7 +141,7 @@ TEST(CommandState, ATableDocumentRefusesWhatWouldWriteToIt) {
     EXPECT_TRUE(Enabled(CommandId::Copy, selected));
 
     // The same context with editing off and a table in the caret is not
-    // enough on its own: the kind is what refuses.
+    // enough on its own: the kind is what decides.
     commands::Context markdown = Reading();
     markdown.tableDocument = false;
     markdown.editing = true;

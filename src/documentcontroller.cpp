@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <chrono>
 
+#include "csvdocument.h"
 #include "formatting.h"
 #include "navigation.h"
 #include "tableedit.h"
@@ -847,6 +848,71 @@ void DocumentController::SpliceWithUndo(uint32_t offset, uint32_t length,
     undo_.Push(entry);
 }
 
+void DocumentController::ApplyCellSplice(const csvedit::Splice& splice,
+                                         bool deleting) {
+    const std::string& text = buffer_.Text();
+    std::string removed;
+    if (splice.offset < text.size()) {
+        const std::uint32_t available =
+            static_cast<std::uint32_t>(text.size() - splice.offset);
+        removed = text.substr(splice.offset, (std::min)(splice.length, available));
+    }
+    const Selection before = sel_;
+    buffer_.Splice(splice.offset, splice.length, splice.text);
+    sel_.Collapse({splice.caret});
+    UndoEntry entry{};
+    entry.offset = splice.offset;
+    entry.removed = removed;
+    entry.inserted = splice.text;
+    entry.selBefore = before;
+    entry.selAfter = sel_;
+    entry.timestamp = platform::GetMonotonicMs();
+    // Typing coalesces with the run before it (contiguous splices), and a
+    // backspace run coalesces the way a delete run does. A whole field
+    // rewrite is not contiguous, so it stands as its own step.
+    entry.type = deleting ? EditType::Delete : EditType::Insert;
+    undo_.Push(entry);
+    NotifyDocumentChanged();
+}
+
+bool DocumentController::InsertTableCellText(const std::string& typed) {
+    if (!editing_ || !fileFormat_.isTable) return false;
+    // Slice 1 edits one cell: a selection would have to be deleted and
+    // re-quoted across cells, and that is its own slice.
+    if (!sel_.Empty()) return false;
+    // A short record's padding has no bytes in the file; an edit there would
+    // land in the neighbouring field instead.
+    if (csvdoc::CaretInPaddedCell(document_, sel_.active.offset)) return false;
+    const char delimiter = fileFormat_.tableDelimiter != 0
+                               ? fileFormat_.tableDelimiter
+                               : ',';
+    csvedit::Splice splice;
+    if (!csvedit::Insert(buffer_.Text(), delimiter, sel_.active.offset, typed,
+                         &splice)) {
+        return false;
+    }
+    ApplyCellSplice(splice, false);
+    return true;
+}
+
+bool DocumentController::DeleteTableCellText(bool forward) {
+    if (!editing_ || !fileFormat_.isTable) return false;
+    if (!sel_.Empty()) return false;
+    if (csvdoc::CaretInPaddedCell(document_, sel_.active.offset)) return false;
+    const char delimiter = fileFormat_.tableDelimiter != 0
+                               ? fileFormat_.tableDelimiter
+                               : ',';
+    csvedit::Splice splice;
+    const bool planned =
+        forward ? csvedit::DeleteAfter(buffer_.Text(), delimiter,
+                                      sel_.active.offset, &splice)
+                : csvedit::DeleteBefore(buffer_.Text(), delimiter,
+                                        sel_.active.offset, &splice);
+    if (!planned) return false;
+    ApplyCellSplice(splice, true);
+    return true;
+}
+
 void DocumentController::RecordPendingFormatUndo(
     const Selection& sel, bool beforeBold, bool beforeItalic,
     bool beforeBoldSet, bool beforeItalicSet, bool afterBold,
@@ -881,6 +947,13 @@ void DocumentController::LoadFile(const std::string& raw,
     undo_.Clear();
     sel_.Collapse(CaretPos{0});
     pending_ = PendingFormatState{};
+    // The delimiter the file is read with, kept for the session: every later
+    // parse is handed it as a hint, and so is the edit path. A re-sniff of an
+    // edited file could answer differently and re-split the table under the
+    // reader.
+    if (fileFormat_.isTable) {
+        fileFormat_.tableDelimiter = csvdoc::DelimiterOf(text, pathUtf8);
+    }
     // Another file has other columns: no filter carries over. A reload of the
     // same file keeps the reader's filters, because a reload is still the
     // same table.

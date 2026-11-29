@@ -113,6 +113,11 @@ struct TableCell {
     // contiguity assumption cannot handle.
     std::vector<uint32_t> u16ToSrc;
     std::vector<uint32_t> u16ToSrcEnd;
+    // A grid position the file has no field for: a CSV record shorter than the
+    // widest row is padded to the grid width, and the padding is drawn but is
+    // not text the file holds. The edit path refuses a caret in one, because
+    // there are no bytes to change.
+    bool padded = false;
     // Inline formatting spans (bold, italic, code) within this cell.
     std::vector<CellInlineSpan> inlineSpans;
     std::vector<TableLink> links;

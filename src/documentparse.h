@@ -19,7 +19,8 @@
 // stays on screen, the way both ports already handle it.
 bool ParseDocument(const std::string& utf8, const std::string& pathUtf8,
                    const csvfilter::State& tableFilters,
-                   const jsontree::ViewState& jsonView, Document& out);
+                   const jsontree::ViewState& jsonView, Document& out,
+                   char tableDelimiter = 0);
 
 // The reparse after an edit: the incremental path when the buffer knows which
 // byte range its splices covered, the full parse otherwise.
@@ -35,7 +36,7 @@ bool ParseDocument(const std::string& utf8, const std::string& pathUtf8,
 bool ReparseDocument(const std::string& utf8, const std::string& pathUtf8,
                      const csvfilter::State& tableFilters,
                      const jsontree::ViewState& jsonView, Document& doc,
-                     const ReparseRange& range);
+                     const ReparseRange& range, char tableDelimiter = 0);
 
 // The same parse with no column filtered.
 bool ParseDocument(const std::string& utf8, const std::string& pathUtf8,

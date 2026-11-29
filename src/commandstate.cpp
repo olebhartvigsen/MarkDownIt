@@ -10,6 +10,22 @@ namespace commands {
 
 namespace {
 
+// The commands a CSV cell edit needs: the mode switch, the save, and the two
+// history steps. Everything else that writes the whole text keeps standing
+// down until its own slice. Named here so the command state test asserts this
+// list and not a copy of it.
+bool CellDocumentCommand(CommandId id) {
+    switch (id) {
+    case CommandId::EditToggle:
+    case CommandId::Save:
+    case CommandId::Undo:
+    case CommandId::Redo:
+        return true;
+    default:
+        return false;
+    }
+}
+
 // A row helper keeps the table below one line per command.
 constexpr Requirements Doc(bool editing = false) {
     Requirements r;
@@ -286,14 +302,24 @@ bool Enabled(CommandId id, const Context& ctx) {
     if (req.needsEditing && (ctx.welcome || !ctx.editing)) return false;
     if (req.needsMarkdown && (ctx.diagram || ctx.inCode)) return false;
     if (req.needsJson && !ctx.jsonDocument) return false;
-    if (ctx.tableDocument || ctx.jsonDocument) {
-        // A CSV table is read, and a .json file is viewed the same way:
-        // no editing, no markdown, no table edits, and the mode switch
-        // has no second mode to switch to.
-        if (req.needsEditing || req.needsMarkdown)
-            return false;
+    if (ctx.jsonDocument) {
+        // A .json file is viewed, not edited: no editing, no markdown, no
+        // table edits, and the mode switch has no second mode to switch to.
+        if (req.needsEditing || req.needsMarkdown) return false;
         if (req.needsWritable) return false;
         if (req.table != TableNeed::None) return false;
+    }
+    if (ctx.tableDocument) {
+        // A CSV table's cells are edited one field at a time (plan
+        // 2026-11-29, slice 1). The markdown and the markdown table commands
+        // stay down, and so does every write that acts on the whole text:
+        // only the commands a cell edit needs are live.
+        if (req.needsMarkdown) return false;
+        if (req.table != TableNeed::None) return false;
+        if ((req.needsEditing || req.needsWritable) &&
+            !CellDocumentCommand(id)) {
+            return false;
+        }
     }
     if (req.needsSelection && !ctx.hasSelection) return false;
     if (req.needsQuery && !ctx.findHasQuery) return false;
