@@ -1092,7 +1092,7 @@ they were.
 | `tests/editcontroller_test.cpp` | The CSV delete bodies are cell bounded and remove a doubled quote as one unit. |
 | `tests/inputfilter_test.cpp` | A CSV keystroke is never Markdown escaped. |
 | `tests/find_table_test.cpp` | Find still counts an edited cell's text, and a replacement that would cross a delimiter is refused. |
-| `tests/filewatch_model_test.cpp` | An unsaved CSV or JSON edit plus a disk change asks, as a markdown edit does. |
+| `tests/filewatch_model_test.cpp` | An unsaved CSV or JSON edit plus a disk change asks, as a markdown edit does (`FileWatch.AnUnsavedCsvOrJsonEditAsksLikeAMarkdownEdit`), and a saved one reloads. |
 | `tests/documentcontroller_transcript_test.cpp` (or a controller case in `csvedit_test.cpp`) | The whole chain: load, edit, dirty, undo, save bytes. |
 
 ### 7.2 QA captures that photograph an edit in progress (built)
@@ -1150,6 +1150,14 @@ Landed, each with its own green run on both runners: slices 1 to 5
 safety half of slice 7 (filters cleared on edit, the invalid UTF-8 save
 refusal, the two view references).
 
+Then, after the owner answered the remaining questions on 2026-11-29: the
+decisions recorded with the tests they need (`be6956a`, D6, D7, D9 and the
+shared Return body), the three further rulings (`994bd1d`, D11 to D13), the
+mac source view as a byte editor on the shared route (`f674532`), the two QA
+capture states with their measured counts (`8835c5d`, repaired in `67179c9`
+where the caret sat inside the fence instead of the root object), and the file
+watch row below. Slice 7 is complete.
+
 Decisions taken as the plan recommended: D1 minimal quoting, D2 the line
 ending pass, D3 the pretty body saved after an edit, D4 the parse refusal,
 D5 the filters cleared on edit. D8's recommended answer (a stray Tab cannot
@@ -1173,10 +1181,12 @@ Deliberately left standing:
   assertions, and in `STATES` in `tools/compare_platform_captures.py`; §7.2
   names the counts each one logs. Screenshots exist only in CI, so their pixels
   are proven by the capture job rather than by a portable test.
-- **The file watch row.** `filewatch_model.h`'s policy already answers a CSV
+- **The file watch row is written.** `filewatch_model.h`'s policy answers a CSV
   or JSON edit the way it answers a markdown edit, because the decision reads
-  the buffer's dirty flag and not the file kind. The dedicated
-  `tests/filewatch_model_test.cpp` row the plan asks for is not written.
+  the buffer's dirty flag and not the file kind, and
+  `FileWatch.AnUnsavedCsvOrJsonEditAsksLikeAMarkdownEdit` proves it through a
+  real cell edit and a real value edit: the change asks while the buffer is
+  dirty and reloads once it is saved. The row runs on both runners.
 - **A value kind picker is not wanted (D13).** The add commands write `null` and
   put the caret where the next keystroke names the value: a typed number or
   keyword retypes the literal in one splice, and a container is started from

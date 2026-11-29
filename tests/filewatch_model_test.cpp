@@ -1,5 +1,9 @@
 #include "gtest_lite.h"
+#include "../src/documentcontroller.h"
+#include "../src/documentparse.h"
 #include "../src/filewatch_model.h"
+
+#include <string>
 
 namespace {
 
@@ -103,4 +107,48 @@ TEST(FileWatch, ForgetEndsTheWatch) {
     EXPECT_FALSE(tracker.Watching());
     // An untitled document has no file, so nothing on disk is its news.
     EXPECT_TRUE(tracker.Observe(File(20, 200), true) == watch::Change::None);
+}
+
+TEST(FileWatch, AnUnsavedCsvOrJsonEditAsksLikeAMarkdownEdit) {
+    // The policy reads the buffer's dirty flag, not the file kind, so an
+    // unsaved cell or value edit asks the same question a markdown edit asks:
+    // the disk changed under work that is not saved (plan 2026-11-29, slice 7,
+    // decision D3's neighbour in the watch).
+    DocumentController table;
+    table.LoadFile("a,b\n1,2\n", "sample.csv");
+    ASSERT_TRUE(table.InTableDocument());
+    table.SetEditing(true);
+    table.document() = Document{};
+    ASSERT_TRUE(ParseDocument(table.buffer().Text(), "sample.csv",
+                              csvfilter::State{}, jsontree::ViewState{},
+                              table.document(), ','));
+    table.selection().Collapse(CaretPos{5});
+    ASSERT_TRUE(table.InsertTableCellText("x"));
+    EXPECT_TRUE(table.buffer().Dirty());
+    watch::Tracker tracker;
+    tracker.Remember(File(10, 100));
+    EXPECT_TRUE(tracker.Observe(File(20, 200), table.buffer().Dirty()) ==
+                watch::Change::Ask);
+
+    DocumentController json;
+    json.LoadFile("{\n  \"a\": 1\n}\n", "sample.json");
+    ASSERT_TRUE(json.InJsonDocument());
+    json.SetEditing(true);
+    // The caret on the number's only digit: the shared token planner retypes
+    // it, which is a real edit of a real .json buffer.
+    const std::string body = json.buffer().Text();
+    const std::size_t digit = body.find("1");
+    ASSERT_TRUE(digit != std::string::npos);
+    json.selection().Collapse(CaretPos{static_cast<uint32_t>(digit)});
+    ASSERT_TRUE(json.InsertJsonValueText("2"));
+    EXPECT_TRUE(json.buffer().Dirty());
+    EXPECT_TRUE(tracker.Observe(File(30, 300), json.buffer().Dirty()) ==
+                watch::Change::Ask);
+
+    // Once the edit is saved the same change is a plain reload, which is the
+    // half that must not ask with nothing to lose.
+    json.buffer().ClearDirty();
+    EXPECT_FALSE(json.buffer().Dirty());
+    EXPECT_TRUE(tracker.Observe(File(40, 400), json.buffer().Dirty()) ==
+                watch::Change::Reload);
 }

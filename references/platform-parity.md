@@ -135,8 +135,10 @@ they are recorded here beside the code they govern.
 
 The file watch needs no parity row for the new kinds: the policy in
 `src/filewatch_model.h` reads the buffer's dirty flag and not the file kind, so a
-CSV or JSON edit asks the same question a markdown edit asks, and the shared
-`FileWatch` suite (`tests/filewatch_model_test.cpp`) runs on both runners.
+CSV or JSON edit asks the same question a markdown edit asks. The row that pins
+it, `FileWatch.AnUnsavedCsvOrJsonEditAsksLikeAMarkdownEdit` in
+`tests/filewatch_model_test.cpp`, runs on both runners: an unsaved cell edit and
+an unsaved value edit each ask, and a saved one reloads.
 
 ## Hit targets that exist only on screen
 
