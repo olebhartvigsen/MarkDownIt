@@ -25,7 +25,7 @@ splice, plus the gates that currently refuse the mode.
 | 2. Ranges, truth and undo | decided here |
 | 3. Truth and safety | decided here, D3 and D4 taken as recommended |
 | 4. Interaction and command state | decided here |
-| 5. Slices 1 to 7 | slices 1 to 3 landed, slices 4 to 7 planned |
+| 5. Slices 1 to 7 | slices 1 to 4 landed, slices 5 to 7 planned |
 | 6. Risks and standing decisions | D1 to D5 decided as recommended, D6 to D9 open |
 | 7. Test plan | filled in per landed slice |
 
@@ -51,7 +51,7 @@ splice and one undo entry against the file's own bytes. The record spans are
 **The owner did not answer, so D1 to D5 are decided as the plan's own
 recommendation.** The recommendations this plan makes are now the standing
 answer to each of those five questions; §6.3 records that, question by
-question. D6 to D9 stay open, and nothing in slices 1 to 3 depended on them
+question. D6 to D9 stay open, and nothing in slices 1 to 4 depended on them
 except D8, whose recommended answer (no record from a stray Tab) is what slice
 3 implemented.
 
@@ -185,8 +185,9 @@ widest row, has no bytes in the file: `csv::Parse` pads `rows` and `sources`
 with default `CellSource{0,0,0,0}` rows, so the cell's range is a zero width
 position at offset zero, not a field. Editing it would have to invent a
 delimiter and a field. Slice 1 refuses an edit whose caret is not in a field the
-reader can point at; "add column" (slice 4) is the operation that makes padded
-cells real.
+reader can point at; "add column" (slice 4) is the operation that makes a
+record one field wider at its own end, so a padded cell stays padded until the
+record itself is given the field.
 
 ### 1.2 CSV: quoting on the way in
 
@@ -766,17 +767,43 @@ that the new record is a row with a real `CellSource`; a table geometry check in
 
 ### Slice 4. CSV columns: add and remove
 
-Work: `csvedit::AppendFieldToRecord`, `RemoveFieldFromRecord`, applied to every
-record as one splice over the table span (one undo entry, using
-`RewriteTableSpan`); the new `CsvAddColumn`, `CsvAddColumnLeft`,
-`CsvRemoveColumn` commands; the ragged row rule (§3.2) turns a padded cell into
-a real field when the column is added.
+**Landed in the commit that adds it.** It proves: one field added to every
+record, after or before the caret's column, and one field removed from every
+record that has it, each as one splice over the whole table span and one undo
+entry, with the caret in the new field or where the removed field stood.
 
-Proof: `tests/csvedit_test.cpp` with a ragged file (a 3 column header and a 2
-column record) asserting the padding rule both ways; `csvdocument_test` that the
-column count and the aligns array follow; a golden dump of the table geometry
-does not move (the columns split equally, but there is one more of them, which
-is a deliberate change and recorded as such, not a tolerance change).
+What the build settled, in code:
+
+- `csv::ReadRecords` answers every record with its fields, quotes included.
+  The table carries one padded cell per grid position and a padded cell has no
+  bytes, so a column rewrite cannot read its field boundaries from it; the new
+  reader walks the one existing `Reader` and skips the same leading blank lines
+  `Parse` skips, so both agree on row zero.
+- `csvedit::AddColumn` and `RemoveColumn` take the caret's column from the
+  field the caret is in and rebuild the table's bytes in one pass. A record
+  shorter than the grid grows by one field at its own end and loses a field
+  only when it has the column, so a ragged file stays ragged and no edit pads a
+  short record with a delimiter.
+- Removing the only column is refused, and so is removing column 0 when the
+  first record has one field: that line would go blank, and a blank first line
+  is not a record, so the file would lose a row rather than a field.
+- The three commands are new ids with their own selectors; `needsCellRecord`
+  is the gate and `CsvStructureCommand` names the six writing commands a table
+  document allows.
+
+Work as landed: `csv::Record` and `csv::ReadRecords`; `csvedit::AddColumn` and
+`RemoveColumn`; `DocumentController::AddCsvColumn` and `RemoveCsvColumn` over
+`RewriteTableSpan`; the `CsvAddColumn`, `CsvAddColumnLeft` and
+`CsvRemoveColumn` commands with the full AGENTS.md checklist (a `commands.h`
+row, a ribbon command number 10233 to 10235, a mac selector, a ledger row and
+a requirements row).
+
+Proof: `tests/csvedit_test.cpp` cases for the caret's column, both sides, a
+ragged file both ways, and the refusals, plus a controller case that undoes a
+column in one step; `tests/csvdocument_test.cpp` that the column count and the
+aligns array follow the edit; `tests/commandstate_test.cpp` that the three
+commands are live only in a table document in edit mode with a caret in the
+grid, and that the markdown column commands stay down there.
 
 ### Slice 5. CSV selection, cut, paste, Tab wrap and a multi line cell
 

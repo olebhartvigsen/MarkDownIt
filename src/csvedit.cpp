@@ -1,6 +1,8 @@
 #include "csvedit.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <utility>
 #include <vector>
 
 #include "csv.h"
@@ -227,6 +229,159 @@ bool RemoveRecord(const std::string& utf8Text, char delimiter,
     out->length = record.end - record.start;
     out->text.clear();
     out->caret = record.start;
+    return true;
+}
+
+namespace {
+
+// The record that holds `at`, from a reader's own list: the first whose span
+// contains it, or the last when the caret sits past every ending. -1 when
+// there is no record.
+int RecordHolding(const std::vector<csv::Record>& records, std::uint32_t at) {
+    for (std::size_t i = 0; i < records.size(); ++i) {
+        const csv::RecordSpan& span = records[i].span;
+        if (at >= span.start && at < span.end) return static_cast<int>(i);
+    }
+    if (!records.empty() && at >= records.back().span.start) {
+        return static_cast<int>(records.size() - 1);
+    }
+    return -1;
+}
+
+// The field that holds `at` inside one record. A caret at a field's end, or
+// just before the line ending, still means that field, which is also what
+// csv::FieldAt answers for the typing path.
+int FieldHolding(const std::vector<csv::FieldRange>& fields, std::uint32_t at) {
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        if (at >= fields[i].start && at <= fields[i].end) {
+            return static_cast<int>(i);
+        }
+    }
+    if (fields.empty()) return -1;
+    if (at >= fields.back().end) return static_cast<int>(fields.size() - 1);
+    if (at < fields.front().start) return 0;
+    return -1;
+}
+
+}  // namespace
+
+bool AddColumn(const std::string& utf8Text, char delimiter, std::uint32_t at,
+               bool left, Splice* out) {
+    if (!out) return false;
+    const std::vector<csv::Record> records =
+        csv::ReadRecords(utf8Text, delimiter);
+    if (records.empty()) return false;
+    for (const csv::Record& record : records) {
+        if (record.fields.empty()) return false;
+    }
+    const int index = RecordHolding(records, at);
+    if (index < 0) return false;
+    const int column =
+        FieldHolding(records[static_cast<std::size_t>(index)].fields, at);
+    if (column < 0) return false;
+
+    const std::uint32_t spanStart = records.front().span.start;
+    std::string rebuilt;
+    std::uint32_t caret = spanStart;
+    std::uint32_t cursor = spanStart;
+    for (std::size_t i = 0; i < records.size(); ++i) {
+        const csv::Record& record = records[i];
+        // A short record gains its field at its own end, so no delimiter is
+        // ever added for a column the record never had.
+        std::uint32_t pos = record.fields.back().end;
+        if (static_cast<std::size_t>(column) < record.fields.size()) {
+            pos = left ? record.fields[static_cast<std::size_t>(column)].start
+                       : record.fields[static_cast<std::size_t>(column)].end;
+        }
+        rebuilt.append(utf8Text, cursor, pos - cursor);
+        cursor = pos;
+        const std::uint32_t here =
+            spanStart + static_cast<std::uint32_t>(rebuilt.size());
+        if (i == static_cast<std::size_t>(index)) {
+            // The new field is the bytes between this delimiter and the one
+            // that follows it: a caret there is in the empty field.
+            caret = left ? here : here + 1;
+        }
+        rebuilt.push_back(delimiter);
+    }
+    if (cursor < utf8Text.size()) {
+        rebuilt.append(utf8Text, cursor, utf8Text.size() - cursor);
+    }
+    out->offset = spanStart;
+    out->length = static_cast<std::uint32_t>(utf8Text.size()) - spanStart;
+    out->text = std::move(rebuilt);
+    out->caret = caret;
+    return true;
+}
+
+bool RemoveColumn(const std::string& utf8Text, char delimiter,
+                  std::uint32_t at, Splice* out) {
+    if (!out) return false;
+    const std::vector<csv::Record> records =
+        csv::ReadRecords(utf8Text, delimiter);
+    if (records.empty()) return false;
+    const int index = RecordHolding(records, at);
+    if (index < 0) return false;
+    const int column =
+        FieldHolding(records[static_cast<std::size_t>(index)].fields, at);
+    if (column < 0) return false;
+
+    std::size_t widest = 0;
+    for (const csv::Record& record : records) {
+        widest = (std::max)(widest, record.fields.size());
+    }
+    if (widest <= 1) return false;
+    // A one-field first record would lose its line, and Parse skips a blank
+    // first line: the record would vanish rather than empty out.
+    if (column == 0 && records.front().fields.size() == 1) return false;
+
+    const std::uint32_t spanStart = records.front().span.start;
+    std::string rebuilt;
+    std::uint32_t caret = spanStart;
+    bool caretSet = false;
+    std::uint32_t cursor = spanStart;
+    for (std::size_t i = 0; i < records.size(); ++i) {
+        const csv::Record& record = records[i];
+        if (record.fields.empty()) return false;
+        bool remove = false;
+        std::uint32_t delStart = 0;
+        std::uint32_t delEnd = 0;
+        if (static_cast<std::size_t>(column) < record.fields.size()) {
+            remove = true;
+            if (column > 0) {
+                // The delimiter before the field goes with it.
+                delStart = record.fields[static_cast<std::size_t>(column) - 1].end;
+                delEnd = record.fields[static_cast<std::size_t>(column)].end;
+            } else {
+                // The first field takes the delimiter after it; a record with
+                // one field has none, so only its bytes go.
+                delStart = record.fields[0].start;
+                delEnd = record.fields.size() > 1 ? record.fields[1].start
+                                                  : record.fields[0].end;
+            }
+        }
+        const std::uint32_t stop = remove ? delStart : record.span.end;
+        rebuilt.append(utf8Text, cursor, stop - cursor);
+        const std::uint32_t here =
+            spanStart + static_cast<std::uint32_t>(rebuilt.size());
+        if (i == static_cast<std::size_t>(index) && !caretSet) {
+            // The field after the removed one now begins where it began, and
+            // a short record's caret keeps its place in its own bytes.
+            caret = remove ? here : here + (at - cursor);
+            caretSet = true;
+        }
+        cursor = remove ? delEnd : record.span.end;
+    }
+    if (cursor < utf8Text.size()) {
+        rebuilt.append(utf8Text, cursor, utf8Text.size() - cursor);
+    }
+    if (caret > spanStart + static_cast<std::uint32_t>(rebuilt.size())) {
+        caret = spanStart + static_cast<std::uint32_t>(rebuilt.size());
+    }
+    out->offset = spanStart;
+    out->length = static_cast<std::uint32_t>(utf8Text.size()) - spanStart;
+    out->text = std::move(rebuilt);
+    out->caret = caret;
     return true;
 }
 

@@ -283,6 +283,9 @@ bool OpenExternalUrl(const std::string& url) {
 - (void)csvAddRowAbove:(id)sender;
 - (void)csvAddRowBelow:(id)sender;
 - (void)csvRemoveRow:(id)sender;
+- (void)csvAddColumnLeft:(id)sender;
+- (void)csvAddColumnRight:(id)sender;
+- (void)csvRemoveColumn:(id)sender;
 - (void)addColumnLeft:(id)sender;
 - (void)addColumnRight:(id)sender;
 - (void)removeColumn:(id)sender;
@@ -3168,6 +3171,9 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 - (void)csvAddRowAbove:(id)sender { (void)sender; [self OnCsvAddRow:NO]; }
 - (void)csvAddRowBelow:(id)sender { (void)sender; [self OnCsvAddRow:YES]; }
 - (void)csvRemoveRow:(id)sender { (void)sender; [self OnCsvRemoveRow]; }
+- (void)csvAddColumnLeft:(id)sender { (void)sender; [self OnCsvAddColumn:NO]; }
+- (void)csvAddColumnRight:(id)sender { (void)sender; [self OnCsvAddColumn:YES]; }
+- (void)csvRemoveColumn:(id)sender { (void)sender; [self OnCsvRemoveColumn]; }
 - (void)addColumnLeft:(id)sender { (void)sender; [self OnAddTableColumn:NO]; }
 - (void)addColumnRight:(id)sender { (void)sender; [self OnAddTableColumn:YES]; }
 - (void)removeColumn:(id)sender { (void)sender; [self OnRemoveTableColumn]; }
@@ -4368,6 +4374,16 @@ static const commands::CommandSpec* ToolbarCommand(NSString* identifier) {
 
 - (void)OnCsvRemoveRow {
     app_->CsvRemoveRow();
+    [view_ setNeedsDisplay:YES];
+}
+
+- (void)OnCsvAddColumn:(BOOL)right {
+    app_->CsvAddColumn(right ? true : false);
+    [view_ setNeedsDisplay:YES];
+}
+
+- (void)OnCsvRemoveColumn {
+    app_->CsvRemoveColumn();
     [view_ setNeedsDisplay:YES];
 }
 

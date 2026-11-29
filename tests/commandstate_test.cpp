@@ -132,13 +132,26 @@ TEST(CommandState, ATableDocumentCarriesOnlyTheCellEditCommands) {
     EXPECT_TRUE(Enabled(CommandId::CsvAddRow, editing));
     EXPECT_TRUE(Enabled(CommandId::CsvAddRowAbove, editing));
     EXPECT_TRUE(Enabled(CommandId::CsvRemoveRow, editing));
+    // The CSV column commands share the same gate: a table, the mode, and a
+    // caret in the grid.
+    EXPECT_TRUE(Enabled(CommandId::CsvAddColumn, editing));
+    EXPECT_TRUE(Enabled(CommandId::CsvAddColumnLeft, editing));
+    EXPECT_TRUE(Enabled(CommandId::CsvRemoveColumn, editing));
     // Outside the grid there is no record to act on.
     commands::Context outside = editing;
     outside.inTable = false;
     EXPECT_FALSE(Enabled(CommandId::CsvAddRow, outside));
     EXPECT_FALSE(Enabled(CommandId::CsvRemoveRow, outside));
+    EXPECT_FALSE(Enabled(CommandId::CsvAddColumn, outside));
+    EXPECT_FALSE(Enabled(CommandId::CsvRemoveColumn, outside));
     // A markdown document has rows, but not records.
     EXPECT_FALSE(Enabled(CommandId::CsvAddRow, Editing()));
+    EXPECT_FALSE(Enabled(CommandId::CsvAddColumn, Editing()));
+    EXPECT_FALSE(Enabled(CommandId::CsvRemoveColumn, Editing()));
+    // The markdown column commands stay down in a table document, so the
+    // two sets never answer for each other.
+    EXPECT_FALSE(Enabled(CommandId::AddColumn, editing));
+    EXPECT_FALSE(Enabled(CommandId::RemoveColumn, editing));
 
     // Reading a table still works: it is what the document is for.
     EXPECT_TRUE(Enabled(CommandId::ZoomIn, ctx));

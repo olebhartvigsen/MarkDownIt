@@ -101,6 +101,22 @@ struct Table {
     std::vector<RecordSpan> records;
 };
 
+// One record with every field the reader found in it, quotes and all. A
+// column rewrite needs the field boundaries on every record, which the table
+// does not carry: it keeps one padded cell per grid position, and a padded
+// cell has no bytes. `span` is the record's own byte range, the same one
+// Table::records holds.
+struct Record {
+    RecordSpan span;
+    std::vector<FieldRange> fields;
+};
+
+// Every record of the text with its fields, in file order. The leading blank
+// lines Parse skips are skipped here too, so a record list and the table it
+// feeds agree on what row zero is. An unsupported encoding answers an empty
+// list.
+std::vector<Record> ReadRecords(const std::string& utf8Text, char delimiter);
+
 // The delimiter the first records use: comma, semicolon, tab or bar, taken by
 // how consistent a field count it produces. Comma wins a tie.
 char SniffDelimiter(const std::string& utf8Text);

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <utility>
 
 namespace csv {
 namespace {
@@ -392,6 +393,54 @@ Table Parse(const std::string& utf8Text, char hint) {
 
     table.hasHeader = LooksLikeHeader(table.rows);
     return table;
+}
+
+std::vector<Record> ReadRecords(const std::string& utf8Text, char delimiter) {
+    std::vector<Record> out;
+
+    std::string text = utf8Text;
+    static const unsigned char kUtf8Bom[] = {0xEF, 0xBB, 0xBF};
+    static const unsigned char kUtf16Le[] = {0xFF, 0xFE};
+    static const unsigned char kUtf16Be[] = {0xFE, 0xFF};
+    static const unsigned char kUtf32Le[] = {0xFF, 0xFE, 0x00, 0x00};
+    static const unsigned char kUtf32Be[] = {0x00, 0x00, 0xFE, 0xFF};
+    if (StartsWith(text, kUtf32Le, sizeof(kUtf32Le)) ||
+        StartsWith(text, kUtf32Be, sizeof(kUtf32Be)) ||
+        StartsWith(text, kUtf16Le, sizeof(kUtf16Le)) ||
+        StartsWith(text, kUtf16Be, sizeof(kUtf16Be))) {
+        return out;
+    }
+    std::uint32_t bomBytes = 0;
+    if (StartsWith(text, kUtf8Bom, sizeof(kUtf8Bom))) {
+        text.erase(0, 3);
+        bomBytes = 3;
+    }
+
+    const char used = IsDelimiter(delimiter) ? delimiter : SniffDelimiter(text);
+    Reader reader(text, used);
+    std::vector<Field> fields;
+    while (reader.ReadRecord(&fields)) {
+        // The same leading blank lines Parse skips, so both agree on row zero.
+        if (out.empty() && fields.size() == 1 && fields[0].text.empty()) {
+            continue;
+        }
+        Record record;
+        record.span.start = reader.RecordStart() + bomBytes;
+        record.span.end = reader.RecordEnd() + bomBytes;
+        record.span.lineEnd = reader.RecordLineEnd() + bomBytes;
+        record.span.hasLineEnd = reader.RecordHasLineEnd();
+        for (const Field& field : fields) {
+            FieldRange range;
+            range.start = field.fieldStart + bomBytes;
+            range.end = field.fieldEnd + bomBytes;
+            range.textStart = field.start + bomBytes;
+            range.textEnd = field.end + bomBytes;
+            range.quoted = field.quoted;
+            record.fields.push_back(range);
+        }
+        out.push_back(std::move(record));
+    }
+    return out;
 }
 
 }  // namespace csv

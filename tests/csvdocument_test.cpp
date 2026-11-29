@@ -172,6 +172,38 @@ TEST(CsvDocument, AnUnreadableEncodingIsExplained) {
                 std::string::npos);
 }
 
+TEST(CsvDocument, AColumnAddedToTheFileIsAColumnInTheTable) {
+    // A column operation rewrites every record; the next parse splits the
+    // table into one more column, and the aligns array follows it.
+    DocumentController controller;
+    controller.LoadFile("name,price\nOle,12.5\nAnna,3\n", "prices.csv");
+    controller.SetEditing(true);
+    // The caret inside "price": the new column goes after it.
+    controller.selection().Collapse(CaretPos{6});
+    ASSERT_TRUE(controller.AddCsvColumn(true));
+    EXPECT_EQ(controller.buffer().Text(),
+              std::string("name,price,\nOle,12.5,\nAnna,3,\n"));
+
+    Document doc;
+    ASSERT_TRUE(ParseDocument(controller.buffer().Text(), "prices.csv",
+                              csvfilter::State{}, jsontree::ViewState{}, doc,
+                              ','));
+    ASSERT_EQ(doc.nodes.size(), 1u);
+    const Node& table = doc.nodes[0];
+    ASSERT_EQ(table.rows.size(), 3u);
+    EXPECT_EQ(table.rows[0].cells.size(), 3u);
+    ASSERT_EQ(table.aligns.size(), 3u);
+    EXPECT_EQ(table.aligns[0], ColumnAlign::Left);
+    EXPECT_EQ(table.aligns[1], ColumnAlign::Right);
+    // The new column is empty on every record, so it is text, not numbers.
+    EXPECT_EQ(table.aligns[2], ColumnAlign::Left);
+
+    // And back: the column the caret is in goes, with its header.
+    controller.selection().Collapse(CaretPos{6});
+    ASSERT_TRUE(controller.RemoveCsvColumn());
+    EXPECT_EQ(controller.buffer().Text(), std::string("name,\nOle,\nAnna,\n"));
+}
+
 TEST(CsvDocument, ARecordAddedToTheFileIsARowWithRealCells) {
     // The row commands splice a record into the buffer; the next parse turns
     // it into a row whose cells point at the bytes that now exist.

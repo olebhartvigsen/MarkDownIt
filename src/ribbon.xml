@@ -517,6 +517,48 @@
         <Image Source="icons/table-remove-row_16.png" MinDPI="96"/>
       </Command.SmallImages>
     </Command>
+    <Command Name="cmdCsvAddColumn" Symbol="IDC_CMD_CSV_ADD_COLUMN" Id="10233">
+      <Command.LabelTitle>
+        <String>Add CSV Column Right</String>
+      </Command.LabelTitle>
+      <Command.TooltipTitle>
+        <String>Add CSV Column Right</String>
+      </Command.TooltipTitle>
+      <Command.TooltipDescription>
+        <String>Add an empty field to every record, after the cursor's column</String>
+      </Command.TooltipDescription>
+      <Command.SmallImages>
+        <Image Source="icons/table-add-column_16.png" MinDPI="96"/>
+      </Command.SmallImages>
+    </Command>
+    <Command Name="cmdCsvAddColumnLeft" Symbol="IDC_CMD_CSV_ADD_COLUMN_LEFT" Id="10234">
+      <Command.LabelTitle>
+        <String>Add CSV Column Left</String>
+      </Command.LabelTitle>
+      <Command.TooltipTitle>
+        <String>Add CSV Column Left</String>
+      </Command.TooltipTitle>
+      <Command.TooltipDescription>
+        <String>Add an empty field to every record, before the cursor's column</String>
+      </Command.TooltipDescription>
+      <Command.SmallImages>
+        <Image Source="icons/table-add-column-left_16.png" MinDPI="96"/>
+      </Command.SmallImages>
+    </Command>
+    <Command Name="cmdCsvRemoveColumn" Symbol="IDC_CMD_CSV_REMOVE_COLUMN" Id="10235">
+      <Command.LabelTitle>
+        <String>Remove CSV Column</String>
+      </Command.LabelTitle>
+      <Command.TooltipTitle>
+        <String>Remove CSV Column</String>
+      </Command.TooltipTitle>
+      <Command.TooltipDescription>
+        <String>Remove the cursor's column, with its header, from the current CSV file</String>
+      </Command.TooltipDescription>
+      <Command.SmallImages>
+        <Image Source="icons/table-remove-column_16.png" MinDPI="96"/>
+      </Command.SmallImages>
+    </Command>
     <Command Name="cmdRemoveTable" Symbol="IDC_CMD_REMOVE_TABLE" Id="10216">
       <Command.LabelTitle>
         <String>Delete Table</String>
@@ -1030,6 +1072,9 @@
                 <Button CommandName="cmdCsvAddRow" />
                 <Button CommandName="cmdCsvAddRowAbove" />
                 <Button CommandName="cmdCsvRemoveRow" />
+                <Button CommandName="cmdCsvAddColumn" />
+                <Button CommandName="cmdCsvAddColumnLeft" />
+                <Button CommandName="cmdCsvRemoveColumn" />
               </MenuGroup>
               <MenuGroup>
                 <Button CommandName="cmdAlignLeft" />

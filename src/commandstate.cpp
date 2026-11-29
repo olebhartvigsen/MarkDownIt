@@ -28,14 +28,18 @@ bool CellDocumentCommand(CommandId id) {
     }
 }
 
-// The commands that add or remove a CSV record. They are live in a table
-// document in edit mode, and the markdown row commands they sit beside are
-// not: a record is a line of the file, not pipe syntax.
-bool CsvRecordCommand(CommandId id) {
+// The commands that add or remove a CSV record or a CSV column. They are
+// live in a table document in edit mode, and the markdown row and column
+// commands they sit beside are not: a record is a line of the file and a
+// column is one field per record, not pipe syntax.
+bool CsvStructureCommand(CommandId id) {
     switch (id) {
     case CommandId::CsvAddRow:
     case CommandId::CsvAddRowAbove:
     case CommandId::CsvRemoveRow:
+    case CommandId::CsvAddColumn:
+    case CommandId::CsvAddColumnLeft:
+    case CommandId::CsvRemoveColumn:
         return true;
     default:
         return false;
@@ -303,11 +307,14 @@ const Requirements& RequirementsOf(CommandId id) {
         return kTables[static_cast<size_t>(TableNeed::RemoveColumn)];
     case CommandId::SplitCell:
         return kTables[static_cast<size_t>(TableNeed::SplitCell)];
-    // CSV records. They are not markdown table commands, so they carry no
-    // TableNeed; the needsCellRecord gate answers for them.
+    // CSV records and columns. They are not markdown table commands, so they
+    // carry no TableNeed; the needsCellRecord gate answers for them.
     case CommandId::CsvAddRow:
     case CommandId::CsvAddRowAbove:
     case CommandId::CsvRemoveRow:
+    case CommandId::CsvAddColumn:
+    case CommandId::CsvAddColumnLeft:
+    case CommandId::CsvRemoveColumn:
         return kCsvRecord;
     case CommandId::AlignLeft:
     case CommandId::AlignCenter:
@@ -359,7 +366,7 @@ bool Enabled(CommandId id, const Context& ctx) {
         if (req.needsMarkdown) return false;
         if (req.table != TableNeed::None) return false;
         if ((req.needsEditing || req.needsWritable) &&
-            !CellDocumentCommand(id) && !CsvRecordCommand(id)) {
+            !CellDocumentCommand(id) && !CsvStructureCommand(id)) {
             return false;
         }
     }

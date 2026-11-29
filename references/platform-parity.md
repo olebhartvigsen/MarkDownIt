@@ -162,6 +162,9 @@ ribbon command needs a row here or a row in the next section.
 | cmdAddRowAbove | addRowAbove |
 | cmdCsvAddRow | csvAddRowBelow |
 | cmdCsvAddRowAbove | csvAddRowAbove |
+| cmdCsvAddColumn | csvAddColumnRight |
+| cmdCsvAddColumnLeft | csvAddColumnLeft |
+| cmdCsvRemoveColumn | csvRemoveColumn |
 | cmdCsvRemoveRow | csvRemoveRow |
 | cmdAlignCenter | alignCenter |
 | cmdAlignLeft | alignLeft |

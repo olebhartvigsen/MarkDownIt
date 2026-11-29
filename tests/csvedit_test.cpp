@@ -288,6 +288,103 @@ TEST(CsvEdit, TheControllerAddsAndRemovesARecordAsOneStepEach) {
     EXPECT_FALSE(controller.RemoveCsvRecord());
 }
 
+TEST(CsvEdit, AColumnIsOneFieldPerRecordInOneSplice) {
+    // Every record gains a field, and the splice covers the table's whole
+    // span: one undo entry per column, however many records there are.
+    const std::string text = "a,b\n1,2\n";
+    csvedit::Splice right;
+    ASSERT_TRUE(csvedit::AddColumn(text, ',', 6, false, &right));
+    EXPECT_EQ(Apply(text, right), std::string("a,b,\n1,2,\n"));
+    // The caret lands in the new empty field of the caret's record, which is
+    // the bytes between its delimiter and the line ending.
+    EXPECT_EQ(right.caret, 9u);
+
+    csvedit::Splice left;
+    ASSERT_TRUE(csvedit::AddColumn(text, ',', 6, true, &left));
+    EXPECT_EQ(Apply(text, left), std::string("a,,b\n1,,2\n"));
+    EXPECT_EQ(left.caret, 7u);
+
+    // The whole table is one splice, so the file's bytes before the first
+    // record and after the last one are copied, not rebuilt.
+    EXPECT_EQ(right.offset, 0u);
+    EXPECT_EQ(right.length, text.size());
+}
+
+TEST(CsvEdit, AddingAColumnLeavesARaggedRecordShort) {
+    // A three-field header and a two-field record: the new column is a real
+    // field on the header and one more at the short record's own end, never
+    // padding it out to the grid.
+    const std::string text = "a,b,c\n1,2\n";
+    csvedit::Splice right;
+    ASSERT_TRUE(csvedit::AddColumn(text, ',', 4, false, &right));
+    EXPECT_EQ(Apply(text, right), std::string("a,b,c,\n1,2,\n"));
+    const csv::Table table = csv::Parse(Apply(text, right), ',');
+    ASSERT_EQ(table.rows.size(), 2u);
+    // The grid is four wide, and the short record holds three real fields:
+    // the fourth cell is padding, not bytes the edit invented.
+    EXPECT_EQ(table.rows[0].size(), 4u);
+    ASSERT_EQ(table.sources[1].size(), 4u);
+    EXPECT_TRUE(table.sources[1][2].present);
+    EXPECT_FALSE(table.sources[1][3].present);
+}
+
+TEST(CsvEdit, RemovingAColumnTakesItsFieldAndOneDelimiter) {
+    const std::string text = "a,b,c\n1,2,3\n";
+    csvedit::Splice middle;
+    ASSERT_TRUE(csvedit::RemoveColumn(text, ',', 2, &middle));
+    EXPECT_EQ(Apply(text, middle), std::string("a,c\n1,3\n"));
+    EXPECT_EQ(middle.caret, 1u);
+
+    // The first column takes the delimiter after it.
+    csvedit::Splice first;
+    ASSERT_TRUE(csvedit::RemoveColumn(text, ',', 0, &first));
+    EXPECT_EQ(Apply(text, first), std::string("b,c\n2,3\n"));
+    EXPECT_EQ(first.caret, 0u);
+
+    // A record that does not have the column is left alone rather than
+    // padded: the short record keeps its bytes and its width.
+    const std::string ragged = "a,b,c\n1,2\n";
+    csvedit::Splice tail;
+    ASSERT_TRUE(csvedit::RemoveColumn(ragged, ',', 4, &tail));
+    EXPECT_EQ(Apply(ragged, tail), std::string("a,b\n1,2\n"));
+}
+
+TEST(CsvEdit, AColumnOperationRefusesWhatWouldCorruptTheTable) {
+    csvedit::Splice splice;
+    // The last remaining column is the table itself.
+    EXPECT_FALSE(csvedit::RemoveColumn("a\nb\n", ',', 0, &splice));
+    // A one-field first record would lose its line, and a blank first line
+    // is not a record: the file would lose a row rather than a field.
+    EXPECT_FALSE(csvedit::RemoveColumn("a\nb,c\n", ',', 0, &splice));
+    // A caret that is not in a record has no column.
+    EXPECT_FALSE(csvedit::AddColumn("", ',', 0, false, &splice));
+}
+
+TEST(CsvEdit, TheControllerAddsAndRemovesAColumnAsOneStepEach) {
+    DocumentController controller;
+    controller.LoadFile("a,b\n1,2\n", "sample.csv");
+    controller.SetEditing(true);
+    // The caret in the second field of the second record.
+    controller.selection().Collapse(CaretPos{6});
+    ASSERT_TRUE(controller.AddCsvColumn(true));
+    EXPECT_EQ(controller.buffer().Text(), std::string("a,b,\n1,2,\n"));
+    UndoEntry entry{};
+    ASSERT_TRUE(controller.editor().Undo(&entry));
+    EXPECT_EQ(controller.buffer().Text(), std::string("a,b\n1,2\n"));
+    EXPECT_FALSE(controller.undo().CanUndo());
+
+    // Remove the column the caret is in: the delimiter before it goes too.
+    controller.selection().Collapse(CaretPos{2});
+    ASSERT_TRUE(controller.RemoveCsvColumn());
+    EXPECT_EQ(controller.buffer().Text(), std::string("a\n1\n"));
+    EXPECT_EQ(controller.BytesForSaving(), std::string("a\n1\n"));
+
+    // Read mode is a no-op for both.
+    controller.SetEditing(false);
+    EXPECT_FALSE(controller.AddCsvColumn(true));
+    EXPECT_FALSE(controller.RemoveCsvColumn());
+}
+
 TEST(CsvEdit, TheControllerEditsOneCellAndUndoTakesItBack) {
     DocumentController controller;
     controller.LoadFile("a,b\n1,2\n", "sample.csv");

@@ -72,4 +72,21 @@ bool InsertRecord(const std::string& utf8Text, char delimiter,
 bool RemoveRecord(const std::string& utf8Text, char delimiter,
                   std::uint32_t at, Splice* out);
 
+// A column, for the column commands (plan slice 4). One field is added to
+// every record, or one is removed from every record that has it, as one
+// splice over the whole table span: one undo entry rewrites the table or
+// nothing. The column is the one the caret's field is in; `left` puts the new
+// field before it, otherwise after it.
+//
+// A record shorter than the grid grows by one field at its own end and never
+// by padding, so a ragged file stays ragged by the same amount and a save adds
+// no delimiter to a short record. A removal leaves a short record alone when
+// it does not have the column. Removing a column from a one-field first
+// record is refused: the record's line would become empty, and a blank line at
+// the head of a file is not a record at all.
+bool AddColumn(const std::string& utf8Text, char delimiter, std::uint32_t at,
+               bool left, Splice* out);
+bool RemoveColumn(const std::string& utf8Text, char delimiter,
+                  std::uint32_t at, Splice* out);
+
 }  // namespace csvedit

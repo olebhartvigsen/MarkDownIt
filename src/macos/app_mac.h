@@ -153,6 +153,9 @@ public:
     // A CSV record added above or below the caret's record, or removed.
     void CsvAddRow(bool above);
     void CsvRemoveRow();
+    // A CSV column added to or removed from every record.
+    void CsvAddColumn(bool right);
+    void CsvRemoveColumn();
 
     // Appends a blank row to the table the caret is in, the way Tab
     // from the last cell does.

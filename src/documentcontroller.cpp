@@ -953,6 +953,36 @@ bool DocumentController::RemoveCsvRecord() {
     return true;
 }
 
+// A column is one rewrite of the table's whole span: every record gains or
+// loses a field, and one undo entry takes the table back to what it was.
+bool DocumentController::AddCsvColumn(bool right) {
+    if (!editing_ || !fileFormat_.isTable) return false;
+    const char delimiter = fileFormat_.tableDelimiter != 0
+                               ? fileFormat_.tableDelimiter
+                               : ',';
+    csvedit::Splice splice;
+    if (!csvedit::AddColumn(buffer_.Text(), delimiter, sel_.active.offset,
+                            !right, &splice)) {
+        return false;
+    }
+    RewriteTableSpan(splice.offset, splice.length, splice.text, splice.caret);
+    return true;
+}
+
+bool DocumentController::RemoveCsvColumn() {
+    if (!editing_ || !fileFormat_.isTable) return false;
+    const char delimiter = fileFormat_.tableDelimiter != 0
+                               ? fileFormat_.tableDelimiter
+                               : ',';
+    csvedit::Splice splice;
+    if (!csvedit::RemoveColumn(buffer_.Text(), delimiter, sel_.active.offset,
+                               &splice)) {
+        return false;
+    }
+    RewriteTableSpan(splice.offset, splice.length, splice.text, splice.caret);
+    return true;
+}
+
 bool DocumentController::InsertJsonValueText(const std::string& typed) {
     if (!editing_ || !fileFormat_.isJson) return false;
     // Slice 2 edits one scalar token: a selection would have to be deleted

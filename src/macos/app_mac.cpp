@@ -397,6 +397,16 @@ void App::CsvRemoveRow() {
     controller_.RemoveCsvRecord();
 }
 
+// A CSV column rewrites every record in one splice, so one undo step takes
+// the whole table back.
+void App::CsvAddColumn(bool right) {
+    controller_.AddCsvColumn(right);
+}
+
+void App::CsvRemoveColumn() {
+    controller_.RemoveCsvColumn();
+}
+
 // Adds a column to the left or the right of the caret's column.
 void App::AddTableColumn(bool right) {
     controller_.AddTableColumn(right);

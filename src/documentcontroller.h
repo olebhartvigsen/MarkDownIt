@@ -271,6 +271,10 @@ public:
     // a record.
     bool InsertCsvRecord(bool above);
     bool RemoveCsvRecord();
+    // A column added after (right) or before the caret's column, or removed,
+    // as one splice over the table's span (plan slice 4).
+    bool AddCsvColumn(bool right);
+    bool RemoveCsvColumn();
 
     // The document came from a standalone .json file: a pretty-printed
     // fence shown as a tree, and since plan 2026-11-29 slice 2 edited one

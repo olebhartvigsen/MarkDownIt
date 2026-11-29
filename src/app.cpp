@@ -5973,6 +5973,14 @@ void AppWindow::CsvRemoveRow() {
     controller_.RemoveCsvRecord();
 }
 
+void AppWindow::CsvAddColumn(bool right) {
+    controller_.AddCsvColumn(right);
+}
+
+void AppWindow::CsvRemoveColumn() {
+    controller_.RemoveCsvColumn();
+}
+
 bool AppWindow::AddTableColumn(bool right) {
     return controller_.AddTableColumn(right);
 }

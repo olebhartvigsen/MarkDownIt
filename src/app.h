@@ -195,6 +195,9 @@ public:
     // document is a table and the mode is editing.
     void CsvAddRow(bool above);
     void CsvRemoveRow();
+    // A CSV column added to or removed from every record.
+    void CsvAddColumn(bool right);
+    void CsvRemoveColumn();
     bool AddTableColumn(bool right = true);
     bool RemoveTableColumn();
     // Write an alignment marker into the caret column's delimiter cell.
