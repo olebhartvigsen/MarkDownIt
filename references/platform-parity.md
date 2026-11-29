@@ -117,6 +117,35 @@ itself is built by one function, `caret::Record` in `src/caretrecords.h`, and
 the class fills it in the append pass (`SetCaretRecords` lets a shell hand in
 its own), so the record shape is not a mac spelling either (2026-11-28).
 
+## Hit targets that exist only on screen
+
+One rule governs every target that exists only as pixels drawn from the
+document: a table's column filter button, a JSON fold mark, a link inside a
+diagram. Such a target is live only while the document is the thing on
+screen. `commands::DocumentHitTargetsLive` (`src/commandstate.h`) is that
+rule, and both click paths ask it before they run a document hit test:
+`AppWindow::OnLButtonDown` (`src/app.cpp`) and `-mouseDown:` in
+`src/macos/content_view_mac.mm`. It answers false on the welcome screen,
+which holds no document even when the shell still has one loaded behind it,
+and in the Windows source view, which replaces the rendered page with the
+bytes.
+
+The mac window keeps the buffer when the reader goes home, so a CSV or a
+JSON file stays loaded behind the recent files. Before this rule,
+`-mouseDown:` ran the welcome buttons and cards and then fell through to the
+diagram links, the JSON fold marks and the table filter buttons, so a press
+on an empty part of the home screen could open a filter menu for a table
+that was not drawn. The welcome branch now ends the press, and each target
+it owns asks the same predicate. The Windows branch already returned, and
+its home screen normally clears the buffer, but the QA `welcome-dark` state
+puts the screen over a loaded document, so its fold mark and filter button
+guards ask the predicate too and the rule does not depend on which state
+one shell happens to keep.
+
+A target added to either click path later obeys this rule instead of copying
+its neighbour: if the control is not drawn, the hit test must not run, and
+`DocumentHitTargetsLive` is where that answer is kept.
+
 ## Commands: ribbon to mac menu
 
 Every command the ribbon offers and the selector that carries it out

@@ -10,6 +10,7 @@
 // (AGENTS.md, "Build gotcha").
 #include "platform/seams.h"
 #include "commands.h"
+#include "commandstate.h"
 #include "formatting.h"
 #include "platformservices.h"
 #include "resource.h"
@@ -1912,8 +1913,10 @@ void AppWindow::OnLButtonDown(HWND hwnd, int x, int y) {
     // click on one belongs to the tree: it folds or opens that node and
     // never moves the caret. The document is reparsed from the buffer with
     // the new fold state, so an open Find loses a folded node's matches the
-    // same way it loses a filtered row's.
-    if (controller_.InJsonDocument() && !source_view_) {
+    // same way it loses a filtered row's. The mark is only drawn while the
+    // document is the page on screen (commandstate.h, the one rule).
+    if (commands::DocumentHitTargetsLive(welcome_mode_, source_view_) &&
+        controller_.InJsonDocument()) {
         std::string jsonPath;
         if (renderer_.JsonToggleAt(docX, docY, &jsonPath)) {
             controller_.ToggleJsonNode(jsonPath);
@@ -1925,8 +1928,10 @@ void AppWindow::OnLButtonDown(HWND hwnd, int x, int y) {
 
     // A table document's header carries a filter button per column, and a
     // click on one belongs to the button: it opens the column's menu and
-    // never moves the caret.
-    if (controller_.InTableDocument() && !source_view_) {
+    // never moves the caret. The button is only drawn while the table is
+    // the page on screen, so it asks the same one rule as the fold mark.
+    if (commands::DocumentHitTargetsLive(welcome_mode_, source_view_) &&
+        controller_.InTableDocument()) {
         size_t filterColumn = 0;
         if (renderer_.TableFilterAt(docX, docY, &filterColumn)) {
             ShowTableFilterMenu(filterColumn);
@@ -4867,6 +4872,7 @@ FormatState AppWindow::GetFormatState() const {
 commands::Context AppWindow::CommandContext() {
     commands::Context ctx = commands::FromDocument(controller_);
     ctx.welcome = welcome_mode_;
+    ctx.sourceView = source_view_;
     ctx.findHasQuery = find_bar_.state().HasQuery();
     ctx.canZoomIn = CanZoomIn();
     ctx.canZoomOut = CanZoomOut();

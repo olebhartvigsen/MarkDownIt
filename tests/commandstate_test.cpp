@@ -179,6 +179,44 @@ TEST(CommandState, WelcomeScreenHoldsNoDocument) {
     EXPECT_TRUE(Enabled(commands::CommandId::Help, welcome));
 }
 
+TEST(CommandState, DocumentHitTargetsAreLiveOnlyWhileTheDocumentIsOnScreen) {
+    // A target that exists only as pixels drawn from the document (a
+    // table's column filter button, a JSON fold mark, a link inside a
+    // diagram) is live only while that document is the thing on screen.
+    // This is the decision the two click paths ask before they run a
+    // document hit test: the mac window keeps the buffer when the reader
+    // goes home, so a CSV is still loaded behind the welcome screen and
+    // its filter buttons used to answer a press there.
+    commands::Context ctx = Reading();
+    ctx.tableDocument = true;
+    EXPECT_TRUE(commands::DocumentHitTargetsLive(ctx));
+
+    // Home, with the same table still loaded: the document half of the
+    // context still reports a table, and the filter buttons stand down
+    // because nothing of the table is drawn.
+    ctx.welcome = true;
+    EXPECT_TRUE(ctx.tableDocument);
+    EXPECT_FALSE(commands::DocumentHitTargetsLive(ctx));
+
+    // Home is dismissed with the same document: the buttons come back.
+    ctx.welcome = false;
+    EXPECT_TRUE(commands::DocumentHitTargetsLive(ctx));
+
+    // The JSON fold marks sit on the same path and obey the same rule.
+    ctx.tableDocument = false;
+    ctx.jsonDocument = true;
+    ctx.welcome = true;
+    EXPECT_FALSE(commands::DocumentHitTargetsLive(ctx));
+    ctx.welcome = false;
+    EXPECT_TRUE(commands::DocumentHitTargetsLive(ctx));
+
+    // The Windows source view replaces the rendered page the same way the
+    // welcome screen replaces the document, so a target in it is dead too.
+    EXPECT_FALSE(commands::DocumentHitTargetsLive(false, true));
+    EXPECT_FALSE(commands::DocumentHitTargetsLive(true, false));
+    EXPECT_TRUE(commands::DocumentHitTargetsLive(false, false));
+}
+
 TEST(CommandState, ViewModeKeepsReadingAndCopying) {
     commands::Context ctx = Reading();
     ctx.hasSelection = true;

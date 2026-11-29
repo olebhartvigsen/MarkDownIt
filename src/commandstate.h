@@ -67,6 +67,10 @@ struct Context {
     // only document kind the "Open in JSON Editor Online" command acts
     // on.
     bool jsonDocument = false;
+    // The source view has replaced the rendered page: the same document,
+    // shown as its bytes. Only the Windows shell has one today; the mac
+    // shell leaves it false.
+    bool sourceView = false;
     // The caret sits in a code-like block: a fence, an indented block or
     // a diagram inside a markdown document.
     bool inCode = false;
@@ -127,6 +131,22 @@ const Requirements& RequirementsOf(CommandId id);
 
 // Whether the command can act in this context.
 bool Enabled(CommandId id, const Context& ctx);
+
+// The one rule for a hit target that exists only as pixels drawn from the
+// document: a table's column filter button, a JSON fold mark, a link
+// inside a diagram. Such a target is live only while the document is the
+// thing on screen. The welcome screen holds no document even when the
+// shell still has one loaded behind it (the mac window keeps its buffer
+// when the reader goes home), and the source view replaces the rendered
+// page with the bytes, so in either case the target is not drawn and must
+// not answer a press. Both shells ask this before they run a document hit
+// test, so a target added to that path later has one rule to obey instead
+// of an example to copy.
+bool DocumentHitTargetsLive(const Context& ctx);
+
+// The same rule where a shell has only the two window facts in hand and
+// building a full Context would cost a walk of the document.
+bool DocumentHitTargetsLive(bool welcome, bool sourceView);
 
 // Fills the document half of the context from the shared controller:
 // the mode, the file kind, the caret's code and table context, the

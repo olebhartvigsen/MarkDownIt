@@ -27,6 +27,7 @@
 #include "text_engine_mac.h"
 #include "image_draw_mac.h"
 #include "zoommodel.h"
+#include "commandstate.h"
 
 namespace platform {
 
@@ -1263,9 +1264,45 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
     // A new press starts a new sequence, whatever the last one did.
     gesture_.OnPress();
 
+    // The welcome screen is the page on screen, and it owns every press on
+    // it: the two actions start or open a document, a card opens its file,
+    // and a press anywhere else belongs to no control at all. A document
+    // can still be loaded behind the screen, so the block below must end
+    // the press here instead of falling through to the document's own hit
+    // targets (content_view_mac.mm used to fall through to the table
+    // filter and the JSON fold marks here).
+    const bool welcome = app_ && app_->WelcomeMode();
+    if (welcome) {
+        if (content_->WelcomeOpenAt(static_cast<float>(point.x),
+                                    static_cast<float>(point.y))) {
+            app_->RequestOpenPanel();
+            gesture_.Consume();
+            return;
+        }
+        if (content_->WelcomeNewAt(static_cast<float>(point.x),
+                                   static_cast<float>(point.y))) {
+            app_->RequestNewDocument();
+            gesture_.Consume();
+            return;
+        }
+        const int card = content_->WelcomeCardAt(static_cast<float>(point.x),
+                                                 static_cast<float>(point.y));
+        if (card >= 0) {
+            app_->RequestOpenFile(content_->WelcomePathForCard(card));
+        }
+        gesture_.Consume();
+        return;
+    }
+
+    // Everything below answers a press on the document, so it is live only
+    // while the document is the page on screen (commandstate.h, the one
+    // rule). The same rule guards each target it owns, so a press that
+    // somehow reaches one still finds a dead control when the document is
+    // not drawn.
+
     // A link inside a diagram opens in the browser, like a link in the
     // text. The URL is checked first: a diagram is untrusted input.
-    {
+    if (commands::DocumentHitTargetsLive(welcome, false)) {
         std::string href;
         if (app_ && content_->LinkAt(static_cast<float>(point.x),
                                      static_cast<float>(point.y), &href) &&
@@ -1276,36 +1313,11 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
         }
     }
 
-    // On the welcome screen the two actions start or open a document, and
-    // a card opens its file.
-    if (app_ && app_->WelcomeMode() &&
-        content_->WelcomeOpenAt(static_cast<float>(point.x),
-                                static_cast<float>(point.y))) {
-        app_->RequestOpenPanel();
-        gesture_.Consume();
-        return;
-    }
-    if (app_ && app_->WelcomeMode() &&
-        content_->WelcomeNewAt(static_cast<float>(point.x),
-                               static_cast<float>(point.y))) {
-        app_->RequestNewDocument();
-        gesture_.Consume();
-        return;
-    }
-    if (app_ && app_->WelcomeMode()) {
-        const int card = content_->WelcomeCardAt(static_cast<float>(point.x),
-                                                 static_cast<float>(point.y));
-        if (card >= 0) {
-            app_->RequestOpenFile(content_->WelcomePathForCard(card));
-            gesture_.Consume();
-            return;
-        }
-    }
-
     // A .json tree gives every node that holds children a fold mark, and a
     // press on one folds or opens that node where the reader pressed; the
     // caret stays put, and the page is reparsed with the new fold state.
-    if (app_ && app_->InJsonDocument()) {
+    if (commands::DocumentHitTargetsLive(welcome, false) &&
+        app_ && app_->InJsonDocument()) {
         std::string jsonPath;
         if (content_->JsonToggleAt(static_cast<float>(point.x),
                                    static_cast<float>(point.y), &jsonPath)) {
@@ -1318,7 +1330,8 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
     // A table document's header carries a filter button per column, and a
     // press on one belongs to the button: it opens the column's menu where
     // the reader pressed and never moves the caret.
-    if (app_ && app_->InTableDocument()) {
+    if (commands::DocumentHitTargetsLive(welcome, false) &&
+        app_ && app_->InTableDocument()) {
         size_t column = 0;
         if (content_->TableFilterAt(static_cast<float>(point.x),
                                     static_cast<float>(point.y), &column)) {

@@ -334,6 +334,17 @@ bool Enabled(CommandId id, const Context& ctx) {
     return true;
 }
 
+bool DocumentHitTargetsLive(bool welcome, bool source_view) {
+    // Two ways the document can stop being the thing on screen, and both
+    // mean the same thing for a target drawn from it: not drawn, not
+    // live. Nothing else belongs in this rule.
+    return !welcome && !source_view;
+}
+
+bool DocumentHitTargetsLive(const Context& ctx) {
+    return DocumentHitTargetsLive(ctx.welcome, ctx.sourceView);
+}
+
 Context FromDocument(DocumentController& controller) {
     Context ctx;
     ctx.welcome = false;
