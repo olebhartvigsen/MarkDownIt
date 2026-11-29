@@ -12,6 +12,19 @@ when the code path changed and something exercises it.
 Status: **done** means closed and verified in CI, **in flight** means
 the push is on its way, **pending** means untouched.
 
+**Status (2026-11-29): complete.**
+All five batches landed: the caret model, the table keyboard and paste
+(`03999d3`), the find bar (`2ec6586`), zoom (`9676e98`), the markers and the
+link sheet, the format toggles, the outline pane, and the office and mermaid
+measurement. The two items its "not a macOS gap" note listed were also
+closed later, as the 31 October update records: PDF import
+(`src/office/pdf_import.cpp`, `src/macos/pdf_ocr_mac.mm`) and the read mode
+and edit mode split. Night mode is still unbuilt on both platforms, which
+this plan records as a feature decision, not a port gap.
+
+*Earlier status, as recorded then: the batch notes and the "Update
+2026-10-31" section below are kept unchanged.*
+
 ## What the typography pass already closed
 
 The audits predate the layout and typography parity work

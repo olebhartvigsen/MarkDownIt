@@ -1,7 +1,7 @@
 # macOS spec-gap closure, round two
 
 Written 2026-10-23 after the five re-audits of the reference specs at
-`5eceb6782`. Round one (`.hermes/plans/2026-10-23_004116-macos-spec-gap-closure.md`)
+`5eceb6782`. Round one (`.hermes/plans/completed/2026-10-23_004116-macos-spec-gap-closure.md`)
 closed the caret model, the table keyboard and paste, the find bar,
 zoom, the mark and link sheet, the format toggles, the outline pane,
 the office reports and the mermaid measurement. The re-audits confirm
@@ -12,6 +12,28 @@ Every blocking row below was verified against the code in this tree
 before it was accepted, including the two defects the auditors
 reproduced with compiled probes (the empty-cell caret and the table
 destroyed by Delete at its leading blank line).
+
+**Status (2026-11-29): partial.**
+Landed: every blocking row and batches A through M, with the evidence in the
+Status section below and the visual work in `ce6764f`, `fb727f3`, `7307732`
+and `b37aed5`. The batch A keyboard and clipboard work is `fd9e483`, the
+tables are `03999d3`, and batch H (accessibility, IME, find announcements) is
+`8f10ce6`.
+
+Not landed:
+- RIB-01 (large and small icon tiers) and the Windows side of RIB-02
+  (condensed groups). The plan says both wait on "the two ribbon layout
+  notes", but no file in `references/` carries those ids; only
+  `references/ribbon-menu-guidelines.md` describes the sizing hierarchy. The
+  mac strip's compact and small states did land in batch I.
+
+The rows the plan lists as open on both platforms (merge cells and the other
+table properties, night mode, PDF/A, page setup, the image payload, section
+and field warnings) stay out of this plan's scope and are tracked elsewhere.
+That leaves one open mac-side item, the shared ribbon layout decision.
+
+*Earlier status, as recorded then: the "Status" section and batches K to M
+below are kept unchanged.*
 
 ## Blocking rows
 

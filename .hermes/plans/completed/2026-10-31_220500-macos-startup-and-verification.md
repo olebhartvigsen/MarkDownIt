@@ -3,6 +3,19 @@
 *2026-10-31. The plan that makes "it starts and works on macOS" a
 proved fact instead of a hope.*
 
+**Status (2026-11-29): complete.**
+Every layer is in the tree and in CI: the icns writer fix and the deep bundle
+check (`51423d5`, `tools/macos-icons/make_icns.py`, `check_icns` in
+`tools/check_mac_bundle.py:58`), the launch smoke in the mac job
+(`.github/workflows/build.yml:524`, `tools/macos-smoke/launch_smoke.sh`), the
+accessibility fix (`9d36293`) and the reparse crash fix (`fb41a9a`). The tree
+was green on `41247337901` and the delivery was rebuilt from it, then again
+after `fb41a9a`. The audit rows this plan points at belong to the gap-closure
+plan, not to this one.
+
+*Earlier status, as recorded then: the "What happened" section below is kept
+unchanged.*
+
 ## Why this exists
 
 The app could not be started on the Mac, and its icon was wrong. Both
