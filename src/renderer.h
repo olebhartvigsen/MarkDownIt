@@ -232,6 +232,11 @@ public:
     float MeasureSourceView(const std::string& src, float widthDip,
                             float topOffsetDip);
 
+    // The line numbers the frame's last layout drew. The QA walk logs the
+    // count, the way it logs a Find match count, so a walk that lost the
+    // column fails on a number instead of passing as a quiet frame.
+    uint32_t LineNumbersDrawn() const { return frame_.LineNumbersDrawn(); }
+
     // The colours the window is drawn in. The shell resolves the
     // appearance and hands the matching palette in; the renderer never
     // asks the OS and never builds a palette of its own, so measure and

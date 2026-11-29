@@ -20,6 +20,7 @@
 #include "dom.h"
 #include "layout/document_layout.h"
 #include "layoutcache.h"
+#include "linegutter.h"
 #include "platform/seams.h"
 #include "imagerender.h"
 #include "svgscene.h"
@@ -295,6 +296,11 @@ public:
     // The laid out blocks, which the content view uses for hit testing.
     const std::vector<LaidOutBlock>& blocks() const { return blocks_; }
 
+    // The line numbers the last layout drew, one per source line the
+    // viewer shows. The QA walk logs it so a walk that lost the column
+    // fails on a count instead of passing as a quiet frame.
+    uint32_t LineNumbersDrawn() const { return lineNumbersDrawn_; }
+
     // The document offset at a point, in document coordinates.
     //
     // The point must be on drawn text: a click in the left margin of
@@ -520,8 +526,12 @@ private:
     BitmapHandle ImageHandleFor(const display::Image& item);
 
     // Lays the raw buffer out as one monospaced block whose
-    // map to the source is the identity (find guide 4).
+    // map to the source is the identity (find guide 4), inside the
+    // line-number column every source view carries.
     void LayoutSourceBlocks(float x, float width, float* y);
+
+    // The numbers of the source view's column, above its text.
+    void PaintSourceLineNumbers(float scrollOffset);
 
     // The mermaid layout of a block, with flowcharts laid out again
     // through the diagram text engine and cached by source and zoom,
@@ -765,6 +775,15 @@ private:
     const std::string* sourceText_ = nullptr;
     // Whether the raw source text is what is drawn.
     bool sourceMode_ = false;
+    // The line-number column of the source view, its metrics, and the
+    // marks it draws: one per source line the view shows. Always on, so
+    // the only thing that decides the column is the buffer's line count.
+    linegutter::Metrics sourceGutter_;
+    LayoutMetrics sourceGutterMetrics_{};
+    std::vector<linegutter::Mark> sourceMarks_;
+    // The numbers drawn by the last layout, the QA walk's count: the
+    // source view's column, or the CSV and JSON tables' columns.
+    uint32_t lineNumbersDrawn_ = 0;
 };
 
 }  // namespace platform

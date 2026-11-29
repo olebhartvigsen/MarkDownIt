@@ -1640,6 +1640,97 @@ TEST(DocumentRenderer, SourceModeDrawsTheRawBufferWithEveryByteAddressable) {
     EXPECT_EQ(renderer.blocks()[0].visToSrc.size(), 6u);
 }
 
+// The source view's line numbers, always on. The column sits left of the
+// text, the text starts after it, a press in it lands where a press at
+// the text's own left edge lands, and no selection covers a digit.
+TEST(DocumentRenderer, SourceModeNumbersTheLinesOutsideTheText) {
+    FakeEngine engine;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(BaseMetrics(), BasePalette());
+
+    const std::string source = "alpha\nbeta\ngamma\n";
+    renderer.SetSourceText(&source);
+    renderer.SetSourceMode(true);
+    const Document empty;
+    renderer.Measure(empty, 800.0f);
+
+    ASSERT_EQ(renderer.blocks().size(), 1u);
+    const LaidOutBlock& block = renderer.blocks()[0];
+    // One number per source line, not per display line.
+    EXPECT_EQ(renderer.LineNumbersDrawn(), 3u);
+
+    // The column is measured from the buffer's line count, at the em the
+    // raw text is drawn in, and the text starts after it.
+    LayoutMetrics gutterMetrics = BaseMetrics();
+    // The shell hands no code role size here, so the frame's own base
+    // metric at the zoom is the em, the same rule the raw text follows.
+    gutterMetrics.codeFontSize =
+        BaseMetrics().codeFontSize;
+    const linegutter::Metrics gutter =
+        linegutter::Measure(3, gutterMetrics, &engine, 1.0f);
+    EXPECT_TRUE(gutter.width > 0.0f);
+    EXPECT_NEAR(block.x,
+                BaseMetrics().padX + BaseMetrics().codePad + gutter.width,
+                0.01f);
+
+    // The second line's own top, and the offset its first byte holds.
+    ASSERT_TRUE(block.lines.size() >= 2u);
+    const float lineTop = block.y + block.lines[0].height;
+    const float y = lineTop + block.lines[1].height * 0.5f;
+    const uint32_t atEdge = renderer.HitTestPoint(block.x + 0.5f, y);
+    const uint32_t inGutter = renderer.HitTestPoint(block.x - 3.0f, y);
+    EXPECT_EQ(atEdge, static_cast<uint32_t>(6));
+    // A press in the column is a press left of the text: no caret, so the
+    // shell keeps the Word-like line selection, which names the line's own
+    // source range and never a digit.
+    EXPECT_EQ(inGutter, UINT32_MAX);
+    uint32_t lineStart = 0;
+    uint32_t lineEnd = 0;
+    ASSERT_TRUE(renderer.LineRangeAtPoint(block.x - 3.0f, y, &lineStart,
+                                          &lineEnd));
+    EXPECT_EQ(lineStart, 6u);
+    // The line's own range, its break included or not, and never a digit.
+    EXPECT_TRUE(lineEnd == 10u || lineEnd == 11u);
+
+    // A selection over the whole buffer never reaches into the column.
+    const std::vector<Rect> rects =
+        renderer.SelectionRects(0, static_cast<uint32_t>(source.size()));
+    ASSERT_TRUE(!rects.empty());
+    for (const Rect& rect : rects) {
+        EXPECT_GE(rect.x, block.x - 0.01f);
+    }
+}
+
+// The numbers reach the target, in the column, and nowhere in the text.
+TEST(DocumentRenderer, SourceModePaintsTheNumbersInTheColumn) {
+    FakeEngine engine;
+    RecordingTarget target;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(BaseMetrics(), BasePalette());
+
+    const std::string source = "alpha\nbeta\n";
+    renderer.SetRenderTarget(&target);
+    const float height = renderer.RenderSourceView(source, 800.0f, 0.0f, 0.0f);
+    EXPECT_TRUE(height > 0.0f);
+
+    ASSERT_EQ(renderer.blocks().size(), 1u);
+    const LaidOutBlock& block = renderer.blocks()[0];
+    int numbers = 0;
+    const char* expected[] = {"1", "2"};
+    std::size_t next = 0;
+    for (const RecordingTarget::Text& drawn : target.texts) {
+        if (next < 2 && drawn.text == expected[next]) {
+            // Painted left of the text column, in the muted ink.
+            EXPECT_LT(drawn.x, block.x);
+            ++numbers;
+            ++next;
+        }
+    }
+    EXPECT_EQ(numbers, 2);
+}
+
 // A find jump into a table: the offsets of a cell live in the cell's
 // own rendered map, so the jump's y has to come from the cell's region.
 // Before this the table match had no y at all and the jump went

@@ -352,6 +352,9 @@ float DocumentRenderer::Measure(const Document& doc, float widthDip) {
     blocks_.clear();
     caretRecords_.clear();
     displayList_ = display::DisplayList{};
+    sourceGutter_ = linegutter::Metrics{};
+    sourceMarks_.clear();
+    lineNumbersDrawn_ = 0;
     needsLayout_ = false;
 
     // The engine drops the measurements of the pass before this one, so
@@ -738,6 +741,25 @@ std::vector<TextLine> DocumentRenderer::BreakSourceLines(
 void DocumentRenderer::LayoutSourceBlocks(float x, float width, float* y) {
     if (!sourceText_ || sourceText_->empty()) return;
 
+    const std::string& text = *sourceText_;
+
+    // The line-number column, always on: a source view has no setting to
+    // turn it off, so every source view carries it. The column is measured
+    // once from the buffer's line count, in the same em the raw text is
+    // drawn at, and the text column starts after it.
+    uint32_t maxLine = 1;
+    for (const char c : text) {
+        if (c == '\n') ++maxLine;
+    }
+    LayoutMetrics gutterMetrics = metrics_;
+    gutterMetrics.codeFontSize = CodeRoleSizeDip() / kPtToDip;
+    sourceGutterMetrics_ = gutterMetrics;
+    sourceGutter_ =
+        linegutter::Measure(maxLine, gutterMetrics, engine_, 1.0f);
+    x += sourceGutter_.width;
+    width -= sourceGutter_.width;
+    if (width < 1.0f) width = 1.0f;
+
     // The whole buffer is one block of monospace text, with the line
     // breaks kept inside the run so Core Text breaks the lines: the
     // same shape the code block path measures, and the same rule the
@@ -747,7 +769,6 @@ void DocumentRenderer::LayoutSourceBlocks(float x, float width, float* y) {
     block.kind = BlockKind::Paragraph;
     block.x = x;
     block.width = width;
-    const std::string& text = *sourceText_;
 
     GlyphRun run;
     run.text = text;
@@ -789,9 +810,33 @@ void DocumentRenderer::LayoutSourceBlocks(float x, float width, float* y) {
     layout::AppendCodeMapping(text, 0, &block.visToSrc, &block.visToSrcEnd);
 
     block.y = *y;
+    // One number per source line the view draws, at the line's own top:
+    // a source line wrapped at the column keeps the number of its first
+    // display line and none for the rest.
+    sourceMarks_ =
+        linegutter::MarksForSourceLines(text, block.lines, block.visToSrc);
+    for (linegutter::Mark& mark : sourceMarks_) mark.top += block.y;
+    lineNumbersDrawn_ = static_cast<uint32_t>(sourceMarks_.size());
     *y += block.height;
     blocks_.push_back(std::move(block));
     AppendCaretRecords(blocks_.back());
+}
+
+// The numbers of the source view's column, right aligned in it and level
+// with the line they name. They are painted, never laid out as blocks:
+// they have no source bytes, so the caret, the selection and Find cannot
+// reach them.
+void DocumentRenderer::PaintSourceLineNumbers(float scrollOffset) {
+    if (sourceMarks_.empty() || sourceGutter_.width <= 0.0f) return;
+    display::DisplayList numbers;
+    linegutter::Append(sourceGutter_, sourceMarks_, sourceGutterMetrics_,
+                       palette_, engine_, &numbers);
+    if (numbers.items.empty()) return;
+    // The column sits at the content column's left edge, which the text's
+    // own x already carries, and scrolls with the page exactly as the
+    // glyphs beside it do.
+    platform::OffsetTarget shifted(target_, originX_, -scrollOffset);
+    display::Play(numbers, &shifted);
 }
 
 void DocumentRenderer::AppendBlockFromLaid(const Document& doc,
@@ -1200,6 +1245,10 @@ void DocumentRenderer::Render(const Document& doc, float scrollOffset,
             layout::PaintTextLines(*target_, block.lines, TextX(block),
                                    TextTop(block) - scrollOffset);
         }
+        // The line numbers go down after the words, in the column left of
+        // them. They are not text the page owns, so they are painted here
+        // and never enter the replay, the selection or the caret records.
+        PaintSourceLineNumbers(scrollOffset);
         return;
     }
 

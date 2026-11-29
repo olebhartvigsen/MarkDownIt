@@ -43,6 +43,37 @@ TEST(LineGutter, TheColumnWidensByOneDigitAtTen) {
     EXPECT_EQ(none.width, 0.0f);
 }
 
+// The numbers are drawn per source line, and a line wrapped at the
+// column carries its number once, on the display line it starts on.
+TEST(LineGutter, ASourceLineIsNumberedOnceEvenWhenItWraps) {
+    const std::string source = "one\n longer line\n\nlast\n";
+    std::vector<platform::TextLine> lines;
+    const char* drawn[] = {"one\n", " longer ", "line\n", "\n", "last\n"};
+    for (const char* text : drawn) {
+        platform::TextLine line;
+        platform::GlyphRun run;
+        run.text = text;
+        run.font.size = 16.0f;
+        line.runs.push_back(run);
+        line.height = 20.0f;
+        lines.push_back(std::move(line));
+    }
+
+    // No map: the source view's drawn text is the buffer, so the byte
+    // index is the source offset.
+    const std::vector<linegutter::Mark> marks =
+        linegutter::MarksForSourceLines(source, lines, {});
+    ASSERT_EQ(marks.size(), static_cast<std::size_t>(4));
+    const uint32_t expected[] = {1, 2, 3, 4};
+    // The wrapped continuation takes its own row, so line 3's number sits
+    // two rows down, not one.
+    const float tops[] = {0.0f, 20.0f, 60.0f, 80.0f};
+    for (std::size_t i = 0; i < marks.size(); ++i) {
+        EXPECT_EQ(marks[i].line, expected[i]);
+        EXPECT_NEAR(marks[i].top, tops[i], 0.001f);
+    }
+}
+
 // The numbers drawn are the marks the viewer handed in, in order: a
 // filtered or folded document keeps the source lines it had, and never
 // renumbers what survives.

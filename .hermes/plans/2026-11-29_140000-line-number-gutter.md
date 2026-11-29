@@ -12,8 +12,28 @@ serves all three, so both ports draw the same numbers in the same place.
   draw it through the same display list. The json-tree and json-find QA
   states photograph it on both ports, so the column is proven in the
   walk without a new state.
-- Not wired yet: the source view (both ports), the CSV table. The steps
-  below are the work left, with the rules already decided.
+- Wired: the source view (`src/document_renderer.cpp`, the one frame both
+  ports draw through), always on with no setting. `linegutter::
+  MarksForSourceLines` numbers each source line once, on the display line
+  it begins on. The text column starts after the column and wraps at the
+  narrowed width.
+- Not wired yet: the CSV table. The step below is the work left, with the
+  rules already decided.
+
+## Pixels and layout entries that moved, and why
+
+The source view's text column narrows by the gutter width, so every QA
+state that shows a source view moves on both ports. These are the
+recorded changes, not tolerance changes:
+
+- QA captures: the `source` state on both ports, and the mac
+  `keys-source` state. The text of the whole frame shifts right by the
+  column width and the wrap width shrinks by the same amount. The crop
+  rectangle each state logs is unchanged; the content inside it moved.
+- Layout dump (`tests/layout-golden/layout-golden.json`): unchanged. The
+  dump walks markdown documents in the rendered view, and the source view
+  is not one of its cases.
+- No tolerance in the capture comparison was touched.
 
 ## The component
 

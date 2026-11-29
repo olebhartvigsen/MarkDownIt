@@ -47,6 +47,48 @@ Metrics Measure(uint32_t maxLine, const LayoutMetrics& metrics,
     return gutter;
 }
 
+std::vector<Mark> MarksForSourceLines(
+    const std::string& source, const std::vector<platform::TextLine>& lines,
+    const std::vector<uint32_t>& visToSrc) {
+    std::vector<Mark> marks;
+    size_t drawn = 0;      // bytes the display lines above have drawn
+    uint32_t scanned = 0;  // source bytes counted into lineNo
+    uint32_t lineNo = 1;
+    float top = 0.0f;
+    for (const platform::TextLine& line : lines) {
+        const size_t here = drawn;
+        for (const platform::GlyphRun& run : line.runs) {
+            drawn += run.text.size();
+        }
+        // The source byte this display line starts at, through the block's
+        // own map when it covers the position.
+        const uint32_t at =
+            here < visToSrc.size() ? visToSrc[here]
+                                   : static_cast<uint32_t>(here);
+        if (at > scanned && at <= source.size()) {
+            for (uint32_t i = scanned; i < at; ++i) {
+                if (source[i] == '\n') ++lineNo;
+            }
+            scanned = at;
+        }
+        // A display line begins a source line when the byte before it is a
+        // break. A wrapped continuation does not, so it draws no second
+        // number for one line.
+        const bool startsLine =
+            at <= source.size() &&
+            (at == 0 || (at > 0 && source[at - 1] == '\n'));
+        if (startsLine && at < source.size()) {
+            Mark mark;
+            mark.line = lineNo;
+            mark.top = top;
+            mark.height = line.height;
+            marks.push_back(mark);
+        }
+        top += line.height;
+    }
+    return marks;
+}
+
 void Append(const Metrics& gutter, const std::vector<Mark>& marks,
             const LayoutMetrics& metrics, const Palette& palette,
             platform::TextEngine* engine, display::DisplayList* list) {
