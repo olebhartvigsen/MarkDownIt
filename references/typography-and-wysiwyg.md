@@ -38,7 +38,7 @@ Sources, for judgement calls:
 
 | Area | Windows | macOS |
 | --- | --- | --- |
-| Page renderer | `src/renderer.cpp`, Direct2D and DirectWrite | `src/document_renderer.cpp` through the Core Graphics and Core Text adapters |
+| Page renderer | `src/document_renderer.cpp`, the one body, through the Direct2D and DirectWrite adapters | the same body through the Core Graphics and Core Text adapters |
 | Font request | Segoe UI, Cascadia Mono, semibold body face for headings | the same names, mapped onto the system faces, with semibold expressed as its own family name |
 | Appearance | fixed light palette | semantic colours, so light and dark follow the system |
 | Measure | four content-width modes with a cap | the column follows the window, with side padding |

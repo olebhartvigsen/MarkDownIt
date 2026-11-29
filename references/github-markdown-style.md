@@ -198,8 +198,8 @@ palette cannot do.
 
 - `src/theme.h`: `BaseMetrics()` and `BasePalette()`.
 - `src/blockspacing.h`: the margin collapse.
-- `src/renderer.cpp`: Windows layout and paint.
-- `src/document_renderer.cpp`: the shared frame and paint.
+- `src/document_renderer.cpp`: the one frame body, layout and paint on both ports.
+- `src/renderer.cpp`: the Windows shell around it, the clip and the target hand off.
 - `tests/document_renderer_test.cpp`: the geometry tests, including the heading
   rule, the 4px break, the code card and the table grid.
 

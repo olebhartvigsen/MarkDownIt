@@ -61,7 +61,7 @@ or the oracle changes.
 | `src/mermaid/layout.cpp` | Shared pipeline and deterministic entry point |
 | `src/mermaid/layout_measure.cpp` | Callback-based measurement entry point |
 | `src/mermaid/measure_dwrite.cpp` | Windows DirectWrite measurement bridge |
-| `src/renderer.cpp` | Direct2D rendering and the live layout cache |
+| `src/renderer.cpp` | the Windows shell's Mermaid entry calls and the live layout cache |
 | `tools/mermaid-oracle/` | JavaScript oracle harness |
 | `tests/mermaid/` | Fixtures, goldens, and C++ tests |
 

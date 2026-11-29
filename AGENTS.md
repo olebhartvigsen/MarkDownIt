@@ -115,9 +115,10 @@ The document goes through the same steps on both platforms:
    the surface replay order and the caret queries over the display list,
    and the mac targets compile it. The shells own what is native: the
    target, scrolling, the image fetch and the platform services.
-   `src/renderer.cpp` is the Windows shell and still keeps its own Direct2D
-   frame until it adopts the shared one. A renderer shell does not own
-   measuring or block placement.
+   `src/renderer.cpp` is the Windows shell around it: the clip below the
+   ribbon, the caller's top offset, the target hand off, the pinned header
+   band and the caret cache. It owns no drawing body of its own; the frame
+   body is `src/document_renderer.cpp` on both ports.
 
 Rules that follow from this:
 
@@ -250,11 +251,11 @@ one, look for a part you can move into shared code.
 
 - App shells: `src/app.cpp` against `src/macos/app_mac.cpp` and
   `main_mac.mm`.
-- Renderer shells: `renderer.cpp` is the Windows shell and still owns its own
-  Direct2D frame; the mac frame is the shared `src/document_renderer.cpp`
+- Renderer shells: none. `src/document_renderer.cpp` is the one frame body
+  both shells call, and `src/renderer.cpp` is the Windows shell around it
   (plan 2.2, slice 10). All five Mermaid kinds, the flowchart included, paint
   through `src/mermaid/painter.cpp` on both ports (slice 6). Do not fork the
-  document renderer back into a mac file.
+  document renderer back into a platform file.
 - Chrome, settings, clipboard, find bar and outline pane widgets.
 
 Open migration steps and the reasoning behind them are in
@@ -296,7 +297,7 @@ Open migration steps and the reasoning behind them are in
 |---------------|---------------|
 | `src/main.cpp`, `app.*` | entry point and `AppWindow` (the Win32 shell) |
 | `src/ribbon.*`, `ribbon.xml`, `resource.h` | the ribbon |
-| `src/renderer.*` | Direct2D renderer shell and the Windows side of the paint path |
+| `src/renderer.*` | the Windows shell: the frame hand off, the print layout, the SVG reader the print sizes ask for, and the shell's image size cache |
 | `src/windows/` | `DWriteEngine`, `D2DTarget` (the seam adapters) |
 | `src/textlayout_dwrite.cpp` | the DirectWrite text layout |
 | `src/svgdoc.*` | the DirectWrite SVG scene |
