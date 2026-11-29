@@ -110,7 +110,11 @@ public:
     // mutating command in read mode is a no-op, never a mode
     // switch, the rule both ports already enforced (word processor
     // guide, read-only documents).
-    void SetEditing(bool on) { editing_ = on; }
+    // Entering edit mode on a table clears its column filters (decision
+    // D5): a filter chooses which rows exist, an edit chooses bytes, and an
+    // edited cell that no longer matched its own filter would vanish under
+    // the caret mid keystroke. A fold is view state only and stays.
+    void SetEditing(bool on);
     bool IsEditing() const { return editing_; }
 
     // Family 6: the file side. LoadFile takes the bytes of a file (or

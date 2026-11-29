@@ -1,8 +1,9 @@
 # JSON file viewing
 
-A standalone `.json` file opens as a read-only tree, pretty-printed and
-syntax coloured, the same stance `.csv` takes (`references/csv-view.md`):
-"visning" means a viewer, not an editor.
+A standalone `.json` file opens as a pretty-printed, syntax coloured tree,
+and since plan 2026-11-29 it is editable where it is read: one token or one
+container at a time, each as a byte splice into the same buffer
+(`references/csv-view.md` takes the same stance for CSV).
 
 ## Reading
 
@@ -75,12 +76,51 @@ byte of the fence's text is still covered by exactly one run, in order,
 so a non-json fence (including a `.csv` table's own code paths) is
 untouched.
 
-## Read-only
+## Editing
 
-A `.json` document follows the same gate `InTableDocument()` already
-follows for CSV (`commandstate.h`'s `jsonDocument` context flag): the
-writing commands, the markdown formatting and the table edits all stand
-down. There is no second mode to switch to.
+A `.json` document is gated by `commandstate.h`'s `jsonDocument` context
+flag, the same way a CSV is gated by `tableDocument`. It allows the edit
+switch, Save, Undo, Redo, and the commands its kind owns: the scalar token
+edit, the two member commands, the two element commands and the rename. The
+markdown writing commands, the markdown table edits and Replace all stand
+down. There is no second mode, and every write is a splice into the pretty
+body inside the fence.
+
+- **A scalar.** `jsonedit::Insert` / `DeleteBefore` / `DeleteAfter` replace
+  bytes of one string, number or literal. A string keeps its quotes and its
+  escapes; a number and a literal are validated as typed, so `12a` is
+  refused, and a typed value at the token's first byte retypes it in one
+  splice.
+- **A key.** A key is a token like a value: a caret inside its quotes takes a
+  typed character and a backspace, one undo entry each, and the saved file
+  carries the new name. The two rules that make the scalar safe apply here
+  too: the planned body is re-parsed before it is returned, and a rename that
+  would give two members of one object the same name is refused, because the
+  tree would draw two rows with one path. `JsonRenameKey` starts a rename by
+  emptying the key in one splice, so the new name is typed in one run.
+- **A member or an element.** Added after the last one of the container the
+  caret is in, or the only child of an empty container, which opens onto two
+  lines. The new value starts as `null`; a new member puts the caret in its
+  empty key, so one keystroke names it, and a new element puts the caret on
+  the value, where a typed number or keyword names it. Removal takes the line
+  and the comma that keeps the remaining list valid, and the only child
+  leaves an empty container on one line. `jsonedit::ContainerAt` is the
+  addressing: it walks the tokens and answers the innermost object or array,
+  children before their parent.
+- **Folds.** A fold is a path in `jsontree::ViewState`, so a scalar edit
+  keeps every one of them. A removed member's path is pruned, and a renamed
+  key's path dies with the old name, which leaves the new one open.
+
+Two saves are refused, and both answer with the reason the shared controller
+produces:
+
+- **A body that does not parse.** `DocumentController::CanSave` runs
+  `jsonedit::Validate` and returns the parser's own sentence, line and column
+  included (decision D4). The page has already fallen back to the raw fence,
+  so the reader can see and repair the bytes; the window stays open.
+- **A body that parses but is not the pretty shape.** This one is not a
+  refusal: the view shows the fence and the bytes are still the reader's
+  (decision D3).
 
 ## Open in JSON Editor Online
 

@@ -25,8 +25,8 @@ splice, plus the gates that currently refuse the mode.
 | 2. Ranges, truth and undo | decided here |
 | 3. Truth and safety | decided here, D3 and D4 taken as recommended |
 | 4. Interaction and command state | decided here |
-| 5. Slices 1 to 7 | slices 1 to 5 landed, slices 6 to 7 planned |
-| 6. Risks and standing decisions | D1 to D5 decided as recommended, D6 to D9 open |
+| 5. Slices 1 to 7 | slices 1 to 6 and the safety half of 7 landed, the QA states stand |
+| 6. Risks and standing decisions | D1 to D5 decided and built, D6 to D9 open, D10 decided by the owner |
 | 7. Test plan | filled in per landed slice |
 
 Slice 1 landed in `f53a5b2`: a .csv cell takes a typed character and a
@@ -47,6 +47,25 @@ splice and one undo entry against the file's own bytes. The record spans are
 `csv::Table::records`, the bodies are `csvedit::InsertRecord` and
 `csvedit::RemoveRecord`, and the commands are `CsvAddRow`, `CsvAddRowAbove` and
 `CsvRemoveRow`.
+
+Slice 6 landed in `1175a49`: a JSON member or element is added to or removed
+from the container the caret is in, and a key is renamed, each as one splice,
+one undo entry, and the fold paths an edit orphans are pruned. The module is
+`src/jsonedit.*`, the controller bodies are `AddJsonMember`,
+`RemoveJsonMember`, `AddJsonElement`, `RemoveJsonElement` and
+`BeginJsonRename`, and the commands are `JsonAddMember`, `JsonRemoveMember`,
+`JsonAddElement`, `JsonRemoveElement` and `JsonRenameKey`.
+
+Slice 6b landed in `05e3202`, on the owner's instruction after seeing slice 6:
+a bare, unquoted object key is accepted (decision D10), and a key edit is
+pinned as a first class edit under the scalar rules, duplicate-name renames
+included.
+
+The safety half of slice 7 landed with it: entering edit mode on a table
+clears its column filters (D5), a table whose bytes are not valid UTF-8 is
+refused at the save with its reason, and `references/csv-view.md` and
+`references/json-view.md` describe the editable documents. The two QA capture
+states (`csv-edit`, `json-edit`) are not built; see section 8.
 
 **The owner did not answer, so D1 to D5 are decided as the plan's own
 recommendation.** The recommendations this plan makes are now the standing
@@ -930,7 +949,8 @@ as the option this plan recommended, and recorded here as the standing answer:
 | D2 Byte identity on save | A mixed-ending CSV may be normalised to CRLF on the first save | `EncodeFileText`'s line ending pass, as before |
 | D3 JSON save shape | The pretty body is saved after an edit | `DocumentController::BytesForSaving` passes `edited` to `EncodeFileText`, which compacts only while the buffer still equals what was loaded |
 | D4 Invalid JSON at save | Refused with the parser's own error, line and column | `DocumentController::CanSave` calls `jsonedit::Validate`; `AppWindow::DoSave` and the mac save methods ask it before writing |
-| D5 Filters while editing a CSV | The column filters are cleared when edit mode is entered | Still open in code: it lands with slice 7 |
+| D5 Filters while editing a CSV | The column filters are cleared when edit mode is entered | `DocumentController::SetEditing`, with a controller test in `tests/csvedit_test.cpp` |
+| D10 Bare JSON keys | An identifier key may be unquoted and is quoted on the way in | `json::Parse`'s `ParseBareKey`, slice 6b (`05e3202`) |
 
 D6, D7, D8 and D9 are still open, except that slice 3 shipped D8's recommended
 answer (Tab at the last cell stops, so a stray Tab cannot grow a file).
@@ -951,8 +971,9 @@ answer (Tab at the last cell stops, so a stray Tab cannot grow a file).
   this.
 - **D5. Filters while editing a CSV. Decided: the column filters are cleared
   when edit mode is entered.** Keeping them would let an edited row vanish
-  mid keystroke. Not built yet: it lands with slice 7, and until then a filter
-  left in place still hides the rows it hid.
+  mid keystroke. Built in `SetEditing`; the table is rebuilt on the same
+  handler every command body ends with, so the rows come back before a caret
+  can land in one.
 - **D6. The source view escape hatch.** Is the editable source view part of the
   promise on both ports? If yes, the mac needs one (a ledgered difference
   today).
@@ -1047,3 +1068,44 @@ holds that line.
 - **Printing.** A CSV prints its table and a .json its tree; an edit must not
   change the page model. `references/printing.md` and the print QA states are
   the guard.
+
+---
+
+## 8. Final state
+
+Landed, each with its own green run on both runners: slices 1 to 5
+(`f53a5b2`, `1061bce`, `d0f7f1d`, `4d7ef3b`, `95e4989`, `d8bf166`), slice 6
+(`1175a49`), the owner's key and bare-key requirements (`05e3202`), and the
+safety half of slice 7 (filters cleared on edit, the invalid UTF-8 save
+refusal, the two view references).
+
+Decisions taken as the plan recommended: D1 minimal quoting, D2 the line
+ending pass, D3 the pretty body saved after an edit, D4 the parse refusal,
+D5 the filters cleared on edit. D8's recommended answer (a stray Tab cannot
+grow a file) shipped in slice 3. D10 was decided by the owner and is built.
+
+Deliberately left standing:
+
+- **The two QA capture states.** `csv-edit` and `json-edit` are not built, so
+  the pixels of an edit in progress have no frame of their own. The plan's
+  §7.2 names all four places they must be added to: the Windows state
+  dispatch in `src/app.cpp`, the mac walk in `src/macos/app_mac.cpp` and its
+  smoke script, `STATES` in `tools/compare_platform_captures.py`, and the
+  capture fixture table in the QA doc. Screenshots exist only in CI, so this
+  is the one piece that cannot be proven from a portable test.
+- **The file watch row.** `filewatch_model.h`'s policy already answers a CSV
+  or JSON edit the way it answers a markdown edit, because the decision reads
+  the buffer's dirty flag and not the file kind. The dedicated
+  `tests/filewatch_model_test.cpp` row the plan asks for is not written.
+- **A value kind picker.** The add commands write `null` and put the caret
+  where the next keystroke names the value: a typed number or keyword retypes
+  the literal in one splice. A native picker for string, object and array is
+  not built, so a new container or string value starts from the source view
+  instead. The planner can take a kind without changing shape when that UI is
+  wanted.
+- **Enter in a CSV cell** (D7) still refuses, so a quoted newline can only
+  arrive by paste.
+- **The source view escape hatch on the mac** (D6) is still a ledgered
+  difference.
+- **Sorted member placement** (D9) stays as the plan recommended: a new member
+  goes after the last one.

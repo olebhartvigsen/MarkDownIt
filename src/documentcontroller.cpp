@@ -28,6 +28,7 @@
 #include "navigation.h"
 #include "tableedit.h"
 #include "platformservices.h"
+#include "textenc.h"
 
 // The undo clock of the shared code. It lives in the controller
 // itself, not in the app halves, because the controller compiles into
@@ -879,6 +880,18 @@ void DocumentController::ApplyTextSplice(std::uint32_t offset,
     NotifyDocumentChanged();
 }
 
+void DocumentController::SetEditing(bool on) {
+    const bool wasEditing = editing_;
+    editing_ = on;
+    if (on && !wasEditing && fileFormat_.isTable && tableFilters_.Any()) {
+        // The document is a filtered view of the file, so the table has to
+        // be rebuilt for the rows to come back. The handler is the port's
+        // reparse and redraw, the same one every command body ends with.
+        tableFilters_.ClearAll();
+        NotifyDocumentChanged();
+    }
+}
+
 bool DocumentController::InsertTableCellText(const std::string& typed) {
     if (!editing_ || !fileFormat_.isTable) return false;
     // Slice 1 edits one cell: a selection would have to be deleted and
@@ -1180,7 +1193,21 @@ void DocumentController::PruneJsonFolds() {
 
 bool DocumentController::CanSave(std::string* reason) const {
     if (reason) reason->clear();
-    if (!fileFormat_.isJson) return true;
+    if (!fileFormat_.isJson) {
+        // A table whose bytes are not UTF-8 cannot be written back honestly:
+        // an edit would splice UTF-8 into a single byte encoding and change
+        // the meaning of every byte around it (plan 2026-11-29, section 3.2).
+        // Reading such a file still works, so the refusal is at the save.
+        if (fileFormat_.isTable && !textenc::IsUtf8(buffer_.Text())) {
+            if (reason) {
+                *reason =
+                    "the file is not valid UTF-8, so a save would corrupt "
+                    "its other bytes";
+            }
+            return false;
+        }
+        return true;
+    }
     return jsonedit::Validate(buffer_.Text(), reason);
 }
 

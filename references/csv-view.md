@@ -6,9 +6,13 @@ drawn by the table layout and the table painters that markdown already uses.
 Nothing about the page is new: the same window, the same title, the same
 file watch, the same scroll, the same home screen card.
 
-The file is a viewer. No markdown formatting, no table editing, no saving.
-A spreadsheet is a spreadsheet program's job; reading one that arrived next
-to a folder of markdown files is this app's job.
+Since plan 2026-11-29 the file is editable where it is read: cells, records
+and columns are byte splices into the file's own text, one undo entry and one
+planned edit at a time (see "Editing" below). The table is still drawn from
+the file's bytes rather than from a grid model, and no markdown formatting or
+table syntax applies. A spreadsheet is a spreadsheet program's job; editing a
+cell in the file that arrived next to a folder of markdown files is this
+app's job too.
 
 ## Why the same engine
 
@@ -231,20 +235,51 @@ The fixed face is what makes a column of figures readable down one edge: the
 digits sit at the same x whatever the value, so a wrong order of magnitude
 is visible without reading the number.
 
-## Read only, and what that greys
+## Editing
 
 `FileFormat::isTable` marks the document, `DocumentController::InTableDocument`
 answers it, and `commands::Context::tableDocument` carries it to the one
-command state both ports read. In a table document:
+command state both ports read. A table document allows exactly the commands
+its kind owns: the edit switch, Save, Undo, Redo, Cut and Paste, and the six
+CSV record and column commands (`CsvAddRow`, `CsvAddRowAbove`,
+`CsvRemoveRow`, `CsvAddColumn`, `CsvAddColumnLeft`, `CsvRemoveColumn`). The
+markdown formatting, the markdown table commands and Replace stay down.
 
-- Editing commands, markdown formatting, table edits and the edit switch are
-  off (the switch has no second mode to switch to).
-- Find is off: a match has to be drawn where the text is, and a table paints
-  its own cells. The column filters are the search a table has.
-- Source view stays on: it shows the bytes the file holds, which is exactly
-  what a reader checking a quoting bug wants.
-- Zoom, the outline rule (a table has no headings), the title, the watch and
-  the home screen card all behave as they do for any document.
+What each operation is in bytes:
+
+- A cell edit rewrites the field the caret is in. Ordinary typing inside a
+  quoted field is a plain insertion; anything that needs quoting rewrites the
+  whole field through `csvedit::QuoteField`. A field the file quoted stays
+  quoted, and a bare field stays bare until its text needs quotes.
+- Backspace and Delete are cell bounded and remove a doubled quote as the two
+  bytes it is. Enter is refused, so a record cannot gain a line break from a
+  keystroke (decision D7 is still open).
+- A selection inside one field is deleted or cut as one splice; a selection
+  that crosses a delimiter is refused, because that is a record edit and not
+  a field edit. A pasted block becomes one record per line, quoted per field.
+- A record is added above or below the caret's record or removed with the
+  line ending that ends it; a column is one field added to or removed from
+  every record in one splice.
+
+Two rules keep the edit honest:
+
+- **The filters go when edit mode is entered** (decision D5). A filter
+  chooses which rows exist and an edit chooses bytes; an edited cell that no
+  longer matched its own filter would vanish under the caret mid keystroke.
+  `DocumentController::SetEditing` clears them and asks the port to rebuild
+  the table, which is the same "Showing all rows" state the filter notice
+  already describes.
+- **A file that is not valid UTF-8 is refused at the save.** A single byte
+  encoding such as Latin-1 still reads (bad bytes become U+FFFD), but writing
+  UTF-8 back would change the meaning of every byte around it, so
+  `DocumentController::CanSave` answers no with the reason "the file is not
+  valid UTF-8, so a save would corrupt its other bytes" and both shells keep
+  the window open. The check is `textenc::IsUtf8`.
+
+Source view stays on: it shows the bytes the file holds, which is exactly
+what a reader checking a quoting bug wants. Zoom, the outline rule (a table
+has no headings), the title, the watch and the home screen card all behave as
+they do for any document.
 
 A file opens in reading mode, and opening a table while the window was
 editing another document leaves it in reading mode.

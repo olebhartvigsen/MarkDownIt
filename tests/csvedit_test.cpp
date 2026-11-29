@@ -510,3 +510,52 @@ TEST(CsvEdit, TheControllerRefusesATypedByteInReadMode) {
     EXPECT_FALSE(controller.InsertTableCellText(""));
     EXPECT_EQ(controller.buffer().Text(), std::string("a,b\n1,2\n"));
 }
+
+// ---------------------------------------------------------------------------
+// Slice 7: the filters go when edit mode is entered (D5), and a file that is
+// not UTF-8 is refused at the save.
+// ---------------------------------------------------------------------------
+
+TEST(CsvEdit, EnteringEditModeClearsTheColumnFilters) {
+    DocumentController controller;
+    controller.LoadFile("a,b\n1,2\n3,4\n", "sample.csv");
+    ASSERT_TRUE(controller.InTableDocument());
+    controller.SetTableFilter(0, "1");
+    EXPECT_TRUE(controller.tableFilters().Any());
+
+    // A filter chooses which rows exist; an edit chooses bytes, so the rows
+    // come back before the caret can land in one (decision D5).
+    controller.SetEditing(true);
+    EXPECT_FALSE(controller.tableFilters().Any());
+
+    // Leaving and re-entering changes nothing, and a filter set again while
+    // already in edit mode stays until the next entry.
+    controller.SetTableFilter(1, "4");
+    controller.SetEditing(false);
+    EXPECT_TRUE(controller.tableFilters().Any());
+    controller.SetEditing(true);
+    EXPECT_FALSE(controller.tableFilters().Any());
+}
+
+TEST(CsvEdit, ASaveOfAFileThatIsNotValidUtf8IsRefused) {
+    DocumentController controller;
+    // A Latin-1 byte (0xE9 for e-acute) is not UTF-8: reading substitutes a
+    // replacement character, and writing UTF-8 back would change the meaning
+    // of every byte around it.
+    controller.LoadFile("a,b\n1,caf\xE9\n", "latin1.csv");
+    ASSERT_TRUE(controller.InTableDocument());
+    std::string reason;
+    EXPECT_FALSE(controller.CanSave(&reason));
+    EXPECT_NE(reason.find("UTF-8"), std::string::npos);
+    // The window keeps the edit intact: the buffer still holds the bytes.
+    EXPECT_FALSE(controller.buffer().Text().empty());
+
+    // A UTF-8 table, and every non-table kind, saves as before.
+    DocumentController ok;
+    ok.LoadFile("a,b\n1,caf\xC3\xA9\n", "utf8.csv");
+    EXPECT_TRUE(ok.CanSave(&reason));
+    EXPECT_TRUE(reason.empty());
+    DocumentController markdown;
+    markdown.LoadFile("# caf\xE9\n", "notes.md");
+    EXPECT_TRUE(markdown.CanSave(&reason));
+}

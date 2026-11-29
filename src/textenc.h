@@ -180,4 +180,47 @@ inline std::u16string Utf8ToUtf16(const std::string& text) {
     return out;
 }
 
+
+// Whether every byte run is a well formed UTF-8 sequence: the shortest form
+// for its code point, no surrogate, nothing past U+10FFFF, no truncated tail.
+// A single byte encoding such as Latin-1 is not UTF-8, and a CSV in one can
+// be read (bad bytes become U+FFFD) but must never be edited, because a
+// UTF-8 splice would change the meaning of every byte around it (plan
+// 2026-11-29, section 3.2).
+inline bool IsUtf8(const std::string& text) {
+    std::size_t i = 0;
+    while (i < text.size()) {
+        const unsigned char c = static_cast<unsigned char>(text[i]);
+        std::size_t width = 0;
+        uint32_t cp = 0;
+        if (c < 0x80) {
+            ++i;
+            continue;
+        } else if (c >= 0xC2 && c <= 0xDF) {
+            width = 2;
+            cp = c & 0x1F;
+        } else if (c >= 0xE0 && c <= 0xEF) {
+            width = 3;
+            cp = c & 0x0F;
+        } else if (c >= 0xF0 && c <= 0xF4) {
+            width = 4;
+            cp = c & 0x07;
+        } else {
+            return false;
+        }
+        if (i + width > text.size()) return false;
+        for (std::size_t k = 1; k < width; ++k) {
+            const unsigned char cc = static_cast<unsigned char>(text[i + k]);
+            if ((cc & 0xC0) != 0x80) return false;
+            cp = (cp << 6) | (cc & 0x3F);
+        }
+        if (width == 3 && cp < 0x800) return false;       // overlong
+        if (width == 4 && cp < 0x10000) return false;      // overlong
+        if (cp > 0x10FFFF) return false;
+        if (cp >= 0xD800 && cp <= 0xDFFF) return false;    // surrogate
+        i += width;
+    }
+    return true;
+}
+
 }  // namespace textenc
