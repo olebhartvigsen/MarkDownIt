@@ -223,6 +223,8 @@ LaidBlock LayoutCodeBlock(const LayoutCtx& ctx, const Node& node,
                           uint32_t nodeIndex, float* y);
 LaidBlock LayoutTableBlock(const LayoutCtx& ctx, const Node& node,
                           uint32_t nodeIndex, float* y);
+LaidBlock LayoutJsonRow(const LayoutCtx& ctx, const Node& node,
+                        uint32_t nodeIndex, float* y);
 LaidBlock LayoutSvgBlock(const LayoutCtx& ctx, const Node& node,
                          uint32_t nodeIndex, float* y);
 LaidBlock LayoutMermaidBlock(const LayoutCtx& ctx, const Node& node,

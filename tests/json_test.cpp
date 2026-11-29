@@ -2,8 +2,11 @@
 // (plan: .hermes/plans/2026-11-16_140000-json-viewer-support.md).
 
 #include "json.h"
+#include "documentfile.h"
+#include "jsontree.h"
 #include "gtest_lite.h"
 
+#include <set>
 #include <string>
 #include <vector>
 
@@ -170,4 +173,56 @@ TEST(Json, TokenizeColorsKeysStringsNumbersAndLiteralsDistinctly) {
     EXPECT_TRUE(sawString);
     EXPECT_TRUE(sawNumber);
     EXPECT_TRUE(sawLiteral);
+}
+
+// The tree the view draws: one row per value, each row's bytes exactly
+// the file's bytes, the fence and the indentation left out.
+TEST(JsonTree, OneRowPerValueWithItsOwnBytes) {
+    const std::string buffer =
+        DecodeFileText("{\"a\":{\"b\":[1,2]},\"c\":true}", "d.json",
+                       nullptr);
+    const jsontree::Tree tree = jsontree::Scan(buffer);
+    ASSERT_TRUE(tree.ok);
+    ASSERT_EQ(tree.rows.size(), static_cast<std::size_t>(6));
+    EXPECT_EQ(tree.rows[0].path, std::string());
+    EXPECT_EQ(tree.rows[1].path, std::string("/a"));
+    EXPECT_EQ(tree.rows[2].path, std::string("/a/b"));
+    EXPECT_EQ(tree.rows[3].path, std::string("/a/b[0]"));
+    EXPECT_EQ(tree.rows[4].path, std::string("/a/b[1]"));
+    EXPECT_EQ(tree.rows[5].path, std::string("/c"));
+    for (const jsontree::Row& row : tree.rows) {
+        ASSERT_TRUE(row.end > row.start);
+        // The indentation is layout, so a row never starts on a space,
+        // and no row draws a fence marker.
+        EXPECT_TRUE(buffer[row.start] != ' ');
+        EXPECT_EQ(buffer.substr(row.start, row.end - row.start)
+                      .find("```"), std::string::npos);
+    }
+    EXPECT_TRUE(tree.rows[0].canCollapse);
+    EXPECT_FALSE(tree.rows[3].canCollapse);
+}
+
+// A folded container keeps its own row and loses every row under it, so
+// a collapsed subtree is not in the list Find counts over.
+TEST(JsonTree, AFoldedNodeHidesItsSubtree) {
+    const std::string buffer = DecodeFileText(
+        "{\"a\":{\"b\":[1,2]},\"c\":true}", "d.json", nullptr);
+    const jsontree::Tree tree = jsontree::Scan(buffer);
+    ASSERT_TRUE(tree.ok);
+    std::set<std::string> folded{"/a"};
+    const std::vector<jsontree::Row> visible =
+        jsontree::VisibleRows(tree, folded);
+    ASSERT_EQ(visible.size(), static_cast<std::size_t>(3));
+    EXPECT_EQ(visible[0].path, std::string());
+    EXPECT_EQ(visible[1].path, std::string("/a"));
+    EXPECT_EQ(visible[2].path, std::string("/c"));
+}
+
+// A malformed file is not a tree: the scanner declines and the caller
+// keeps drawing the fence, so the syntax error stays on screen.
+TEST(JsonTree, AMalformedBodyIsDeclined) {
+    const std::string buffer = DecodeFileText("{\"a\": }", "d.json",
+                                              nullptr);
+    const jsontree::Tree tree = jsontree::Scan(buffer);
+    EXPECT_FALSE(tree.ok);
 }

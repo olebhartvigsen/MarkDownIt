@@ -156,6 +156,32 @@ inline void AppendCodeMapping(const std::string& code,
     FinishMapping(contentOffset, visToSrc, visToSrcEnd);
 }
 
+// The visible-to-source map of a .json tree row: its spans are the
+// file's own bytes in order, so the map walks each span from its own
+// start and never leaves the row. The indentation and the fence markers
+// are not spans, so they are not mapped and Find cannot reach them.
+inline void AppendJsonMapping(const std::vector<JsonSpan>& spans,
+                              std::vector<uint32_t>* visToSrc,
+                              std::vector<uint32_t>* visToSrcEnd) {
+    for (const JsonSpan& span : spans) {
+        uint32_t srcByte = span.srcOffset;
+        for (size_t i = 0; i < span.text.size();) {
+            const size_t len = Utf8CharLen(span.text, i);
+            for (size_t k = 0; k < len; ++k) {
+                visToSrc->push_back(srcByte);
+                visToSrcEnd->push_back(srcByte +
+                                       static_cast<uint32_t>(len));
+            }
+            srcByte += static_cast<uint32_t>(len);
+            i += len;
+        }
+    }
+    if (!visToSrcEnd->empty()) {
+        visToSrc->push_back(visToSrcEnd->back());
+        visToSrcEnd->push_back(visToSrcEnd->back());
+    }
+}
+
 // The visible byte offset of a source position. Returns false when the
 // block does not draw the position at all.
 inline bool VisibleAtSource(const std::vector<uint32_t>& visToSrc,

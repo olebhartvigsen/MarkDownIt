@@ -893,6 +893,12 @@ void DocumentRenderer::AppendBlockFromLaid(const Document& doc,
                                         &block.visToSrcEnd);
             break;
 
+        case BlockKind::JsonRow:
+            // A tree row draws its own source bytes, span by span.
+            layout::AppendJsonMapping(node.jsonSpans, &block.visToSrc,
+                                     &block.visToSrcEnd);
+            break;
+
         case BlockKind::CodeBlock: {
             // The fence's text lives in raw; the inline children are
             // empty for a code block.

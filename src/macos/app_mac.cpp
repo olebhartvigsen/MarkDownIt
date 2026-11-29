@@ -629,8 +629,8 @@ void App::Reparse() {
     // answers; a failure leaves the previous document in place either way,
     // which is what the Windows build does too. The user still sees their text.
     if (!ReparseDocument(buffer_.Text(), filePath_,
-                         controller_.tableFilters(), document_,
-                         buffer_.reparseRange())) {
+                         controller_.tableFilters(), controller_.jsonView(),
+                         document_, buffer_.reparseRange())) {
         return;
     }
     buffer_.ClearReparseRange();

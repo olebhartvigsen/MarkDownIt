@@ -1400,7 +1400,7 @@ void AppWindow::OnReparseTimer() {
     // macOS app takes the same path with the same buffer knowledge; the shells
     // do not each own a copy of the policy.
     ReparseDocument(buffer_.Text(), ImeWideToUtf8(file_path_),
-                    controller_.tableFilters(), doc_,
+                    controller_.tableFilters(), controller_.jsonView(), doc_,
                     buffer_.reparseRange());
     buffer_.ClearReparseRange();
     layout_cache_.Clear();
@@ -2737,7 +2737,8 @@ void AppWindow::LoadDocumentText(const std::string& raw, const std::wstring& pat
     renderer_.SetStandaloneSvg(controller_.fileFormat().isSvg);
 
     doc_ = Document{};
-    ParseDocument(utf8, ImeWideToUtf8(path), controller_.tableFilters(), doc_);
+    ParseDocument(utf8, ImeWideToUtf8(path), controller_.tableFilters(),
+                  controller_.jsonView(), doc_);
     file_path_ = path;
     // A relative image or SVG path in this document resolves against
     // the directory that holds it, not the process's working directory.
@@ -2822,7 +2823,7 @@ void AppWindow::Reload() {
     float savedY = scrollY_;
     doc_ = Document{};
     ParseDocument(utf8, ImeWideToUtf8(file_path_), controller_.tableFilters(),
-                  doc_);
+                  controller_.jsonView(), doc_);
     // The buffer pointer may have been reallocated; stale layouts, SVG
     // documents and decoded bitmaps are all bound to the old content.
     layout_cache_.Clear();

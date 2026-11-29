@@ -217,7 +217,8 @@ DocumentLayout LayoutDocument(const LayoutInput& in) {
             node.block == BlockKind::MermaidPie ||
             node.block == BlockKind::MermaidSequence ||
             node.block == BlockKind::MermaidGantt ||
-            node.block == BlockKind::MermaidState;
+            node.block == BlockKind::MermaidState ||
+            node.block == BlockKind::JsonRow;
         if (!owned) {
             havePrev = true;
             prev = node.block;
@@ -268,6 +269,9 @@ DocumentLayout LayoutDocument(const LayoutInput& in) {
                 break;
             case BlockKind::Table:
                 block = LayoutTableBlock(ctx, node, i, &curY);
+                break;
+            case BlockKind::JsonRow:
+                block = LayoutJsonRow(ctx, node, i, &curY);
                 break;
             default:
                 break;

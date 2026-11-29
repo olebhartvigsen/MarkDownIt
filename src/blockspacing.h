@@ -36,5 +36,12 @@ inline float GapForTransition(BlockKind prev, BlockKind cur,
     if (cur == BlockKind::List && prev == BlockKind::List) {
         return m.listItemGap;
     }
+    // The rows of a .json tree are one stack of lines with no air
+    // between them; the tree takes the paragraph gap where it meets
+    // something else (a notice under it, prose above it).
+    if (cur == BlockKind::JsonRow && prev == BlockKind::JsonRow) return 0.0f;
+    if (cur == BlockKind::JsonRow || prev == BlockKind::JsonRow) {
+        return m.paraGap;
+    }
     return std::max(BlockBottomMargin(prev, m), BlockTopMargin(cur, m));
 }

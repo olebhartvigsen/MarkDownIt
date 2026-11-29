@@ -1,8 +1,8 @@
 # JSON file viewing
 
-A standalone `.json` file opens as a read-only, pretty-printed,
-syntax-highlighted document, the same stance `.csv` takes
-(`references/csv-view.md`): "visning" means a viewer, not an editor.
+A standalone `.json` file opens as a read-only tree, pretty-printed and
+syntax coloured, the same stance `.csv` takes (`references/csv-view.md`):
+"visning" means a viewer, not an editor.
 
 ## Reading
 
@@ -27,9 +27,17 @@ parsed tree and wraps it in a synthetic fence, the same pattern `.mmd` and
 ```
 ````
 
-A malformed file falls back to its raw bytes inside the fence, so the
-viewer never hides what is actually on disk. A file the user already wraps
-in a `json` fence by hand keeps that fence untouched (`jsonWrapped`).
+The buffer keeps that fence, because the clipboard, the JSON Editor Online
+hand-off and the round-trip to disk all read the buffer. What the page
+draws is a second reading of the same bytes: `src/jsontree.*` finds the
+fence body and walks it into one row per value, and `src/jsondocument.*`
+turns the rows the reader can see into `BlockKind::JsonRow` nodes, each
+carrying the exact file bytes it draws. `src/layout/json_tree_layout.cpp`
+places them: an indent per depth, a disclosure mark in the gutter, the
+four fence colours, and no card and no fence on screen. A malformed file
+falls back to its raw bytes inside the fence, so the viewer never hides
+what is actually on disk. A file the user already wraps in a `json` fence
+by hand keeps that fence untouched (`jsonWrapped`).
 
 On save, an untouched buffer round-trips to its original compact form
 (`json::Compact`), not the pretty-printed view: the file on disk is not

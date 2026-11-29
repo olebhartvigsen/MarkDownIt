@@ -32,6 +32,7 @@ enum class BlockKind {
     MermaidSequence,  // fenced ```mermaid `sequenceDiagram` block, laid out at parse time
     MermaidGantt,     // fenced ```mermaid `gantt` block, laid out at parse time
     MermaidState,     // fenced ```mermaid `stateDiagram` block, laid out at parse time
+    JsonRow,          // one row of a .json document's tree, laid out at parse time
 };
 
 // Inline-level elements (within a block's children)
@@ -61,6 +62,21 @@ struct InlineBlock {
     bool            strike = false;   // ~~strikethrough~~
     uint32_t        srcOffset = 0;   // byte offset into the UTF-8 source
     uint32_t        srcLength = 0;   // byte length of this span
+};
+
+// The ink of one span of a JSON row: the same four colours a ```json
+// fence gives a key, a string, a number and a literal, plus the plain
+// ink punctuation and whitespace use.
+enum class JsonInk : uint8_t { Punct, Key, String, Number, Literal };
+
+// One drawn span of a JSON row, in source order. `text` is the exact
+// bytes at srcOffset for srcLength, so the row's drawn text and the
+// file's bytes cannot drift.
+struct JsonSpan {
+    std::string text;
+    uint32_t    srcOffset = 0;
+    uint32_t    srcLength = 0;
+    JsonInk     ink = JsonInk::Punct;
 };
 
 // Inline formatting span within a table cell.
@@ -152,6 +168,16 @@ struct Node {
     std::shared_ptr<mermaid::LaidOutSequence>  mermaid_seq;     // populated when block == MermaidSequence
     std::shared_ptr<mermaid::LaidOutGantt>     mermaid_gantt;   // populated when block == MermaidGantt
     std::shared_ptr<mermaid::LaidOutState>     mermaid_state;   // populated when block == MermaidState
+    // A JSON row (block == JsonRow): the spans it draws, its place in
+    // the value tree, and whether the reader can fold it. The path is
+    // the identity the fold state is keyed by (jsontree.h); a row the
+    // reader has folded is still drawn, one line, with its children
+    // gone from the document entirely.
+    std::vector<JsonSpan>     jsonSpans;
+    std::string               jsonPath;
+    int                       jsonDepth = 0;
+    bool                      jsonCanCollapse = false;
+    bool                      jsonCollapsed = false;
 };
 
 // The full parsed document: a flat list of blocks plus an optional title
@@ -182,6 +208,7 @@ inline bool IsCodeLikeBlock(BlockKind kind) {
     case BlockKind::MermaidSequence:
     case BlockKind::MermaidGantt:
     case BlockKind::MermaidState:
+    case BlockKind::JsonRow:
         return true;
     default:
         return false;

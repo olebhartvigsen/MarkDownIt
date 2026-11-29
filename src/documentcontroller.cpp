@@ -885,6 +885,7 @@ void DocumentController::LoadFile(const std::string& raw,
     // same file keeps the reader's filters, because a reload is still the
     // same table.
     if (!fileFormat_.isTable) tableFilters_.ClearAll();
+    if (!fileFormat_.isJson) jsonView_.Clear();
 }
 
 std::string DocumentController::BytesForSaving() const {

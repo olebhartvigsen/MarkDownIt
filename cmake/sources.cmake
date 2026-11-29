@@ -25,6 +25,8 @@ set(MARKDOWNIT_CORE_SOURCES
     src/csvfilter.cpp
     src/csvdocument.cpp
     src/json.cpp
+    src/jsontree.cpp
+    src/jsondocument.cpp
     src/imagepath.cpp
     src/documentparse.cpp
     src/textbuffer.cpp
@@ -35,6 +37,7 @@ set(MARKDOWNIT_CORE_SOURCES
     src/layout/list_layout.cpp
     src/layout/code_layout.cpp
     src/layout/table_layout.cpp
+    src/layout/json_tree_layout.cpp
     src/layout/range_highlights.cpp
     src/layout/block_overlays.cpp
     src/layout/chips.cpp

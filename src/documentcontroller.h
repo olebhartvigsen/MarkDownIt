@@ -45,6 +45,7 @@
 
 #include "caret.h"
 #include "csvfilter.h"
+#include "jsontree.h"
 #include "documentfile.h"
 #include "dom.h"
 #include "editcontroller.h"
@@ -271,6 +272,11 @@ public:
     }
     void ClearTableFilters() { tableFilters_.ClearAll(); }
 
+    // The fold state of the open .json document's tree. A view fact, not a
+    // document fact: nothing is written to disk, and the paths survive a
+    // reparse because they name values, not block indices.
+    const jsontree::ViewState& jsonView() const { return jsonView_; }
+
     bool CaretInTable() const;
 
     // What the table commands can do at the caret. The ribbon greys
@@ -348,6 +354,10 @@ private:
     // The filters on the open table's columns. Empty for every other kind of
     // document, and cleared when another file is loaded.
     csvfilter::State tableFilters_;
+    // The .json tree's fold state. Empty for every other kind of document,
+    // and cleared when another file is loaded; a reload of the same file
+    // keeps it, the way a reload keeps the table filters.
+    jsontree::ViewState jsonView_;
     DocumentChangedHandler documentChanged_;
     SelectionChangedHandler selectionChanged_;
 

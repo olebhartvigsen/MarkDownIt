@@ -11,13 +11,15 @@
 
 #include "csvfilter.h"
 #include "dom.h"
+#include "jsontree.h"
 #include "textbuffer.h"
 
 // Parse the buffer text of a document into the node list the renderer draws.
 // Returns false only when markdown parsing failed; the previous document then
 // stays on screen, the way both ports already handle it.
 bool ParseDocument(const std::string& utf8, const std::string& pathUtf8,
-                   const csvfilter::State& tableFilters, Document& out);
+                   const csvfilter::State& tableFilters,
+                   const jsontree::ViewState& jsonView, Document& out);
 
 // The reparse after an edit: the incremental path when the buffer knows which
 // byte range its splices covered, the full parse otherwise.
@@ -31,7 +33,8 @@ bool ParseDocument(const std::string& utf8, const std::string& pathUtf8,
 // reaches the title, a link reference definition, or a block's shape, and
 // then the full parse answers instead.
 bool ReparseDocument(const std::string& utf8, const std::string& pathUtf8,
-                     const csvfilter::State& tableFilters, Document& doc,
+                     const csvfilter::State& tableFilters,
+                     const jsontree::ViewState& jsonView, Document& doc,
                      const ReparseRange& range);
 
 // The same parse with no column filtered.
