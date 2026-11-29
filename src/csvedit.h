@@ -1,5 +1,5 @@
 // Editing one field of a CSV file as text (plan:
-// .hermes/plans/2026-11-29_170614-editable-csv-and-json.md, slice 1).
+// .hermes/plans/completed/2026-11-29_170614-editable-csv-and-json.md, slice 1).
 //
 // The buffer of a .csv document holds the file's own bytes, so an edit is a
 // splice into those bytes and nothing else. This module answers the one

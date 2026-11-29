@@ -1,5 +1,5 @@
 // Reading a JSON file into a tree
-// (plan: .hermes/plans/2026-11-16_140000-json-viewer-support.md).
+// (plan: .hermes/plans/completed/2026-11-16_140000-json-viewer-support.md).
 //
 // Mostly RFC 8259: no comments and no trailing commas. One tolerance was
 // added on the owner's instruction (plan 2026-11-29, decision D10): an

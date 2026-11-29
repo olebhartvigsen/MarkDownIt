@@ -1,5 +1,5 @@
 // The source view as an editable document, on the shared model (decision D6,
-// plan .hermes/plans/2026-11-29_170614-editable-csv-and-json.md).
+// plan .hermes/plans/completed/2026-11-29_170614-editable-csv-and-json.md).
 //
 // The owner's answer was that the source view must be editable on both
 // platforms, on one shared editing model, with one implementation and both

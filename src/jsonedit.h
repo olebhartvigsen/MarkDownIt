@@ -1,5 +1,5 @@
 // Editing one scalar value of a JSON file as text (plan:
-// .hermes/plans/2026-11-29_170614-editable-csv-and-json.md, slice 2).
+// .hermes/plans/completed/2026-11-29_170614-editable-csv-and-json.md, slice 2).
 //
 // The buffer of a .json document holds the pretty body the viewer draws
 // inside its synthetic fence, so an edit is a splice into those bytes and

@@ -1,5 +1,5 @@
 // The JSON reader and pretty-printer
-// (plan: .hermes/plans/2026-11-16_140000-json-viewer-support.md).
+// (plan: .hermes/plans/completed/2026-11-16_140000-json-viewer-support.md).
 
 #include "json.h"
 #include "document_renderer.h"
