@@ -363,6 +363,7 @@ if(BUILD_TESTS AND APPLE)
         tests/settings_test.cpp
         tests/json_test.cpp
         tests/jsonedit_test.cpp
+        tests/source_view_typing_test.cpp
         tests/code_table_layout_test.cpp
         tests/run_spans_test.cpp
         tests/svg_mermaid_layout_test.cpp
@@ -519,6 +520,7 @@ elseif(BUILD_TESTS)
         tests/settings_test.cpp
         tests/json_test.cpp
         tests/jsonedit_test.cpp
+        tests/source_view_typing_test.cpp
         tests/code_table_layout_test.cpp
         tests/run_spans_test.cpp
         tests/svg_mermaid_layout_test.cpp

@@ -642,14 +642,17 @@ reader goes when the grid or the tree cannot express what they need.
   buffer offset and the plain path applies. A repaired file is re-parsed when
   the view is left.
 - **D6, decided by the owner on 2026-11-29: the source view must be editable on
-  both platforms.** "The mac has no editable source view today, so this is a
-  real new feature on mac, not a parity tweak: the same shared editing model,
-  one implementation, both shells." The mac source view draws the buffer
-  (`-OnToggleSourceView` calls `SetSourceMode`), and its caret is navigable, but
-  its typing, delete and Return paths still run the rendered-page bodies, so a
-  keystroke in it is escaped as markdown or routed into the cell and token
-  planners. The work is therefore the shared route, not a second editor: §8
-  carries what has landed and what is next.
+  both platforms, and it is.** "The mac has no editable source view today, so
+  this is a real new feature on mac, not a parity tweak: the same shared editing
+  model, one implementation, both shells." Built as one route and two bodies in
+  the controller: `DocumentController::RouteForTextInput` answers what a
+  keystroke does (a CSV field, a JSON scalar, the source view's bytes, or the
+  shell's markdown body), and `InsertSourceText` / `DeleteSourceText` /
+  `InsertReturn` are the byte bodies the source view runs. Both shells ask the
+  route, so the mac source view types, deletes and takes Return as bytes,
+  exactly as the Windows one does, and there is no standing difference for the
+  source view. Paste was already one shared body on both ports (a table's paste
+  is records through `PasteCsvText`), so it is unchanged.
 
 ---
 
@@ -1179,9 +1182,9 @@ Deliberately left standing:
 - **Enter in a CSV cell** (D7) refuses by decision, pinned by
   `CsvEdit.ReturnIsRefusedInACellAndAQuotedBreakStaysReadable`; a quoted
   newline arrives only by paste or through the source view.
-- **The source view escape hatch on the mac** (D6): the Return path is shared
-  (`DocumentController::InsertReturn`, both shells). The typed-character and
-  delete routes are still the rendered-page bodies on the mac, so the mac
-  source view is not yet a byte editor; that is the next step in §D6's build.
+- **The source view escape hatch on the mac** (D6) is built: typing, both
+  deletes and Return run the shared route and the shared byte bodies in
+  `DocumentController`, and both shells ask it. `tests/source_view_typing_test.cpp`
+  proves the route and the bodies on both runners.
 - **Sorted member placement** (D9) is decided against: a new member goes after
   the last one.

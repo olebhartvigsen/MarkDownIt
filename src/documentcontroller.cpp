@@ -938,10 +938,8 @@ bool DocumentController::DeleteTableCellText(bool forward) {
 // refuse it outside the source view, and the source view inserts the byte.
 bool DocumentController::InsertReturn(bool sourceView, bool softBreak) {
     if (!editing_) return false;
-    if (!sourceView && (fileFormat_.isTable || fileFormat_.isJson)) {
-        return false;
-    }
-    if (sourceView) {
+    if (RouteForTextInput(sourceView) != TextRoute::kMarkdown) {
+        if (!sourceView) return false;
         editor_.InsertText("\n");
         NotifyDocumentChanged();
         return true;
@@ -949,6 +947,42 @@ bool DocumentController::InsertReturn(bool sourceView, bool softBreak) {
     const bool changed = softBreak ? editor_.InsertSoftBreak(document_)
                                   : editor_.InsertParagraphBreak(document_);
     if (!changed) return false;
+    NotifyDocumentChanged();
+    return true;
+}
+
+// The one route table both shells read (decision D6). It is a property of the
+// document kind and the view, not of the key, so typing, deleting and Return
+// cannot disagree about which body runs.
+DocumentController::TextRoute DocumentController::RouteForTextInput(
+    bool sourceView) const {
+    if (sourceView) return TextRoute::kSource;
+    if (fileFormat_.isTable) return TextRoute::kCell;
+    if (fileFormat_.isJson) return TextRoute::kJsonValue;
+    return TextRoute::kMarkdown;
+}
+
+// The source view's insert: the reader's bytes go into the buffer as typed,
+// because the file is what is on screen. No markdown escaping and no field or
+// token planner, which is what makes a repair possible.
+bool DocumentController::InsertSourceText(const std::string& typed) {
+    if (!editing_ || typed.empty()) return false;
+    editor_.InsertText(typed);
+    NotifyDocumentChanged();
+    return true;
+}
+
+// The source view's delete: one character, or the selection, taken as bytes.
+// The same body serves both keys, so Backspace and Delete cannot disagree.
+bool DocumentController::DeleteSourceText(bool forward) {
+    if (!editing_) return false;
+    const std::size_t before = buffer_.Length();
+    if (forward) {
+        editor_.DeleteForward(nullptr);
+    } else {
+        editor_.DeleteBackward(nullptr);
+    }
+    if (buffer_.Length() == before) return false;
     NotifyDocumentChanged();
     return true;
 }

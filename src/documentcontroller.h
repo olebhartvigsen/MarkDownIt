@@ -306,6 +306,28 @@ public:
     // key does nothing, so a refused keystroke is never a change.
     bool InsertReturn(bool sourceView, bool softBreak);
 
+    // What one typed character (and one delete) does in this document and
+    // this view, decided once for both ports (decision D6, plan 2026-11-29).
+    // The source view is a byte editor on both shells: the reader sees the
+    // file's bytes and edits them, so no markdown escaping, no CSV field
+    // planner and no JSON token planner runs. The rendered view keeps each
+    // kind's own body, which is what makes an edit a field or a token edit
+    // rather than a byte splice.
+    enum class TextRoute {
+        kCell,       // a CSV field, through InsertTableCellText
+        kJsonValue,  // a JSON scalar, through InsertJsonValueText
+        kSource,     // the source view's plain byte edit
+        kMarkdown,   // the shell's own markdown body
+    };
+    TextRoute RouteForTextInput(bool sourceView) const;
+
+    // The source view's plain byte insert and delete: one splice, one undo
+    // entry, no escaping and no document structure. A delete takes one
+    // character before or after the caret, or the selection. Both refuse in
+    // read mode, and a delete that removes nothing answers false.
+    bool InsertSourceText(const std::string& typed);
+    bool DeleteSourceText(bool forward);
+
     // A member or an element added to the object or array the caret is in,
     // as one splice and one undo entry (plan 2026-11-29, slice 6). Adding
     // leaves the caret in the new key's text, or on the new element's

@@ -1234,23 +1234,25 @@ void App::InsertText(const std::string& text) {
     const std::string filtered = DropControlChars(text, false);
     if (filtered.empty()) return;
 
-    // A typed character that would otherwise be markdown syntax is
-    // escaped, so the text stays plain text. This is what the Windows
-    // application does as well. A CSV cell is not markdown: its keystroke
-    // goes through the shared field planner, so the markdown escaping never
-    // runs on a field's bytes.
-    if (controller_.InTableDocument()) {
-        // The controller plans the field splice and notifies the change.
-        controller_.InsertTableCellText(filtered);
-        return;
+    // The shared route decides the body (decision D6). A CSV cell takes the
+    // keystroke through the shared field planner, a JSON scalar through the
+    // shared token planner, and the source view edits the file's own bytes as
+    // typed: no escaping there, because the reader is looking at the file.
+    switch (controller_.RouteForTextInput(sourceView_)) {
+        case DocumentController::TextRoute::kCell:
+            controller_.InsertTableCellText(filtered);
+            return;
+        case DocumentController::TextRoute::kJsonValue:
+            controller_.InsertJsonValueText(filtered);
+            return;
+        case DocumentController::TextRoute::kSource:
+            controller_.InsertSourceText(filtered);
+            return;
+        case DocumentController::TextRoute::kMarkdown:
+            break;
     }
-    // A JSON scalar is not markdown either: the shared token planner
-    // escapes the keystroke and refuses anything that would leave the body
-    // unparsable.
-    if (controller_.InJsonDocument()) {
-        controller_.InsertJsonValueText(filtered);
-        return;
-    }
+    // A typed character that would otherwise be markdown syntax is escaped,
+    // so the text stays plain text, the same body the Windows port runs.
     const std::string escaped =
         EscapeForInsert(buffer_, sel_.active.offset, filtered,
                         IsOffsetInTable(document_, sel_.active.offset));
@@ -1281,17 +1283,23 @@ void App::DeleteBackward() {
     // 4).
     pendingRunActive_ = false;
     pendingRunSuffixBytes_ = 0;
-    // A CSV cell is edited one field at a time: a selection that crosses a
-    // delimiter is refused, never deleted across cells.
-    if (controller_.InTableDocument()) {
-        controller_.DeleteTableCellText(false);
-        return;
-    }
-    // A JSON scalar deletes one character of its own value, never a quote,
-    // a comma or half an escape sequence.
-    if (controller_.InJsonDocument()) {
-        controller_.DeleteJsonValueText(false);
-        return;
+    // The shared route decides the body (decision D6). A CSV cell is edited
+    // one field at a time, so a selection that crosses a delimiter is refused
+    // and never deleted across cells; a JSON scalar deletes one character of
+    // its own value, never a quote, a comma or half an escape sequence; and
+    // the source view deletes the file's own bytes.
+    switch (controller_.RouteForTextInput(sourceView_)) {
+        case DocumentController::TextRoute::kCell:
+            controller_.DeleteTableCellText(false);
+            return;
+        case DocumentController::TextRoute::kJsonValue:
+            controller_.DeleteJsonValueText(false);
+            return;
+        case DocumentController::TextRoute::kSource:
+            controller_.DeleteSourceText(false);
+            return;
+        case DocumentController::TextRoute::kMarkdown:
+            break;
     }
     if (!sel_.Empty()) {
         editor_.DeleteSelection();
@@ -1316,16 +1324,19 @@ void App::DeleteForward() {
     // 4).
     pendingRunActive_ = false;
     pendingRunSuffixBytes_ = 0;
-    // The twin of DeleteBackward: one field, no delimiter, no cross cell
-    // selection.
-    if (controller_.InTableDocument()) {
-        controller_.DeleteTableCellText(true);
-        return;
-    }
-    // The forward twin of the JSON branch above.
-    if (controller_.InJsonDocument()) {
-        controller_.DeleteJsonValueText(true);
-        return;
+    // The forward twin of DeleteBackward, through the same shared route.
+    switch (controller_.RouteForTextInput(sourceView_)) {
+        case DocumentController::TextRoute::kCell:
+            controller_.DeleteTableCellText(true);
+            return;
+        case DocumentController::TextRoute::kJsonValue:
+            controller_.DeleteJsonValueText(true);
+            return;
+        case DocumentController::TextRoute::kSource:
+            controller_.DeleteSourceText(true);
+            return;
+        case DocumentController::TextRoute::kMarkdown:
+            break;
     }
     if (!sel_.Empty()) {
         editor_.DeleteSelection();
@@ -1388,10 +1399,10 @@ void App::DeleteWordForward() {
 }
 
 void App::InsertSoftBreak() {
-    if (!editing_) return;
-    // A table row does not take a soft break; a refused edit must not
-    // mark the document dirty.
-    if (editor_.InsertSoftBreak(document_)) OnTextChanged();
+    // The shared body owns the soft break too, so Shift+Return cannot put a
+    // line ending into a CSV record that Return refuses (decisions D7 and
+    // D12). A refused edit is not a change.
+    controller_.InsertReturn(sourceView_, /*softBreak=*/true);
 }
 
 void App::InsertParagraphBreak() {

@@ -207,6 +207,10 @@ public:
     void JsonAddElement();
     void JsonRemoveElement();
     void JsonRenameKey();
+    // One typed character, by the shared route (decision D6): a CSV field and
+    // a JSON scalar go through their shared planners, the source view edits
+    // the file's bytes as typed, and markdown keeps its escaping.
+    void TypeTypedCharacter(const std::string& text, bool autoformat);
     bool AddTableColumn(bool right = true);
     bool RemoveTableColumn();
     // Write an alignment marker into the caret column's delimiter cell.

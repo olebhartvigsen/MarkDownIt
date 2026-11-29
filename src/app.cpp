@@ -1240,25 +1240,36 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
         case VK_BACK: {
             pending_run_active_ = false;
             pending_run_suffix_bytes_ = 0;
-            // A CSV cell deletes through the shared field body: the deleted
-            // bytes are the ones behind the caret in that field, never a
-            // delimiter and never half of a doubled quote. Ctrl+Backspace is
-            // refused with it: a word step would run across the delimiters.
-            if (!source_view_ && controller_.InTableDocument()) {
+            // The shared route decides the body (decision D6). A CSV cell
+            // deletes through its field planner, never a delimiter and never
+            // half of a doubled quote, and Ctrl+Backspace is refused with it:
+            // a word step would run across the delimiters. A JSON scalar
+            // deletes one character of its value, never a quote, a comma or
+            // half an escape sequence. The source view deletes the file's
+            // own bytes, where a word step is still a byte step.
+            const DocumentController::TextRoute route =
+                controller_.RouteForTextInput(source_view_);
+            if (route == DocumentController::TextRoute::kCell) {
                 if (!ctrl) controller_.DeleteTableCellText(false);
                 break;
             }
-            // A JSON scalar deletes through the shared token body: one
-            // character of the value, never a quote, a comma or half an
-            // escape sequence. A word step is refused with it.
-            if (!source_view_ && controller_.InJsonDocument()) {
+            if (route == DocumentController::TextRoute::kJsonValue) {
                 if (!ctrl) controller_.DeleteJsonValueText(false);
+                break;
+            }
+            if (route == DocumentController::TextRoute::kSource) {
+                if (ctrl) {
+                    editor_.DeleteWordBackward();
+                } else {
+                    controller_.DeleteSourceText(false);
+                }
                 break;
             }
             // Structural Backspace must see the current document, including
             // an item whose last character was just deleted during debounce.
-            if (!ctrl && !source_view_ && reparse_pending_ &&
-                editor_.MayRemoveEmptyBullet()) OnReparseTimer();
+            if (!ctrl && reparse_pending_ && editor_.MayRemoveEmptyBullet()) {
+                OnReparseTimer();
+            }
             const size_t lengthBefore = buffer_.Length();
             if (ctrl) {
                 editor_.DeleteWordBackward();
@@ -1267,7 +1278,7 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
                 // one: the cell's left pipe is never consumed.
                 editor_.DeleteBackwardInCell(doc_);
             } else {
-                editor_.DeleteBackward(source_view_ ? nullptr : &doc_);
+                editor_.DeleteBackward(&doc_);
             }
             if (buffer_.Length() != lengthBefore) OnBufferChanged();
             break;
@@ -1275,27 +1286,34 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
         case VK_DELETE: {
             pending_run_active_ = false;
             pending_run_suffix_bytes_ = 0;
-            // The forward twin of the CSV branch above.
-            if (!source_view_ && controller_.InTableDocument()) {
+            // The forward twin of the Backspace branch above, through the
+            // same shared route: the source view deletes the file's bytes.
+            const DocumentController::TextRoute route =
+                controller_.RouteForTextInput(source_view_);
+            if (route == DocumentController::TextRoute::kCell) {
                 if (!ctrl) controller_.DeleteTableCellText(true);
                 break;
             }
-            // The forward twin of the JSON branch above.
-            if (!source_view_ && controller_.InJsonDocument()) {
+            if (route == DocumentController::TextRoute::kJsonValue) {
                 if (!ctrl) controller_.DeleteJsonValueText(true);
+                break;
+            }
+            if (route == DocumentController::TextRoute::kSource) {
+                if (ctrl) {
+                    editor_.DeleteWordForward();
+                } else {
+                    controller_.DeleteSourceText(true);
+                }
                 break;
             }
             const size_t lengthBefore = buffer_.Length();
             if (ctrl) {
                 editor_.DeleteWordForward();
-            } else if (!source_view_ && IsOffsetInTable(doc_, sel_.active.offset)) {
-                // Inside a cell the closing pipe is never consumed. The
-                // parsed model is authoritative only in rendered view; in
-                // source view doc_ may be stale (OnReparseTimer does not
-                // reparse there), so plain deletion is used instead.
+            } else if (IsOffsetInTable(doc_, sel_.active.offset)) {
+                // Inside a cell the closing pipe is never consumed.
                 editor_.DeleteForwardInCell(doc_);
             } else {
-                editor_.DeleteForward(source_view_ ? nullptr : &doc_);
+                editor_.DeleteForward(&doc_);
             }
             if (buffer_.Length() != lengthBefore) OnBufferChanged();
             break;
@@ -2711,15 +2729,6 @@ void AppWindow::OnChar(HWND hwnd, wchar_t ch) {
     // Edit mode is entered explicitly via the Edit button or Ctrl+E.
     if (!editing_) return;
 
-    // The pending typing format reached the document through a lambda
-    // here before; the body lives in the document controller now
-    // (family 3, ApplyPendingTypingFormat), so the typing paths call
-    // it and the state they touch is the controller's own.
-    auto ApplyPendingTypingFormat = [&](const std::string& value) -> void {
-        controller_.ApplyPendingTypingFormat(value);
-        return;
-    };
-
     // Handle surrogate pairs: emoji and CJK arrive as two WM_CHAR messages.
     if (ch >= 0xD800 && ch <= 0xDBFF) {
         // High surrogate: buffer it and wait for the low.
@@ -2746,36 +2755,7 @@ void AppWindow::OnChar(HWND hwnd, wchar_t ch) {
             utf8[3] = 0x80 | (cp & 0x3F);
         }
         has_surrogate_ = false;
-        std::string ins(utf8);
-        // A CSV cell takes the keystroke through the shared cell body: the
-        // splice is planned against the field the caret is in, so the
-        // markdown escaping never runs on a field's bytes. In the source
-        // view the reader edits the bytes themselves, unescaped.
-        if (controller_.InTableDocument()) {
-            if (source_view_) {
-                editor_.InsertText(ins);
-                OnBufferChanged();
-            } else {
-                controller_.InsertTableCellText(ins);
-            }
-            return;
-        }
-        // A JSON scalar is not markdown either: the keystroke goes through
-        // the shared token planner, which escapes it and refuses anything
-        // that would leave the body unparsable.
-        if (controller_.InJsonDocument()) {
-            if (source_view_) {
-                editor_.InsertText(ins);
-                OnBufferChanged();
-            } else {
-                controller_.InsertJsonValueText(ins);
-            }
-            return;
-        }
-        ins = EscapeForInsert(buffer_, sel_.active.offset, ins,
-                              IsOffsetInTable(doc_, sel_.active.offset));
-        ApplyPendingTypingFormat(ins);
-        OnBufferChanged();
+        TypeTypedCharacter(std::string(utf8), /*autoformat=*/false);
         return;
     }
     has_surrogate_ = false;
@@ -2796,33 +2776,35 @@ void AppWindow::OnChar(HWND hwnd, wchar_t ch) {
         utf8[1] = 0x80 | ((cp >> 6) & 0x3F);
         utf8[2] = 0x80 | (cp & 0x3F);
     }
-    std::string ins2(utf8);
-    // The same branch as the surrogate pair above: a table document's cell
-    // takes the keystroke through the shared field planner, and a source
-    // view of the same file takes it as bytes.
-    if (controller_.InTableDocument()) {
-        if (source_view_) {
-            editor_.InsertText(ins2);
-            OnBufferChanged();
-        } else {
-            controller_.InsertTableCellText(ins2);
-        }
-        return;
+    TypeTypedCharacter(std::string(utf8), /*autoformat=*/true);
+}
+
+// One typed character, by the shared route (decision D6). A CSV field and a
+// JSON scalar go through their own shared planners, the source view edits the
+// file's bytes as typed, and a markdown document keeps its escaping. The
+// route is the controller's, so the two ports cannot disagree about which
+// body runs.
+void AppWindow::TypeTypedCharacter(const std::string& text, bool autoformat) {
+    switch (controller_.RouteForTextInput(source_view_)) {
+        case DocumentController::TextRoute::kCell:
+            controller_.InsertTableCellText(text);
+            return;
+        case DocumentController::TextRoute::kJsonValue:
+            controller_.InsertJsonValueText(text);
+            return;
+        case DocumentController::TextRoute::kSource:
+            controller_.InsertSourceText(text);
+            return;
+        case DocumentController::TextRoute::kMarkdown:
+            break;
     }
-    if (controller_.InJsonDocument()) {
-        if (source_view_) {
-            editor_.InsertText(ins2);
-            OnBufferChanged();
-        } else {
-            controller_.InsertJsonValueText(ins2);
-        }
-        return;
+    std::string escaped = EscapeForInsert(
+        buffer_, sel_.active.offset, text,
+        IsOffsetInTable(doc_, sel_.active.offset));
+    controller_.ApplyPendingTypingFormat(escaped);
+    if (autoformat && !escaped.empty()) {
+        CheckAutoformat(&buffer_, &sel_, escaped[0]);
     }
-    // Escape markdown metacharacters in the typed text.
-    ins2 = EscapeForInsert(buffer_, sel_.active.offset, ins2,
-                           IsOffsetInTable(doc_, sel_.active.offset));
-    ApplyPendingTypingFormat(ins2);
-    if (!ins2.empty() && !ins2.empty()) CheckAutoformat(&buffer_, &sel_, ins2[0]);
     OnBufferChanged();
 }
 
