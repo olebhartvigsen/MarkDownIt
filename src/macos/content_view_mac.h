@@ -42,6 +42,12 @@ public:
     // the text.
     void SetDocumentLineNumbers(bool on);
 
+    // The line numbers the last layout drew: the source view's column, a
+    // data table's, or the rendered document's when the setting is on.
+    // The QA walk logs it, so a walk that lost the column fails on a
+    // count instead of passing as a quiet frame.
+    uint32_t LineNumbersDrawn() const { return renderer_.LineNumbersDrawn(); }
+
     // Sets the files the welcome screen shows.
     void SetWelcomeFiles(const std::vector<RecentFile>& files);
 

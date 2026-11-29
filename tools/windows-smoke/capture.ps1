@@ -40,7 +40,7 @@ $log = (Resolve-Path $OutDir).Path + "\walk.log"
 # The app walks the states the comparison covers on both platforms.
 # shared runs last: it types into the document, so every state that
 # must see the pristine page comes first.
-$states = @("doc", "find", "edit", "outline", "source", "lower", "end", "tail", "tail2",
+$states = @("doc", "find", "edit", "outline", "source", "lines-on", "lower", "end", "tail", "tail2",
             "dark", "welcome-dark", "print-pages", "shared", "csv-pinned", "csv-find",
             "json-tree", "json-find",
             "diagram-sequence", "diagram-gantt", "diagram-pie", "diagram-state",
@@ -212,10 +212,11 @@ if (Test-Path $log) {
     }
 }
 
-# The gutter counts: the source view always numbers its lines, and a CSV
-# table numbers the source lines its rows came from. The walk logs both
-# counts, so a column that stopped drawing fails here instead of passing
-# as a quiet frame.
+# The gutter counts: the source view always numbers its lines, a CSV
+# table numbers the source lines its rows came from, and the lines-on
+# state numbers the rendered document's own lines with the setting on.
+# The walk logs all three counts, so a column that stopped drawing fails
+# here instead of passing as a quiet frame.
 if (Test-Path $log) {
     $srcLine = Get-Content $log | Where-Object { $_ -match "^qa source:" } |
         Select-Object -First 1
@@ -228,6 +229,19 @@ if (Test-Path $log) {
     }
     if ([int]$srcCount -lt 20) {
         Write-Host "windows smoke FAILED: the source view numbered only $srcCount lines ($srcLine)"
+        exit 1
+    }
+    $docLine = Get-Content $log | Where-Object { $_ -match "^qa lines-on:" } |
+        Select-Object -First 1
+    $docCount = if ($docLine) {
+        ([regex]"lines=(\d+)").Match($docLine).Groups[1].Value
+    } else { "" }
+    if (-not $docCount) {
+        Write-Host "windows smoke FAILED: the lines-on state reported no line count"
+        exit 1
+    }
+    if ([int]$docCount -lt 20) {
+        Write-Host "windows smoke FAILED: the rendered document numbered only $docCount lines ($docLine)"
         exit 1
     }
     $csvNumbers = Get-Content $log | Where-Object { $_ -match "^qa csv-find:" } |

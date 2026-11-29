@@ -542,9 +542,15 @@ private:
     void StartQAWalk(const std::string& states);
     void QAAdvance();
     void QALogLine(const std::string& line) const;
+    // Puts the stored document line-number setting back to its default
+    // after the lines-on state, which keeps it on for its own frame only.
+    void QARestoreLineNumbers();
     std::vector<std::string> qa_states_;
     size_t qa_index_ = 0;
     std::string qa_log_path_;
+    // Set while the lines-on state holds the stored setting on, so the
+    // walk can put the default back before the next state draws.
+    bool qa_line_numbers_on_ = false;
     std::string SelectionForClipboard() const;
     void OnSetFocus(HWND hwnd);
     void OnImeComposition(LPARAM lp);

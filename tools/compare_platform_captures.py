@@ -47,7 +47,7 @@ from PIL import Image
 # kind whose painter is missing leaves that region blank on one side. A
 # state missing from either side's rects is skipped, not failed, so
 # artifacts from a walk that predates a state still compare cleanly.
-STATES = ["doc", "find", "edit", "outline", "source", "lower", "end",
+STATES = ["doc", "find", "edit", "outline", "source", "lines-on", "lower", "end",
           "tail", "shared", "csv-pinned", "csv-find", "json-tree", "json-find",
           "dark", "settings",
           "diagram-sequence", "diagram-gantt", "diagram-pie",

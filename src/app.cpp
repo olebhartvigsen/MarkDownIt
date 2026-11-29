@@ -3965,8 +3965,25 @@ void AppWindow::StartQAWalk(const std::string& states) {
     SetTimer(hwnd_, kQATimerId, 2500, nullptr);
 }
 
+// The lines-on state leaves the stored setting on for its own frame. The
+// walk puts the default back before any other state is applied, so no
+// other capture inherits it. The value goes through the store, the read
+// and the renderer the way the state that turned it on did, so the
+// restore proves the same path.
+void AppWindow::QARestoreLineNumbers() {
+    if (!qa_line_numbers_on_) return;
+    qa_line_numbers_on_ = false;
+    settings_.documentLineNumbers = false;
+    SaveSettings(settings_);
+    settings_ = LoadSettings();
+    renderer_.SetDocumentLineNumbers(settings_.documentLineNumbers);
+    UpdateScrollInfo();
+    Repaint();
+}
+
 void AppWindow::QAAdvance() {
     if (qa_index_ >= qa_states_.size()) {
+        QARestoreLineNumbers();
         QALogLine("qa states done");
         KillTimer(hwnd_, kQATimerId);
         // The shared state below edits the document on purpose; its
@@ -3978,6 +3995,10 @@ void AppWindow::QAAdvance() {
         return;
     }
     const std::string state = qa_states_[qa_index_];
+    // The lines-on state keeps the stored setting on for its own frame.
+    // Every other state keeps the default off, so the walk puts the
+    // stored value back before it applies the next one.
+    if (state != "lines-on") QARestoreLineNumbers();
     if (state == "find") {
         ShowFindReplace(false);
         // A live query, so the capture carries the match count and the
@@ -4012,6 +4033,35 @@ void AppWindow::QAAdvance() {
         }
         char line[96];
         snprintf(line, sizeof(line), "qa source: lines=%zu", lines);
+        QALogLine(line);
+    } else if (state == "lines-on") {
+        // The rendered page with the shared line-number column on, reached
+        // the way the reader reaches it: the stored value is written, read
+        // back through the same load the app runs at startup, and only
+        // then drawn. The state holds the setting for its own frame alone;
+        // QAAdvance puts the stored default back before the next state.
+        // The fixture is the walk's own showcase page, so the frame shows
+        // the numbered text at the top and the count is many lines, not
+        // one or two.
+        if (IsSourceView()) ToggleSourceView();
+        settings_.documentLineNumbers = true;
+        SaveSettings(settings_);
+        settings_ = LoadSettings();
+        renderer_.SetDocumentLineNumbers(settings_.documentLineNumbers);
+        qa_line_numbers_on_ = true;
+        scrollY_ = 0.0f;
+        StopScrollAnimation();
+        UpdateScrollInfo();
+        if (renderer_inited_ && dw_factory_ && rt_) {
+            const D2D1_SIZE_F size = rt_->GetSize();
+            totalH_ = renderer_.Measure(doc_, size.width, 0.0f);
+        }
+        ForceRepaintNow();
+        // The number of marks the column drew: zero means the setting did
+        // not reach the frame, which the picture alone would not say.
+        char line[128];
+        snprintf(line, sizeof(line), "qa lines-on: lines=%u",
+                 renderer_.LineNumbersDrawn());
         QALogLine(line);
     } else if (state == "lower" || state == "end" || state == "tail" ||
                state == "tail2") {

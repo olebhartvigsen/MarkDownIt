@@ -160,6 +160,9 @@ bool OpenExternalUrl(const std::string& url) {
     NSLayoutConstraint* findBarHeightConstraint_;
     // The Settings window, made the first time the menu asks for it.
     MacSettingsWindow* settingsWindow_;
+    // Set while the lines-on state holds the stored line-number setting
+    // on, so the walk puts the default back before the next state draws.
+    BOOL qaLineNumbersOn_;
 }
 - (instancetype)init;
 - (void)OpenPath:(const std::string&)path;
@@ -175,6 +178,9 @@ bool OpenExternalUrl(const std::string& url) {
 - (void)runQAStates:(NSString*)list;
 - (void)qaStep:(NSArray<NSString*>*)states at:(NSUInteger)index;
 - (void)applyQAState:(NSString*)state;
+// Puts the stored document line-number setting back after lines-on, which
+// keeps it on for its own frame only.
+- (void)qaRestoreLineNumbers;
 - (void)qaScrollToHeading:(int)index drop:(float)drop;
 - (void)qaKeysRun:(const char*)label;
 - (void)qaNavMatrix:(const char*)label;
@@ -789,6 +795,7 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 
 - (void)qaStep:(NSArray<NSString*>*)states at:(NSUInteger)index {
     if (index >= states.count) {
+        [self qaRestoreLineNumbers];
         platform::TraceMac("qa states done");
         // The shared state edits the document on purpose; its edits
         // belong to the capture alone. The walk has no hands for the
@@ -803,6 +810,12 @@ static std::string OcrPdfPage(void* data, const std::string& path,
                 [NSApp terminate:nil];
             });
         return;
+    }
+    // The lines-on state keeps the stored setting on for its own frame.
+    // Every other state keeps the default off, so the walk puts the
+    // stored value back before it applies the next one.
+    if (![states[index] isEqualToString:@"lines-on"]) {
+        [self qaRestoreLineNumbers];
     }
     [self applyQAState:states[index]];
     // A blinking caret is a coin toss in a still picture; park it so
@@ -834,6 +847,23 @@ static std::string OcrPdfPage(void* data, const std::string& path,
         });
 }
 
+// The lines-on state leaves the stored setting on for its own frame. The
+// walk puts the default back before any other state is applied, so no
+// other capture inherits it. The value goes through the store, the read
+// and the renderer the way the state that turned it on did.
+- (void)qaRestoreLineNumbers {
+    if (!qaLineNumbersOn_) return;
+    qaLineNumbersOn_ = NO;
+    settings_.settings().documentLineNumbers = false;
+    settings_.Save();
+    settings_.Load();
+    if (content_) {
+        content_->SetDocumentLineNumbers(
+            settings_.settings().documentLineNumbers);
+    }
+    [view_ setNeedsDisplay:YES];
+}
+
 - (void)applyQAState:(NSString*)state {
     // Every frame the comparison tool reads after the wheel state has to
     // share one leading on both platforms. The wheel state posts its
@@ -843,6 +873,7 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     // wheel left behind.
     static NSString* const kComparedFrames[] = {
         @"find", @"edit", @"outline", @"source", @"lower", @"end", @"tail",
+        @"lines-on",
         @"shared", @"csv-pinned", @"csv-find", @"json-tree", @"json-find",
         @"dark", @"settings",
         @"diagram-sequence", @"diagram-gantt", @"diagram-pie",
@@ -1274,6 +1305,26 @@ static std::string OcrPdfPage(void* data, const std::string& path,
             if (c == '\n') ++lines;
         }
         platform::TraceMac("qa source: lines=%zu", lines);
+    } else if ([state isEqualToString:@"lines-on"]) {
+        // The rendered page with the shared line-number column on,
+        // reached the way the reader reaches it: the stored value is
+        // written, read back through the same load the app runs at
+        // launch, and only then drawn. The state keeps the setting for
+        // its own frame alone; qaStep puts the stored default back
+        // before the next one. The walk logs how many source lines the
+        // column numbered, so a column that stopped drawing fails on the
+        // count, the way the source state's count does.
+        if (sourceView_) [self OnToggleSourceView];
+        [self qaScrollToTop];
+        settings_.settings().documentLineNumbers = true;
+        settings_.Save();
+        settings_.Load();
+        qaLineNumbersOn_ = YES;
+        content_->SetDocumentLineNumbers(
+            settings_.settings().documentLineNumbers);
+        [view_ setNeedsDisplay:YES];
+        platform::TraceMac("qa lines-on: lines=%u",
+                           content_->LineNumbersDrawn());
     } else if ([state isEqualToString:@"lower"]) {
         // The lower half of the page: the tasks, the quote, the table
         // and the code block, which the states above cannot reach. The

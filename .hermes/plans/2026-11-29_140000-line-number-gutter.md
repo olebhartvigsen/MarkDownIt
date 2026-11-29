@@ -151,3 +151,16 @@ way.
    `BuildDocumentLineMarks` numbers every source line the display list
    draws, from each line's own source span. With it off the frame is the
    frame it was, and capture parity holds without a tolerance change.
+5. Done. The `lines-on` QA state photographs the rendered page with the
+   column on, on both ports, on the walk's showcase fixture at its
+   default zoom. The state writes the stored value, reads it back through
+   the same load the app runs at launch, and only then draws, so the
+   capture proves the setting end to end instead of the renderer setter
+   alone. It is the only state that turns the setting on: the walk puts
+   the stored default back before the next state, so every other frame
+   keeps the off value it had. Both smoke scripts require the count of
+   marks the column drew to be at least twenty, the way they require the
+   source view's line count, and the count is logged as
+   `qa lines-on: lines=N`. The state is registered in `kComparedFrames`,
+   the state branch of both walks, `capture.ps1`, `launch_smoke.sh` and
+   `compare_platform_captures.STATES`.

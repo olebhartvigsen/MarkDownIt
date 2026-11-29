@@ -138,7 +138,7 @@ if [ -f "$DOC" ] && [ "${SMOKE_QA:-1}" = "1" ]; then
     rm -rf "$QA_DIR"
     mkdir -p "$QA_DIR"
     rm -f "$LOG"
-    MARKDOWNIT_TRACE_HITIT=1 MARKDOWNIT_QA_PDF="$QA_DIR/print-pages.pdf" MARKDOWNIT_QA_PRINT_PDF="$QA_DIR/print-ink.pdf" MARKDOWNIT_QA_TRACE_PRINT=1 MARKDOWNIT_QA_STATES="doc,wheel,find,edit,format-bar,outline,source,lower,end,tail,tail2,narrow,wide,no-outline,grow,no-headings,svg,svg-fresh,svg-swap,svg-drawio,svg-drawio-100,zoom-hud,zoom-hud-clear,zoom-reopen,mark,welcome,welcome-click,welcome-scrolled,welcome-dark,dark,zoom-hud-dark,zoom-hud-clear,settings,keys-source,click-scroll,keys-doc,nav,print-pages,print-file,diagram-sequence,diagram-gantt,diagram-pie,diagram-state,diagram-pie-uneven,diagram-pie-many,shared,csv-pinned,csv-find,json-tree,json-find,cmd-z,print-panel" "$BIN" "$DOC" &
+    MARKDOWNIT_TRACE_HITIT=1 MARKDOWNIT_QA_PDF="$QA_DIR/print-pages.pdf" MARKDOWNIT_QA_PRINT_PDF="$QA_DIR/print-ink.pdf" MARKDOWNIT_QA_TRACE_PRINT=1 MARKDOWNIT_QA_STATES="doc,wheel,find,edit,format-bar,outline,source,lines-on,lower,end,tail,tail2,narrow,wide,no-outline,grow,no-headings,svg,svg-fresh,svg-swap,svg-drawio,svg-drawio-100,zoom-hud,zoom-hud-clear,zoom-reopen,mark,welcome,welcome-click,welcome-scrolled,welcome-dark,dark,zoom-hud-dark,zoom-hud-clear,settings,keys-source,click-scroll,keys-doc,nav,print-pages,print-file,diagram-sequence,diagram-gantt,diagram-pie,diagram-state,diagram-pie-uneven,diagram-pie-many,shared,csv-pinned,csv-find,json-tree,json-find,cmd-z,print-panel" "$BIN" "$DOC" &
     PID=$!
     seen=" "
     waited=0
@@ -148,7 +148,7 @@ if [ -f "$DOC" ] && [ "${SMOKE_QA:-1}" = "1" ]; then
     # missing capture on the mac side. The six diagram states add
     # thirty seconds to the walk, so the budget keeps its headroom.
     while [ "$waited" -lt 720 ]; do
-        for name in doc wheel find edit format-bar outline source lower end tail tail2 narrow wide no-outline grow no-headings svg svg-fresh svg-swap svg-drawio svg-drawio-100 zoom-hud zoom-hud-clear zoom-reopen mark welcome welcome-scrolled dark zoom-hud-dark zoom-hud-clear settings keys-source keys-doc print-pages print-file diagram-sequence diagram-gantt diagram-pie diagram-state diagram-pie-uneven diagram-pie-many shared csv-pinned csv-find json-tree json-find cmd-z print-panel; do
+        for name in doc wheel find edit format-bar outline source lines-on lower end tail tail2 narrow wide no-outline grow no-headings svg svg-fresh svg-swap svg-drawio svg-drawio-100 zoom-hud zoom-hud-clear zoom-reopen mark welcome welcome-scrolled dark zoom-hud-dark zoom-hud-clear settings keys-source keys-doc print-pages print-file diagram-sequence diagram-gantt diagram-pie diagram-state diagram-pie-uneven diagram-pie-many shared csv-pinned csv-find json-tree json-find cmd-z print-panel; do
             case "$seen" in *" $name "*) continue ;; esac
             if grep -q "qa state ready: $name" "$LOG" 2>/dev/null; then
                 sleep 0.6
@@ -274,6 +274,27 @@ if [ -f "$DOC" ] && [ "${SMOKE_QA:-1}" = "1" ]; then
         echo "launch smoke FAILED: the source view numbered only $SOURCE_LINES lines"
         exit 1
     fi
+    # The rendered document with the setting on: the same column, drawn
+    # in the normal view. A setting that never reached the frame numbers
+    # nothing, so the count is the assertion, not the picture alone.
+    LINES_ON=""
+    for _ in 1 2 3 4 5 6 7 8; do
+        LINES_ON=$(grep "qa lines-on:" "$LOG" 2>/dev/null \
+            | sed -n 's/.*qa lines-on: lines=\([0-9]*\).*/\1/p' | head -1)
+        [ -n "$LINES_ON" ] && break
+        sleep 1
+    done
+    if [ -z "$LINES_ON" ]; then
+        echo "launch smoke FAILED: the lines-on state reported no line count"
+        grep "qa lines-on" "$LOG" 2>/dev/null | head -3
+        exit 1
+    fi
+    if [ "$LINES_ON" -lt 20 ]; then
+        echo "launch smoke FAILED: the rendered document numbered only" \
+             "$LINES_ON lines"
+        exit 1
+    fi
+    echo "launch smoke: the rendered document numbers $LINES_ON lines"
     CSV_NUMBERS=$(grep "qa csv-find:" "$LOG" 2>/dev/null | head -1)
     CSV_ROWS=$(printf '%s' "$CSV_NUMBERS" \
         | sed -n 's/.*rows=\([0-9]*\).*/\1/p')
