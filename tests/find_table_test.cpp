@@ -245,3 +245,20 @@ TEST(FindInTable, AByteOrderMarkDoesNotShiftTheOffsets) {
     ASSERT_TRUE(state.CurrentMatch(&match));
     EXPECT_EQ(match.start, static_cast<uint32_t>(at));
 }
+
+// A cell with a multibyte character: the cell text is a byte run of the
+// source, so a match after the two byte character has to keep its offset.
+TEST(FindInTable, AMultibyteCellKeepsTheOffsetsAfterIt) {
+    const std::string csv = "name,city\nOle,K\xC3\xB8""benhavn\n";
+    CsvRig rig(csv, csvfilter::State{});
+    ASSERT_TRUE(rig.ok);
+
+    const std::size_t at = csv.find("benhavn");
+    ASSERT_TRUE(at != std::string::npos);
+    FindReplaceState state = rig.Find("benhavn");
+    EXPECT_EQ(state.MatchCount(), static_cast<size_t>(1));
+    ASSERT_TRUE(state.MoveNext(0));
+    TextMatch match{};
+    ASSERT_TRUE(state.CurrentMatch(&match));
+    EXPECT_EQ(match.start, static_cast<uint32_t>(at));
+}
