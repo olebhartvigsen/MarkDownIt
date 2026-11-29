@@ -174,6 +174,22 @@ def ink_percent(pane):
     return 100.0 * off / max(1, len(data))
 
 
+def line_pitch(bands):
+    """The body pitch: the median of the gaps that span a line.
+
+    A band can split without a new line: a descender row, or the number
+    of a blank source line, sits a few pixels off its neighbour. Those
+    short gaps are not line spacing, so the pitch is measured over the
+    gaps at least half the largest one, and a real line-height difference
+    still shows in full.
+    """
+    gaps = sorted(b[0] - a[1] for a, b in zip(bands, bands[1:]))
+    if not gaps:
+        return 0.0
+    big = [g for g in gaps if g * 2 >= gaps[-1]]
+    return statistics.median(big)
+
+
 def compare_state(mac_pane, win_pane, name):
     fails = []
     warns = []
@@ -248,10 +264,8 @@ def compare_state(mac_pane, win_pane, name):
     # same measure still holds, over the rows both sides have.
     if len(m_in) > 4 and len(w_in) > 4:
         if wrap_state:
-            m_body = statistics.median(
-                [m_in[i + 1][0] - m_in[i][1] for i in range(len(m_in) - 1)])
-            w_body = statistics.median(
-                [w_in[i + 1][0] - w_in[i][1] for i in range(len(w_in) - 1)])
+            m_body = line_pitch(m_in)
+            w_body = line_pitch(w_in)
         else:
             m_body = statistics.median(
                 [m_in[i + 1][0] - m_in[i][1] for i in range(1, 4)])

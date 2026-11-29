@@ -74,6 +74,33 @@ TEST(LineGutter, ASourceLineIsNumberedOnceEvenWhenItWraps) {
     }
 }
 
+// An engine that reports a blank source line as a display line with no
+// runs must not lose its break, or the line after it borrows the number
+// above it.
+TEST(LineGutter, ABlankLineKeepsItsOwnNumber) {
+    const std::string source = "a\n\nb\n";
+    std::vector<platform::TextLine> lines;
+    const char* drawn[] = {"a\n", "", "b\n"};
+    for (const char* text : drawn) {
+        platform::TextLine line;
+        if (*text != '\0') {
+            platform::GlyphRun run;
+            run.text = text;
+            run.font.size = 16.0f;
+            line.runs.push_back(run);
+        }
+        line.height = 20.0f;
+        lines.push_back(std::move(line));
+    }
+    const std::vector<linegutter::Mark> marks =
+        linegutter::MarksForSourceLines(source, lines, {});
+    ASSERT_EQ(marks.size(), static_cast<std::size_t>(3));
+    const uint32_t expected[] = {1, 2, 3};
+    for (std::size_t i = 0; i < marks.size(); ++i) {
+        EXPECT_EQ(marks[i].line, expected[i]);
+    }
+}
+
 // The numbers drawn are the marks the viewer handed in, in order: a
 // filtered or folded document keeps the source lines it had, and never
 // renumbers what survives.

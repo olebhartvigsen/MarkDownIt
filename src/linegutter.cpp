@@ -84,6 +84,13 @@ std::vector<Mark> MarksForSourceLines(
             mark.height = line.height;
             marks.push_back(mark);
         }
+        // A blank source line reaches the layout as a display line with no
+        // runs on some engines; its break is still one byte of the buffer,
+        // so it is consumed here. Without this the line after a blank one
+        // would be numbered with the line above it.
+        if (here == drawn && drawn < source.size() && source[drawn] == '\n') {
+            ++drawn;
+        }
         top += line.height;
     }
     return marks;

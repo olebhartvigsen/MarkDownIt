@@ -17,8 +17,10 @@ serves all three, so both ports draw the same numbers in the same place.
   MarksForSourceLines` numbers each source line once, on the display line
   it begins on. The text column starts after the column and wraps at the
   narrowed width.
-- Not wired yet: the CSV table. The step below is the work left, with the
-  rules already decided.
+- Wired: the CSV table. `csvdoc::BuildDocument` sets `TableRow::sourceLine`
+  from the row's first field's recorded range, the walk reserves the
+  column and starts the grid after it, and the numbers are emitted from
+  the row records, never recomputed by a painter.
 
 ## Pixels and layout entries that moved, and why
 
@@ -30,10 +32,21 @@ recorded changes, not tolerance changes:
   `keys-source` state. The text of the whole frame shifts right by the
   column width and the wrap width shrinks by the same amount. The crop
   rectangle each state logs is unchanged; the content inside it moved.
+- QA captures: the `csv-pinned` and `csv-find` states on both ports. The
+  data grid, its washes, its hairlines and its cells move right by the
+  column width, and the row numbers appear left of the grid.
 - Layout dump (`tests/layout-golden/layout-golden.json`): unchanged. The
-  dump walks markdown documents in the rendered view, and the source view
-  is not one of its cases.
-- No tolerance in the capture comparison was touched.
+  dump walks markdown documents in the rendered view; the source view and
+  a CSV document are not among its cases. The table walk's geometry for a
+  numbered data table moves deliberately: `colXs[0]` is the column width
+  instead of zero, and the grid's right edge is that much further right.
+- No tolerance in the capture comparison was touched. The body-pitch
+  estimator of a wrapping state (`WRAP_STATES`, today only the source
+  view) now measures the median of the gaps that span a line, not of
+  every band gap: a line number on a blank source line is its own band a
+  few pixels from its neighbour, and counting that gap as line spacing
+  made the median unstable. The threshold stays 5 px and a real line
+  height difference still shows in full.
 
 ## The component
 
