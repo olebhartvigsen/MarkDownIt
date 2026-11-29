@@ -665,6 +665,7 @@ if(BUILD_TESTS)
         src/layout/list_layout.cpp
         src/layout/code_layout.cpp
         src/layout/table_layout.cpp
+        src/layout/json_tree_layout.cpp
         src/layout/svg_mermaid_layout.cpp
         src/layout/display_player.cpp
         src/svgtext.cpp
