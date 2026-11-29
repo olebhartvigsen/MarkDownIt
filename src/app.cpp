@@ -5810,7 +5810,10 @@ void AppWindow::OpenFileDialog() {
     ofn.hwndOwner = hwnd_;
     ofn.lpstrFile = buf;
     ofn.nMaxFile = MAX_PATH;
-    ofn.lpstrFilter = L"Markdown (*.md;*.markdown;*.mmd;*.mermaid;*.svg)\0*.md;*.markdown;*.mmd;*.mermaid;*.svg\0CSV tables (*.csv;*.tsv)\0*.csv;*.tsv\0All Files\0*.*\0";
+    // A JSON file opens like a document: the viewer reads it as a tree,
+    // read-only, the way a CSV or TSV file opens as a table (the same
+    // extension list the Open dialog offers on macOS).
+    ofn.lpstrFilter = L"Markdown (*.md;*.markdown;*.mmd;*.mermaid;*.svg)\0*.md;*.markdown;*.mmd;*.mermaid;*.svg\0CSV tables (*.csv;*.tsv)\0*.csv;*.tsv\0JSON (*.json)\0*.json\0All Files\0*.*\0";
     ofn.nFilterIndex = 1;
     ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST;
     ofn.lpstrTitle = L"Open Markdown File";
