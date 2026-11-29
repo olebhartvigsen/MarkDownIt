@@ -838,7 +838,7 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     // wheel left behind.
     static NSString* const kComparedFrames[] = {
         @"find", @"edit", @"outline", @"source", @"lower", @"end", @"tail",
-        @"shared", @"csv-pinned", @"dark", @"settings",
+        @"shared", @"csv-pinned", @"csv-find", @"dark", @"settings",
         @"diagram-sequence", @"diagram-gantt", @"diagram-pie",
         @"diagram-state", @"diagram-pie-uneven", @"diagram-pie-many"};
     for (NSString* pinned : kComparedFrames) {
@@ -1570,6 +1570,34 @@ static std::string OcrPdfPage(void* data, const std::string& path,
             app_->GetDocument().nodes.size(),
             [[view_ qaPinnedProbe] UTF8String],
             [[view_ qaBlockList] UTF8String]);
+    } else if ([state isEqualToString:@"csv-find"]) {
+        // Find inside a table document, the twin of the Windows state: a
+        // word that is plainly in a cell, with the bar open and the match
+        // count in the trace. The state opens its own file, so it does not
+        // depend on what the walk left behind.
+        app_->MarkClean();
+        [window_ setDocumentEdited:NO];
+        NSString* dir = [[window_ representedFilename]
+            stringByDeletingLastPathComponent];
+        if ([dir length] > 0) {
+            [self OpenPath:std::string(
+                [[dir stringByAppendingPathComponent:@"table-long.csv"]
+                    UTF8String])];
+        }
+        [view_ syncFrameToContent];
+        app_->ShowFind(FindBarMode::Find);
+        app_->findBar().model().SetSearchText(L"Copenhagen");
+        app_->RefreshFindResults(false);
+        // The match is near the top of the page; land the frame there so
+        // both captures photograph the same rows.
+        content_->SetScrollOffset(0.0f);
+        NSClipView* clip = [scrollView_ contentView];
+        [clip scrollToPoint:NSMakePoint(0.0f, 0.0f)];
+        [scrollView_ reflectScrolledClipView:clip];
+        [view_ setNeedsDisplay:YES];
+        platform::TraceMac("qa csv-find: matches=%zu visible=%d",
+                           app_->findBar().model().state().MatchCount(),
+                           app_->findBar().IsVisible() ? 1 : 0);
     } else if ([state isEqualToString:@"diagram-sequence"] ||
                [state isEqualToString:@"diagram-gantt"] ||
                [state isEqualToString:@"diagram-pie"] ||

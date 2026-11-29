@@ -41,7 +41,7 @@ $log = (Resolve-Path $OutDir).Path + "\walk.log"
 # shared runs last: it types into the document, so every state that
 # must see the pristine page comes first.
 $states = @("doc", "find", "edit", "outline", "source", "lower", "end", "tail", "tail2",
-            "dark", "welcome-dark", "print-pages", "shared", "csv-pinned",
+            "dark", "welcome-dark", "print-pages", "shared", "csv-pinned", "csv-find",
             "diagram-sequence", "diagram-gantt", "diagram-pie", "diagram-state",
             "diagram-pie-uneven", "diagram-pie-many")
 $env:MARKDOWNIT_QA_STATES = ($states -join ",")
@@ -163,6 +163,26 @@ if (Test-Path $log) {
         -not ((Get-Item $env:MARKDOWNIT_QA_PDF).Length -gt 0)) {
         Write-Host "windows smoke FAILED: the print-pages state wrote no PDF"
         Write-Host $printLine
+        exit 1
+    }
+}
+
+# Find in a table document: the csv-find state searched a word that is
+# plainly in a cell. A search that cannot see cell text reports zero, so
+# the count is the assertion, not the picture alone.
+if (Test-Path $log) {
+    $findLine = Get-Content $log | Where-Object {
+        $_ -match "^qa csv-find:"
+    } | Select-Object -First 1
+    $matches = if ($findLine) {
+        ([regex]"matches=(\d+)").Match($findLine).Groups[1].Value
+    } else { "" }
+    if (-not $matches) {
+        Write-Host "windows smoke FAILED: the csv-find state reported no match count"
+        exit 1
+    }
+    if ([int]$matches -lt 1) {
+        Write-Host "windows smoke FAILED: Find found no match in the visible cell ($findLine)"
         exit 1
     }
 }
