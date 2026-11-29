@@ -145,6 +145,22 @@ public:
     // The zoom the layout is at.
     float zoom() const { return zoom_; }
 
+    // The code role's size, in DIPs, as the shell holds it.
+    //
+    // The source view draws the raw buffer in the code role, and the shell
+    // is the one that built that role: its size already carries the theme,
+    // the points-to-DIPs factor and the zoom the shell applies. The frame
+    // must not derive the number a second time, because two shells that
+    // resolve it differently (a different zoom at capture time, a DPI
+    // factor, a theme chosen at a different moment) then draw the same
+    // buffer at two pitches. The caller hands the number in; a shell that
+    // hands nothing gets the frame's own base metrics, which is the rule
+    // the mac view has always used.
+    void SetCodeRoleSize(float dip) {
+        codeRoleSizeDip_ = dip;
+        ++themeEpoch_;
+    }
+
     // Turns the word wrap on or off.
     //
     // With the wrap off the text is laid out on one very wide line and
@@ -578,12 +594,19 @@ private:
                                             uint32_t start, uint32_t end,
                                             bool trimBlanks = false) const;
 
-    // Applies the Windows line spacing to measured lines: every line is
-    // as tall as heightMult times the em, and its baseline sits
-    // lineHeightEm is the CSS line-height: the line box is that many
-    // ems tall and the glyphs are centred in it with half-leading.
-    // Only the source view layout still measures through the renderer;
-    // the document walk measures through the shared modules.
+    // The code role's size the source view lays out with, in DIPs: the
+    // shell's number when it handed one in, else the frame's own base
+    // metric at the current zoom.
+    float CodeRoleSizeDip() const;
+
+    // Applies the CSS line box to measured lines: every line is
+    // lineHeightEm times the em tall and the glyphs are centred in it
+    // with half-leading, the rule both engines apply in BuildBlock.
+    void ApplyLineSpacingForEm(std::vector<TextLine>* lines, float emDip,
+                               float lineHeightEm) const;
+
+    // The same rule for a caller that holds the role in points: the em is
+    // the point size through the points-to-DIPs factor and the zoom.
     void ApplyLineSpacing(std::vector<TextLine>* lines, float ptSize,
                           float lineHeightEm) const;
 
@@ -696,6 +719,10 @@ private:
     int searchCurrent_ = -1;
     // The zoom of the document.
     float zoom_ = 1.0f;
+    // The code role's size as the owning shell holds it, in DIPs. Zero
+    // means the shell handed none, and the base metric at the zoom
+    // answers instead.
+    float codeRoleSizeDip_ = 0.0f;
     // Whether the side padding slides below a narrow pane (the mac rule),
     // and the theme epoch, bumped when the metrics change, so a reused
     // layout can never outlive the numbers it was measured with.

@@ -444,6 +444,7 @@ if(BUILD_TESTS AND APPLE)
         tests/text_engine_mac_test.cpp
         tests/svg_native_mac_test.mm
         tests/document_renderer_test.cpp
+        tests/source_view_pitch_test.cpp
         tests/welcome_screen_test.cpp
         src/macos/text_engine_mac.cpp
         src/macos/fonts_mac.mm
@@ -472,6 +473,7 @@ elseif(BUILD_TESTS)
         tests/incremental_test.cpp
         tests/analytics_test.cpp
         tests/renderer_win_test.cpp
+        tests/source_view_pitch_test.cpp
         tests/clipboard_test.cpp
         tests/formatting_test.cpp
         tests/autoformat_test.cpp

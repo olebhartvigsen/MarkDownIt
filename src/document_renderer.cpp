@@ -296,14 +296,25 @@ FontSpec DocumentRenderer::DiagramFontFor(const Node& node, float baseSize,
     return MakeFont(metrics_, baseSize * kPtToDip, bold, italic, monospace);
 }
 
-void DocumentRenderer::ApplyLineSpacing(std::vector<TextLine>* lines, float ptSize,
-                                    float lineHeightEm) const {
-    const float em = ptSize * kPtToDip * zoom_;
+float DocumentRenderer::CodeRoleSizeDip() const {
+    // The shell's number wins. It built the code role, so its size is the
+    // one the code card, the pills and the source view share; deriving it
+    // again here is what let two shells draw the same buffer at two
+    // pitches. A shell that hands nothing gets this frame's own base
+    // metric at the zoom, the rule the mac view has always used.
+    if (codeRoleSizeDip_ > 0.0f) return codeRoleSizeDip_;
+    return metrics_.codeFontSize * kPtToDip * zoom_;
+}
+
+void DocumentRenderer::ApplyLineSpacingForEm(std::vector<TextLine>* lines,
+                                         float emDip, float lineHeightEm) const {
+    const float em = emDip;
     // The CSS model: the line box is lineHeightEm times the font size,
     // and the glyphs are centred in it with half-leading. The font's
-    // natural box and ascent come from Core Text, so a large face and
-    // a small one sit in their line boxes the way a browser places
-    // them rather than being pushed to the top by one fixed ratio.
+    // natural box and ascent come from the engine behind the seam, so a
+    // large face and a small one sit in their line boxes the way a
+    // browser places them rather than being pushed to the top by one
+    // fixed ratio.
     float natural = em;
     float fontAscent = em;
     if (engine_ && !lines->empty() && !lines->front().runs.empty()) {
@@ -318,6 +329,11 @@ void DocumentRenderer::ApplyLineSpacing(std::vector<TextLine>* lines, float ptSi
         line.height = height;
         line.ascent = ascent;
     }
+}
+
+void DocumentRenderer::ApplyLineSpacing(std::vector<TextLine>* lines, float ptSize,
+                                    float lineHeightEm) const {
+    ApplyLineSpacingForEm(lines, ptSize * kPtToDip * zoom_, lineHeightEm);
 }
 
 float DocumentRenderer::Measure(const Document& doc, float widthDip) {
@@ -669,16 +685,23 @@ void DocumentRenderer::LayoutSourceBlocks(float x, float width, float* y) {
 
     GlyphRun run;
     run.text = text;
-    run.font = MakeFont(metrics_, metrics_.codeFontSize * kPtToDip * zoom_,
-                        false, false, true);
+    // The code role's size is the shell's, not a number this frame
+    // derives again: the role the code card was built with already
+    // carries the theme, the points-to-DIPs factor and the shell's zoom.
+    const float emDip = CodeRoleSizeDip();
+    run.font = MakeFont(metrics_, emDip, false, false, true);
     const Color color = layout::ToColor(palette_.textPrimary);
     run.color = color;
     std::vector<GlyphRun> runs;
     runs.push_back(std::move(run));
 
     block.lines = engine_->MeasureWrapped(runs, width, 0.0f);
-    ApplyLineSpacing(&block.lines, metrics_.codeFontSize,
-                     metrics_.codeLineHeight);
+    // The code role's line box, the one the Direct2D source view drew:
+    // the multiplier times the em, with the glyphs centred by half
+    // leading and the face's own ascent placing the baseline. The rule
+    // is BuildBlock's for a lineHeightEm, applied to the same em, so the
+    // pitch no longer depends on what an engine calls a natural line.
+    ApplyLineSpacingForEm(&block.lines, emDip, metrics_.codeLineHeight);
     for (const TextLine& line : block.lines) {
         block.height += line.height;
     }
