@@ -21,10 +21,15 @@
 #include "../src/dom.h"
 #include "../src/theme.h"
 
+#include "../src/document_renderer.h"
+#include "../src/parser.h"
+
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
 #include <algorithm>
+#include <fstream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -1556,3 +1561,161 @@ TEST(RendererWin, RealEngineWrappedSlices) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// The wash measurement the owner asked for before the walk's rectangles take
+// over the highlight fills on Windows (owner decision, 2026-11-28). The same
+// document is painted twice at one zoom: once by the Windows frame, whose
+// washes come from platform::DWriteRangeSource over the DirectWrite caret
+// layout, and once by platform::DocumentRenderer, whose washes come from the
+// walk's own TextLines. Only the text blocks are compared, because both
+// frames wash those through the highlight passes; a code card and a table
+// row keep their own surfaces. The rectangles are paired per block band in
+// draw order, so the largest |dx|, |dy|, |dw| and |dh| is the largest pixel
+// move the adoption takes. The test prints the numbers instead of pinning
+// them; the commit that adopts the walk records the result.
+TEST(RendererWin, WashGeometryDeltaAgainstTheWalk) {
+    static const char* const kFixtures[] = {
+        "cjk-and-emoji.md",      "headings-and-break.md",
+        "lists-nested.md",       "long-word.md",
+        "paragraphs-and-inline.md", "quote-and-code.md",
+        "right-to-left.md",      "wide-table.md",
+    };
+    static const float kZooms[] = {1.0f, 1.5f, 0.5f};
+
+    const Palette pal = BasePalette();
+    const float width = 900.0f;
+
+    float worstX = 0.0f, worstY = 0.0f, worstW = 0.0f, worstH = 0.0f;
+    for (float zoom : kZooms) {
+        for (const char* name : kFixtures) {
+            const std::string path =
+                std::string("tests/fixtures/parity/") + name;
+            std::ifstream file(path, std::ios::binary);
+            if (!file) {
+                printf("WASH_DELTA skip %s (no file)\n", name);
+                continue;
+            }
+            std::ostringstream buf;
+            buf << file.rdbuf();
+            const std::string src = buf.str();
+            Document doc;
+            if (!ParseMarkdown(src, doc) || doc.nodes.empty()) {
+                printf("WASH_DELTA skip %s (parse)\n", name);
+                continue;
+            }
+            std::vector<TextMatch> marks;
+            TextMatch whole;
+            whole.start = 0;
+            whole.length = static_cast<uint32_t>(src.size());
+            marks.push_back(whole);
+
+            Renderer win;
+            ASSERT_TRUE(win.Init());
+            win.SetContentWidthMode(3);
+            win.SetZoom(zoom);
+            win.SetMarkers(&marks, true);
+            FakeRenderTarget rtWin;
+            platform::D2DTarget winTarget(&rtWin);
+            win.Render(winTarget, doc, width, 600.0f, 0.0f, 0.0f, 0.0f,
+                       nullptr);
+
+            platform::DWriteEngine dw;
+            platform::DocumentRenderer walk;
+            walk.SetTextEngine(&dw);
+            walk.SetZoom(zoom);
+            walk.SetContentWidthMode(3);
+            walk.SetSourceText(&src);
+            walk.SetTheme(BaseMetrics(), pal);
+            walk.SetMarkers(&marks);
+            walk.Measure(doc, width);
+            FakeRenderTarget rtWalk;
+            platform::D2DTarget walkTarget(&rtWalk);
+            walk.SetRenderTarget(&walkTarget);
+            walk.Render(doc, 0.0f, 0.0f);
+
+            const auto isMarker = [&pal](const FakeRenderTarget::Fill& f) {
+                return std::fabs(f.r - pal.markerBg.r) < 0.002f &&
+                       std::fabs(f.g - pal.markerBg.g) < 0.002f &&
+                       std::fabs(f.b - pal.markerBg.b) < 0.002f;
+            };
+            size_t winRects = 0, walkRects = 0;
+            for (const FakeRenderTarget::Fill& f : rtWin.fills) {
+                if (isMarker(f)) ++winRects;
+            }
+            for (const FakeRenderTarget::Fill& f : rtWalk.fills) {
+                if (isMarker(f)) ++walkRects;
+            }
+
+            // One band per drawn text line. A whole document marker washes
+            // every character of the line, so each side answers one band
+            // per line; the union of the fills in the band is the washed
+            // rectangle, and its four edges are what a reader sees move.
+            size_t bands = 0, unpaired = 0;
+            float ml = 0.0f, mt = 0.0f, mr = 0.0f, mb = 0.0f;
+            for (const platform::LaidOutBlock& block : walk.blocks()) {
+                if (block.kind != BlockKind::Heading &&
+                    block.kind != BlockKind::Paragraph &&
+                    block.kind != BlockKind::List &&
+                    block.kind != BlockKind::BlockQuote) {
+                    continue;
+                }
+                float lineTop = walk.TextTop(block);
+                for (const TextLine& line : block.lines) {
+                    const float bandTop = lineTop;
+                    const float bandBottom = lineTop + line.height;
+                    lineTop = bandBottom;
+                    ++bands;
+                    float al = 1.0e9f, at = 1.0e9f, ar = -1.0e9f,
+                          ab = -1.0e9f;
+                    float bl = 1.0e9f, bt = 1.0e9f, br = -1.0e9f,
+                          bb = -1.0e9f;
+                    bool hasA = false, hasB = false;
+                    const auto collect = [&](const FakeRenderTarget::Fill& f,
+                                             float* l, float* t, float* r,
+                                             float* bo, bool* has) {
+                        const float cy = f.top + (f.bottom - f.top) * 0.5f;
+                        if (cy < bandTop || cy > bandBottom) return;
+                        if (f.left + 0.5f < block.x ||
+                            f.left > block.x + block.width + 0.5f) {
+                            return;
+                        }
+                        *l = (std::min)(*l, f.left);
+                        *t = (std::min)(*t, f.top);
+                        *r = (std::max)(*r, f.right);
+                        *bo = (std::max)(*bo, f.bottom);
+                        *has = true;
+                    };
+                    for (const FakeRenderTarget::Fill& f : rtWin.fills) {
+                        if (!isMarker(f)) continue;
+                        collect(f, &al, &at, &ar, &ab, &hasA);
+                    }
+                    for (const FakeRenderTarget::Fill& f : rtWalk.fills) {
+                        if (!isMarker(f)) continue;
+                        collect(f, &bl, &bt, &br, &bb, &hasB);
+                    }
+                    if (!hasA || !hasB) {
+                        if (hasA != hasB) ++unpaired;
+                        continue;
+                    }
+                    ml = (std::max)(ml, std::fabs(al - bl));
+                    mt = (std::max)(mt, std::fabs(at - bt));
+                    mr = (std::max)(mr, std::fabs(ar - br));
+                    mb = (std::max)(mb, std::fabs(ab - bb));
+                }
+            }
+            printf("WASH_DELTA %s z=%.2f bands=%zu winRects=%zu "
+                   "walkRects=%zu unpaired=%zu maxdl=%.3f maxdt=%.3f "
+                   "maxdr=%.3f maxdb=%.3f\n",
+                   name, zoom, bands, winRects, walkRects, unpaired, ml, mt,
+                   mr, mb);
+            fflush(stdout);
+            worstX = (std::max)(worstX, ml);
+            worstY = (std::max)(worstY, mt);
+            worstW = (std::max)(worstW, mr);
+            worstH = (std::max)(worstH, mb);
+        }
+    }
+    printf("WASH_DELTA worst maxdl=%.3f maxdt=%.3f maxdr=%.3f maxdb=%.3f\n",
+           worstX, worstY, worstW, worstH);
+    fflush(stdout);
+}
