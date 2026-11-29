@@ -2,6 +2,20 @@
 
 > **For Hermes:** Brug subagent-driven-development til at implementere denne plan opgave for opgave.
 
+**Status (2026-11-29): complete.**
+Every phase is in the tree: the fence language tag (`Node::lang` in
+`src/dom.h:155`, filled in `src/parser.cpp:675`), the model and parsers
+(`src/mermaid/model.h`, `src/mermaid/parse.cpp`, `src/mermaid/seq_parse.cpp`),
+layered layout (`src/mermaid/layout*.cpp`), the shared painter
+(`src/mermaid/painter.cpp`) and a cache (`src/diagramcache.*`, covered by
+`tests/diagramcache_test.cpp`). Two parts were later replaced: the flowchart
+layout this plan describes was rebuilt as a native dagre port in
+`2026-09-05_180000-mermaid-flowchart-native.md`, and the live render path now
+uses the source-plus-zoom cache in `src/mermaid/layout_cache.h`, so
+`src/diagramcache.*` serves its test only. The plan's sequence, cache,
+fallback and reparse phases all hold, and state, class, pie and gantt
+diagrams were added after it.
+
 **Mål:** Vise indlejrede ```mermaid-kodeblokke som tegnede diagrammer i stedet for rå tekst.
 
 **Arkitektur:** En native Direct2D-diagramrenderer. Parseren beholder sprogtaggen på fence'en, en ny mermaid-parser oversætter kildeteksten til en abstrakt graf, en layout-motor placerer noder, og renderer.cpp tegner grafen med de eksisterende Direct2D-primitiver. Ingen JavaScript-motor, ingen netværk, ingen nye afhængigheder.

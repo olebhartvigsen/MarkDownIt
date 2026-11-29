@@ -3,7 +3,7 @@
 This reference is normative for the rendered page and for editing, in both
 native builds: Win32 (`src/renderer.cpp`, `src/app.cpp`) and macOS
 (`src/document_renderer.cpp`, `src/macos/app_mac.cpp`). It absorbs two
-one-time plans, `.hermes/plans/2026-08-12_105500-markdown-layout-typography.md`
+one-time plans, `.hermes/plans/completed/2026-08-12_105500-markdown-layout-typography.md`
 and `.hermes/plans/2026-08-12_140000-wysiwyg-editor.md`, and replaces them as
 the standing statement of what the page looks like and how editing behaves.
 

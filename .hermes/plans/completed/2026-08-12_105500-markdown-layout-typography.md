@@ -5,6 +5,21 @@
 > historical: the rules, the recorded divergences and the open items
 > live there, and the shipped numbers live in `src/theme.h`.
 
+**Status (2026-11-29): complete.**
+All seven tasks landed, on both ports: the tokens in `src/theme.h`
+(`LayoutMetrics`, `maxContentWidth`), `ComputeMetrics` in `src/renderer.cpp:222`
+and `src/document_renderer.cpp:589`, the type scale and palette pass, the
+differentiated block gaps, and the code, quote and table polish.
+`tests/layout_golden_test.cpp`, `tests/renderer_win_test.cpp` and
+`tests/document_renderer_test.cpp` pin the numbers, and
+`tests/fixtures/layout-showcase.md` drives the launch smoke captures. Night
+mode and syntax highlighting stayed out of scope by the plan's own open
+questions; the four places the shipped code answers differently are listed in
+the audit closure below.
+
+*Earlier status, as recorded then: the "Status on macOS (October 23, 2026)"
+and "Audit closure (October 31, 2026)" sections below are kept unchanged.*
+
 
 > **For Hermes:** Use subagent-driven-development to implement this plan
 > task-by-task. Use `wsl-windows-native-dev` for the build-swap-verify loop.
