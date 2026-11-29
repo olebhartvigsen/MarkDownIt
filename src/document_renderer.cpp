@@ -416,7 +416,7 @@ float DocumentRenderer::Measure(const Document& doc, float widthDip) {
             contentWidth_ -= gutter.width;
             if (contentWidth_ < 1.0f) contentWidth_ = 1.0f;
             originX_ = wrap_ ? (widthDip - (contentWidth_ + gutter.width)) *
-                                   0.5f
+                                       0.5f + gutter.width
                              : pad + gutter.width;
         }
     }
