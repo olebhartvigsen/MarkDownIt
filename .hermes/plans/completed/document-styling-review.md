@@ -6,6 +6,19 @@ window onto the markdown text itself, against
 fix what does not hold up. Windows keeps its own document look where
 the two platforms legitimately differ; the shared rhythm stays shared.
 
+**Status (2026-11-29): complete.**
+Every finding closed: the H1/H2 hairline rule removed on both ports and the
+theme comment corrected (`fbff059`), the `lower` and `end` capture states added
+to both walks and both smoke scripts (`5ef6e95`), the fence text read where it
+lives (`1022589`), and the comparison counting text instead of hairlines
+(`29477ac`). The mac viewport options left with the same batch: no Wider
+Content command and no document width row remain in `src/`, and the pane is
+pinned to Full. `references/macos-qa.md` records each change and the capture
+parity run after it is the oracle.
+
+*Earlier status, as recorded then: the "Status" section at the end is kept
+unchanged.*
+
 ## Method
 
 - Read the binding style guide and map every part of it to the code:

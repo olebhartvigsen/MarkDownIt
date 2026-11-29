@@ -5,6 +5,18 @@ Windows control sitting in a mac window. Research the official Apple
 guidance, then implement a mac-app chrome that follows it. The user
 allowed anything, a ribbon included, as long as it complies.
 
+**Status (2026-11-29): complete.**
+All four batches landed: the native toolbar in `src/macos/toolbar_mac.*` with
+`ribbon_mac.*` deleted (`544513f`), the sidebar material (`2e522b7`), the
+find bar on the system controls, and the finish pass that fixed the chevron
+tint, the rounded fill, the find bar rows and the blinking caret (`f686ed9`,
+`2c622b6`, `cbe7547`, `a3b7e3e`, recorded in `references/macos-qa.md`).
+`tools/check_mac_chrome.py` is the standing gate, `tools/check_mac_bundle.py`
+no longer looks for strip icons, and the comparison tool checks the Windows
+palette alone. The standing document is `references/macos-native-chrome.md`.
+
+*Earlier status, as recorded then: the batch list below is kept unchanged.*
+
 ## Research, short form
 
 Sources read: the macOS Human Interface Guidelines pages for Windows,

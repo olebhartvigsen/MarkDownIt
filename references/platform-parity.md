@@ -120,7 +120,7 @@ its own), so the record shape is not a mac spelling either (2026-11-28).
 ## Decisions that shape parity, 2026-11-29
 
 The repo owner answered the three open questions of the editable CSV and JSON
-plan (`.hermes/plans/2026-11-29_170614-editable-csv-and-json.md`) on this date.
+plan (`.hermes/plans/completed/2026-11-29_170614-editable-csv-and-json.md`) on this date.
 They are decisions, not options, and two of the three are parity rulings, so
 they are recorded here beside the code they govern.
 

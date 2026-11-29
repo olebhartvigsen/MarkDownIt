@@ -17,6 +17,30 @@ both kinds on every change. What has to be built is the small layer that turns
 "the reader typed a character in this cell" or "in this value" into the right
 splice, plus the gates that currently refuse the mode.
 
+**Status (2026-11-29): complete.**
+All seven slices are in `main`. The modules are `src/csvedit.*` (`f53a5b2`)
+and `src/jsonedit.*` (`d0f7f1d`), the controller bodies are
+`InsertTableCellText`, `DeleteTableCellText`, `InsertJsonValueText`,
+`DeleteJsonValueText`, `AddJsonMember`, `RemoveJsonMember`, `AddJsonElement`,
+`RemoveJsonElement`, `BeginJsonRename` and `CanSave`
+(`src/documentcontroller.*`), and the one input route is
+`DocumentController::RouteForTextInput` (`src/documentcontroller.cpp:957`),
+which returns `kSource`, `kCell`, `kJsonValue` or `kMarkdown` from the document
+kind and the view alone. Structure landed in `4d7ef3b`, `95e4989` and
+`d8bf166` (records, columns, cell selections), members and elements in
+`1175a49`, bare keys in `05e3202`. The source view is a byte editor on the same
+model on both ports (`f674532`, `src/app.cpp`, `src/macos/app_mac.cpp`). Tests:
+`tests/csvedit_test.cpp`, `tests/jsonedit_test.cpp` and
+`tests/source_view_typing_test.cpp` on both targets, with the UTF-8 refusal in
+`tests/csvedit_test.cpp:588` and the command matrix in
+`tests/commandstate_test.cpp:134`. Slice 7's QA states are `csv-edit` and
+`json-edit`, photographed and counted in both smoke walks (`8835c5d`,
+`67179c9`), and `references/csv-view.md` and `references/json-view.md` now
+describe the editable stance.
+
+*Earlier status, as recorded then: the status table and the slice notes below
+are kept unchanged.*
+
 **Status in this plan**
 
 | Area | Status |
