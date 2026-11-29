@@ -4231,6 +4231,12 @@ void AppWindow::QAAdvance() {
             std::stringstream ss;
             ss << f.rdbuf();
             LoadDocumentText(ss.str(), path);
+            // The state reads its own file, so it also sets its own mode: a
+            // table document no longer opens read only by itself (plan
+            // 2026-11-29, slice 1), and the state before this one leaves edit
+            // mode on. The picture is the reading one, exactly as the mac
+            // walk's OpenPath draws it.
+            if (editing_) SetEdit(false);
             // The measure runs in the paint, so a scroll here would clamp
             // against the height the previous document left behind: measure
             // the page that was just loaded, then ask for the scroll the
