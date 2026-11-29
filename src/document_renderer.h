@@ -599,6 +599,15 @@ private:
     // metric at the current zoom.
     float CodeRoleSizeDip() const;
 
+    // Whether the engine left a source break inside a run, which the seam's
+    // wrap rule says a caller must break itself.
+    bool SourceBreaksLeftUnsplit(const std::vector<TextLine>& lines) const;
+
+    // The raw buffer's lines, broken at its own breaks and wrapped at the
+    // column, every byte in exactly one piece.
+    std::vector<TextLine> BreakSourceLines(const GlyphRun& run,
+                                           float width) const;
+
     // Applies the CSS line box to measured lines: every line is
     // lineHeightEm times the em tall and the glyphs are centred in it
     // with half-leading, the rule both engines apply in BuildBlock.

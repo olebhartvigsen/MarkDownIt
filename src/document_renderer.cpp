@@ -669,6 +669,69 @@ private:
 
 }  // namespace
 
+// True when a measured line carries a source break inside a run, which an
+// engine that honours the seam's wrap rule never does: the break byte may
+// end its line's last run (both engines keep it there, so the byte
+// account survives), but never sit in the middle of one.
+bool DocumentRenderer::SourceBreaksLeftUnsplit(
+        const std::vector<TextLine>& lines) const {
+    for (const TextLine& line : lines) {
+        for (size_t i = 0; i < line.runs.size(); ++i) {
+            const std::string& text = line.runs[i].text;
+            const size_t nl = text.find('\n');
+            if (nl == std::string::npos) continue;
+            const bool endsThisRun = nl == text.size() - 1;
+            const bool lastRun = i + 1 == line.runs.size();
+            if (!(endsThisRun && lastRun)) return true;
+        }
+    }
+    return false;
+}
+
+// The raw buffer's lines, broken by the class.
+//
+// One paragraph (the pieces up to and including its break) goes to the
+// engine as one batch of word pieces, so an engine that wraps by run
+// composes the paragraph's visual lines; the break byte rides the piece
+// it closes, so every byte of the buffer sits in exactly one piece and
+// the block's identity map to the source still lands on every offset.
+std::vector<TextLine> DocumentRenderer::BreakSourceLines(
+        const GlyphRun& run, float width) const {
+    std::vector<TextLine> out;
+    const std::string& text = run.text;
+    size_t at = 0;
+    while (at < text.size()) {
+        std::vector<GlyphRun> pieces;
+        while (at < text.size()) {
+            size_t end = at;
+            while (end < text.size() && text[end] != '\n' && text[end] != ' ') {
+                ++end;
+            }
+            const bool newline = end < text.size() && text[end] == '\n';
+            GlyphRun piece = run;
+            if (end >= text.size()) {
+                piece.text = text.substr(at, end - at);
+                at = end;
+            } else {
+                // The closing byte (a space or the break) rides the piece.
+                piece.text = text.substr(at, end - at + 1);
+                at = end + 1;
+            }
+            if (!piece.text.empty()) pieces.push_back(std::move(piece));
+            if (newline || at >= text.size()) break;
+        }
+        if (pieces.empty()) break;
+        std::vector<TextLine> got =
+            engine_->MeasureWrapped(pieces, width, 0.0f);
+        // An engine that honours the trailing break closes one empty line
+        // after it; the source draws no line for that.
+        while (!got.empty() && got.back().runs.empty()) got.pop_back();
+        for (TextLine& line : got) out.push_back(std::move(line));
+    }
+    if (out.empty()) return engine_->MeasureWrapped({run}, width, 0.0f);
+    return out;
+}
+
 void DocumentRenderer::LayoutSourceBlocks(float x, float width, float* y) {
     if (!sourceText_ || sourceText_->empty()) return;
 
@@ -696,6 +759,18 @@ void DocumentRenderer::LayoutSourceBlocks(float x, float width, float* y) {
     runs.push_back(std::move(run));
 
     block.lines = engine_->MeasureWrapped(runs, width, 0.0f);
+    // The seam's wrap rule makes a run unbreakable ("a run never breaks
+    // inside itself"), so the source's breaks are the class's duty, like
+    // the walk's. One engine answers the whole buffer as one run of text
+    // with every newline still inside it, because its byte account of the
+    // layout failed and the fallback keeps the bytes whole; the target
+    // then breaks those newlines itself, in its own line spacing, and the
+    // pitch stops being the code role's. When a break is left inside a
+    // run the class breaks the buffer itself, one line per source break,
+    // wrapped at the column, with every byte in exactly one piece.
+    if (SourceBreaksLeftUnsplit(block.lines)) {
+        block.lines = BreakSourceLines(runs.front(), width);
+    }
     // The code role's line box, the one the Direct2D source view drew:
     // the multiplier times the em, with the glyphs centred by half
     // leading and the face's own ascent placing the baseline. The rule

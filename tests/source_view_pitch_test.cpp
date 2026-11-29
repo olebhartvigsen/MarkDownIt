@@ -178,3 +178,92 @@ TEST(SourceViewPitch, TheZoomScalesTheShellsNumberOnlyOnce) {
                     2.0f,
                 0.001f);
 }
+namespace {
+
+// An engine that answers a whole buffer as one run of text with its
+// newlines still inside, the fallback the Windows engine takes when its
+// byte account of the layout fails. The target would then break those
+// newlines itself, in its own line spacing, which is the pitch split the
+// capture caught.
+class NoBreakEngine : public TextEngine {
+public:
+    std::vector<TextLine> MeasureWrapped(const std::vector<GlyphRun>& runs,
+                                          float maxWidth,
+                                          float lineSpacing) override {
+        (void)maxWidth;
+        (void)lineSpacing;
+        TextLine line;
+        float x = 0.0f;
+        for (const GlyphRun& run : runs) {
+            GlyphRun piece = run;
+            piece.x = x;
+            x += static_cast<float>(run.text.size()) * 8.0f;
+            line.height = run.font.size;
+            line.ascent = run.font.size;
+            line.runs.push_back(std::move(piece));
+        }
+        line.width = x;
+        return {line};
+    }
+
+    uint32_t HitTestOffset(const TextLine& line, float x,
+                            bool* outTrailing) const override {
+        if (outTrailing) *outTrailing = false;
+        (void)line;
+        return x <= 0.0f ? 0u : static_cast<uint32_t>(x / 8.0f);
+    }
+
+    platform::Rect OffsetToRect(const TextLine& line,
+                                uint32_t offset) const override {
+        platform::Rect rect;
+        rect.x = static_cast<float>(offset) * 8.0f;
+        rect.width = 8.0f;
+        rect.height = line.height;
+        return rect;
+    }
+
+    float LineHeight(const FontSpec& font) const override {
+        return font.size * 1.5f;
+    }
+};
+
+}  // namespace
+
+TEST(SourceViewPitch, TheClassBreaksABufferTheEngineLeftUnsplit) {
+    // The engine fails the seam's wrap rule and hands back the whole
+    // buffer as one run. The class breaks it at its own newlines, and the
+    // pitch is still the code role's em box, not the target's own line
+    // spacing. Every byte stays in the block in order.
+    const std::string source = "one\ntwo\nthree\nfour\n";
+    const LayoutMetrics metrics = BaseMetrics();
+
+    NoBreakEngine engine;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(metrics, BasePalette());
+    renderer.SetSourceText(&source);
+    renderer.SetSourceMode(true);
+    const float kShellSize = 16.5f;
+    renderer.SetCodeRoleSize(kShellSize);
+    static const Document kEmpty;
+    renderer.Measure(kEmpty, 600.0f);
+
+    ASSERT_EQ(renderer.blocks().size(), 1u);
+    const LaidOutBlock& block = renderer.blocks()[0];
+    // One line per source break, the last one closed by the buffer's own
+    // trailing newline.
+    EXPECT_EQ(block.lines.size(), 4u);
+    size_t bytes = 0;
+    for (const TextLine& line : block.lines) {
+        EXPECT_NEAR(line.height, metrics.codeLineHeight * kShellSize, 0.001f);
+        for (const GlyphRun& run : line.runs) bytes += run.text.size();
+    }
+    // Every byte of the buffer is in exactly one drawn piece.
+    EXPECT_EQ(bytes, source.size());
+    // The block's map to the source is still the identity.
+    EXPECT_EQ(block.visToSrc.size(), source.size() + 1);
+    // And the caret still lands on every byte.
+    for (uint32_t at = 0; at <= source.size(); ++at) {
+        EXPECT_EQ(renderer.NormalizeToRenderedCaret(at), at);
+    }
+}
