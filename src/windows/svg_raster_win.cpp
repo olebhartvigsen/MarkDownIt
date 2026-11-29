@@ -18,20 +18,8 @@
 
 #include "windows/svg_raster_win.h"
 
-// The shell's device hand off. Its body lives here rather than in
-// src/renderer.cpp, which the painter ratchet holds at zero platform graphics
-// names: the parameter is a Direct2D type and this file is already the one
-// that speaks the device. renderer.h comes after the DrawText undef above,
-// like every header that reads the seam.
-#include "renderer.h"
-
 #include "platform/offset_target.h"
 #include "svgdoc.h"
-
-void Renderer::SetD2DDeviceContext5(ID2D1DeviceContext5* ctx) {
-    d2d_ctx5_ = ctx;
-    if (frameSvg_) frameSvg_->SetDevice(ctx, dw_factory_);
-}
 
 namespace platform {
 namespace {
