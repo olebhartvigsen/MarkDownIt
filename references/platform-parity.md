@@ -160,6 +160,9 @@ ribbon command needs a row here or a row in the next section.
 | cmdAddColumnLeft | addColumnLeft |
 | cmdAddRow | addRowBelow |
 | cmdAddRowAbove | addRowAbove |
+| cmdCsvAddRow | csvAddRowBelow |
+| cmdCsvAddRowAbove | csvAddRowAbove |
+| cmdCsvRemoveRow | csvRemoveRow |
 | cmdAlignCenter | alignCenter |
 | cmdAlignLeft | alignLeft |
 | cmdAlignRight | alignRight |

@@ -387,6 +387,16 @@ void App::RemoveTableRow() {
     controller_.RemoveTableRow();
 }
 
+// A CSV record is a line of the file, not a markdown row: the controller
+// plans the splice against the file's own line ending and grid width.
+void App::CsvAddRow(bool above) {
+    controller_.InsertCsvRecord(above);
+}
+
+void App::CsvRemoveRow() {
+    controller_.RemoveCsvRecord();
+}
+
 // Adds a column to the left or the right of the caret's column.
 void App::AddTableColumn(bool right) {
     controller_.AddTableColumn(right);

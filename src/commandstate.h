@@ -108,6 +108,10 @@ struct Requirements {
     // The command changes the text, so a read-only document has no place
     // for it. needsEditing covers the mode; this one covers the kind.
     bool needsWritable = false;
+    // Acts on one CSV record: the document is a table, the mode is editing,
+    // and the caret is in the grid. The row commands of a markdown table are
+    // a different thing and are gated by their TableNeed.
+    bool needsCellRecord = false;
     bool needsSelection = false;
     bool needsQuery = false;
     bool needsUndo = false;

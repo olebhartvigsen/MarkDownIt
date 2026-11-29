@@ -146,4 +146,88 @@ bool DeleteAfter(const std::string& utf8Text, char delimiter,
     return false;
 }
 
+namespace {
+
+// The record that holds `at`: the first whose span contains it, or the last
+// record when the caret sits past every ending (the end of the file). -1 when
+// there is no record to act on.
+int RecordAt(const csv::Table& table, std::uint32_t at) {
+    for (std::size_t i = 0; i < table.records.size(); ++i) {
+        const csv::RecordSpan& record = table.records[i];
+        if (at >= record.start && at < record.end) return static_cast<int>(i);
+    }
+    if (!table.records.empty() && at >= table.records.back().start) {
+        return static_cast<int>(table.records.size() - 1);
+    }
+    return -1;
+}
+
+}  // namespace
+
+bool InsertRecord(const std::string& utf8Text, char delimiter,
+                  std::uint32_t at, std::size_t columns, bool before,
+                  Splice* out) {
+    if (!out || columns == 0) return false;
+    const csv::Table table = csv::Parse(utf8Text, delimiter);
+    if (table.unsupportedEncoding || table.records.empty()) return false;
+    const int index = RecordAt(table, at);
+    if (index < 0) return false;
+    const csv::RecordSpan& record = table.records[static_cast<std::size_t>(index)];
+
+    // The record's own ending, else the one before it, else LF. The bytes are
+    // copied, so a CRLF file stays CRLF and an LF file stays LF.
+    std::string ending = "\n";
+    if (record.hasLineEnd && record.lineEnd < record.end) {
+        ending = utf8Text.substr(record.lineEnd, record.end - record.lineEnd);
+    } else {
+        for (std::size_t i = table.records.size(); i-- > 0;) {
+            const csv::RecordSpan& other = table.records[i];
+            if (other.hasLineEnd && other.lineEnd < other.end) {
+                ending = utf8Text.substr(other.lineEnd,
+                                         other.end - other.lineEnd);
+                break;
+            }
+        }
+    }
+
+    const std::string fields(columns > 1 ? columns - 1 : 0, delimiter);
+    if (before) {
+        out->offset = record.start;
+        out->length = 0;
+        out->text = fields + ending;
+        out->caret = record.start;
+        return true;
+    }
+    if (record.hasLineEnd) {
+        out->offset = record.end;
+        out->length = 0;
+        out->text = fields + ending;
+        out->caret = record.end;
+        return true;
+    }
+    // The last record has no break: the new record brings one with it, so
+    // the file gains no trailing newline it did not have.
+    out->offset = record.end;
+    out->length = 0;
+    out->text = ending + fields;
+    out->caret = record.end + static_cast<std::uint32_t>(ending.size());
+    return true;
+}
+
+bool RemoveRecord(const std::string& utf8Text, char delimiter,
+                  std::uint32_t at, Splice* out) {
+    if (!out) return false;
+    const csv::Table table = csv::Parse(utf8Text, delimiter);
+    if (table.unsupportedEncoding || table.records.empty()) return false;
+    const int index = RecordAt(table, at);
+    if (index < 0) return false;
+    const csv::RecordSpan& record = table.records[static_cast<std::size_t>(index)];
+    if (record.end <= record.start) return false;
+    out->offset = record.start;
+    out->length = record.end - record.start;
+    out->text.clear();
+    out->caret = record.start;
+    return true;
+}
+
 }  // namespace csvedit

@@ -62,6 +62,9 @@ enum class CommandId : uint8_t {
     InsertTable, AddRow, AddRowAbove, RemoveRow, AddColumn,
     AddColumnLeft, RemoveColumn, SplitCell,
     AlignLeft, AlignCenter, AlignRight, RemoveTable,
+    // CSV records: a record is not a markdown row, so the row commands
+    // above never touch a CSV file and these never touch a markdown table.
+    CsvAddRow, CsvAddRowAbove, CsvRemoveRow,
     // Office.
     ImportWord, ImportPdf, ExportWord, ExportPdf,
     // App menu.
@@ -296,6 +299,15 @@ inline constexpr CommandSpec kCommands[] = {
      "removeColumn:", true, NoWin, NoMac},
     {CommandId::SplitCell, "Split Cell", "cmdSplitCell", 10223, "splitCell:",
      true, NoWin, NoMac},
+    // CSV records (plan 2026-11-29, slice 3). Their own ids and selectors,
+    // because a CSV record is a line of the file and a markdown row is
+    // pipe syntax: one name for two operations would drift.
+    {CommandId::CsvAddRow, "Add CSV Row Below", "cmdCsvAddRow", 10230,
+     "csvAddRowBelow:", true, NoWin, NoMac},
+    {CommandId::CsvAddRowAbove, "Add CSV Row Above", "cmdCsvAddRowAbove", 10231,
+     "csvAddRowAbove:", true, NoWin, NoMac},
+    {CommandId::CsvRemoveRow, "Remove CSV Row", "cmdCsvRemoveRow", 10232,
+     "csvRemoveRow:", true, NoWin, NoMac},
     {CommandId::AlignLeft, "Align Left", "cmdAlignLeft", 10220, "alignLeft:",
      true, NoWin, NoMac},
     {CommandId::AlignCenter, "Align Center", "cmdAlignCenter", 10221,

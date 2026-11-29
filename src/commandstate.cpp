@@ -28,6 +28,20 @@ bool CellDocumentCommand(CommandId id) {
     }
 }
 
+// The commands that add or remove a CSV record. They are live in a table
+// document in edit mode, and the markdown row commands they sit beside are
+// not: a record is a line of the file, not pipe syntax.
+bool CsvRecordCommand(CommandId id) {
+    switch (id) {
+    case CommandId::CsvAddRow:
+    case CommandId::CsvAddRowAbove:
+    case CommandId::CsvRemoveRow:
+        return true;
+    default:
+        return false;
+    }
+}
+
 // A row helper keeps the table below one line per command.
 constexpr Requirements Doc(bool editing = false) {
     Requirements r;
@@ -134,6 +148,14 @@ const Requirements& RequirementsOf(CommandId id) {
     static const Requirements kJsonEditor = [] {
         Requirements r = Doc();
         r.needsJson = true;
+        return r;
+    }();
+    // One CSV record: the kind, the mode and a caret in the grid. The gate
+    // itself is the needsCellRecord row below, so the document kind is
+    // checked there and not by the file extension alone.
+    static const Requirements kCsvRecord = [] {
+        Requirements r = Doc(true);
+        r.needsCellRecord = true;
         return r;
     }();
     // One entry per TableNeed, in declaration order, so the table rows
@@ -281,6 +303,12 @@ const Requirements& RequirementsOf(CommandId id) {
         return kTables[static_cast<size_t>(TableNeed::RemoveColumn)];
     case CommandId::SplitCell:
         return kTables[static_cast<size_t>(TableNeed::SplitCell)];
+    // CSV records. They are not markdown table commands, so they carry no
+    // TableNeed; the needsCellRecord gate answers for them.
+    case CommandId::CsvAddRow:
+    case CommandId::CsvAddRowAbove:
+    case CommandId::CsvRemoveRow:
+        return kCsvRecord;
     case CommandId::AlignLeft:
     case CommandId::AlignCenter:
     case CommandId::AlignRight:
@@ -304,6 +332,13 @@ bool Enabled(CommandId id, const Context& ctx) {
     if (req.needsEditing && (ctx.welcome || !ctx.editing)) return false;
     if (req.needsMarkdown && (ctx.diagram || ctx.inCode)) return false;
     if (req.needsJson && !ctx.jsonDocument) return false;
+    // One CSV record needs the kind, the mode and a caret in the grid. The
+    // gate runs before the kind blocks below, so a .json document can never
+    // borrow a CSV record command.
+    if (req.needsCellRecord &&
+        !(ctx.tableDocument && ctx.editing && ctx.inTable)) {
+        return false;
+    }
     if (ctx.jsonDocument) {
         // A .json file is edited one scalar at a time (plan 2026-11-29,
         // slice 2). Markdown and the table commands stay down, and of the
@@ -324,7 +359,7 @@ bool Enabled(CommandId id, const Context& ctx) {
         if (req.needsMarkdown) return false;
         if (req.table != TableNeed::None) return false;
         if ((req.needsEditing || req.needsWritable) &&
-            !CellDocumentCommand(id)) {
+            !CellDocumentCommand(id) && !CsvRecordCommand(id)) {
             return false;
         }
     }

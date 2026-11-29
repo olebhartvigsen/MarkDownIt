@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <chrono>
 
+#include "csv.h"
 #include "csvdocument.h"
 #include "formatting.h"
 #include "navigation.h"
@@ -912,6 +913,41 @@ bool DocumentController::DeleteTableCellText(bool forward) {
                 : csvedit::DeleteBefore(buffer_.Text(), delimiter,
                                         sel_.active.offset, &splice);
     if (!planned) return false;
+    ApplyTextSplice(splice.offset, splice.length, splice.text, splice.caret,
+                    true);
+    return true;
+}
+
+bool DocumentController::InsertCsvRecord(bool above) {
+    if (!editing_ || !fileFormat_.isTable) return false;
+    const char delimiter = fileFormat_.tableDelimiter != 0
+                               ? fileFormat_.tableDelimiter
+                               : ',';
+    // The grid's width: csv::Parse pads every row to the widest, so the first
+    // row answers it. A new record is a record of that width, all empty.
+    const csv::Table table = csv::Parse(buffer_.Text(), delimiter);
+    if (table.unsupportedEncoding || table.rows.empty()) return false;
+    const std::size_t columns = table.rows[0].size();
+    csvedit::Splice splice;
+    if (!csvedit::InsertRecord(buffer_.Text(), delimiter, sel_.active.offset,
+                               columns, above, &splice)) {
+        return false;
+    }
+    ApplyTextSplice(splice.offset, splice.length, splice.text, splice.caret,
+                    false);
+    return true;
+}
+
+bool DocumentController::RemoveCsvRecord() {
+    if (!editing_ || !fileFormat_.isTable) return false;
+    const char delimiter = fileFormat_.tableDelimiter != 0
+                               ? fileFormat_.tableDelimiter
+                               : ',';
+    csvedit::Splice splice;
+    if (!csvedit::RemoveRecord(buffer_.Text(), delimiter, sel_.active.offset,
+                               &splice)) {
+        return false;
+    }
     ApplyTextSplice(splice.offset, splice.length, splice.text, splice.caret,
                     true);
     return true;

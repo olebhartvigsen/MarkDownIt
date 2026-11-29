@@ -475,6 +475,48 @@
         <Image Source="icons/split-cell_16.png" MinDPI="96"/>
       </Command.SmallImages>
 </Command>
+    <Command Name="cmdCsvAddRow" Symbol="IDC_CMD_CSV_ADD_ROW" Id="10230">
+      <Command.LabelTitle>
+        <String>Add CSV Row Below</String>
+      </Command.LabelTitle>
+      <Command.TooltipTitle>
+        <String>Add CSV Row Below</String>
+      </Command.TooltipTitle>
+      <Command.TooltipDescription>
+        <String>Add an empty record below the cursor in the current CSV file</String>
+      </Command.TooltipDescription>
+      <Command.SmallImages>
+        <Image Source="icons/table-add-row_16.png" MinDPI="96"/>
+      </Command.SmallImages>
+    </Command>
+    <Command Name="cmdCsvAddRowAbove" Symbol="IDC_CMD_CSV_ADD_ROW_ABOVE" Id="10231">
+      <Command.LabelTitle>
+        <String>Add CSV Row Above</String>
+      </Command.LabelTitle>
+      <Command.TooltipTitle>
+        <String>Add CSV Row Above</String>
+      </Command.TooltipTitle>
+      <Command.TooltipDescription>
+        <String>Add an empty record above the cursor in the current CSV file</String>
+      </Command.TooltipDescription>
+      <Command.SmallImages>
+        <Image Source="icons/table-add-row-above_16.png" MinDPI="96"/>
+      </Command.SmallImages>
+    </Command>
+    <Command Name="cmdCsvRemoveRow" Symbol="IDC_CMD_CSV_REMOVE_ROW" Id="10232">
+      <Command.LabelTitle>
+        <String>Remove CSV Row</String>
+      </Command.LabelTitle>
+      <Command.TooltipTitle>
+        <String>Remove CSV Row</String>
+      </Command.TooltipTitle>
+      <Command.TooltipDescription>
+        <String>Remove the record the cursor is in from the current CSV file</String>
+      </Command.TooltipDescription>
+      <Command.SmallImages>
+        <Image Source="icons/table-remove-row_16.png" MinDPI="96"/>
+      </Command.SmallImages>
+    </Command>
     <Command Name="cmdRemoveTable" Symbol="IDC_CMD_REMOVE_TABLE" Id="10216">
       <Command.LabelTitle>
         <String>Delete Table</String>
@@ -983,6 +1025,11 @@
                 <Button CommandName="cmdAddColumnLeft" />
                 <Button CommandName="cmdRemoveColumn" />
                 <Button CommandName="cmdSplitCell" />
+              </MenuGroup>
+              <MenuGroup>
+                <Button CommandName="cmdCsvAddRow" />
+                <Button CommandName="cmdCsvAddRowAbove" />
+                <Button CommandName="cmdCsvRemoveRow" />
               </MenuGroup>
               <MenuGroup>
                 <Button CommandName="cmdAlignLeft" />

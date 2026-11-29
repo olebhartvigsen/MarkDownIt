@@ -125,6 +125,21 @@ TEST(CommandState, ATableDocumentCarriesOnlyTheCellEditCommands) {
     EXPECT_FALSE(Enabled(CommandId::Cut, editing));
     EXPECT_FALSE(Enabled(CommandId::Outline, ctx));
 
+    // The CSV record commands are the one structural write a table has so
+    // far: they need the mode and a caret in the grid.
+    EXPECT_FALSE(Enabled(CommandId::CsvAddRow, ctx));
+    editing.inTable = true;
+    EXPECT_TRUE(Enabled(CommandId::CsvAddRow, editing));
+    EXPECT_TRUE(Enabled(CommandId::CsvAddRowAbove, editing));
+    EXPECT_TRUE(Enabled(CommandId::CsvRemoveRow, editing));
+    // Outside the grid there is no record to act on.
+    commands::Context outside = editing;
+    outside.inTable = false;
+    EXPECT_FALSE(Enabled(CommandId::CsvAddRow, outside));
+    EXPECT_FALSE(Enabled(CommandId::CsvRemoveRow, outside));
+    // A markdown document has rows, but not records.
+    EXPECT_FALSE(Enabled(CommandId::CsvAddRow, Editing()));
+
     // Reading a table still works: it is what the document is for.
     EXPECT_TRUE(Enabled(CommandId::ZoomIn, ctx));
     // Find too: a table draws its cells, each cell carries the map from

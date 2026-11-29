@@ -64,6 +64,17 @@ struct FieldRange {
 bool FieldAt(const std::string& utf8Text, char delimiter, std::uint32_t at,
              FieldRange* out);
 
+// One record as the file wrote it, so a row command rewrites its bytes and
+// nothing else. `start` is its first byte and `end` is just past its line
+// ending; `lineEnd` is where that ending begins, equal to `end` when the
+// record has none (the last record of a file that does not end in a break).
+struct RecordSpan {
+    std::uint32_t start = 0;
+    std::uint32_t end = 0;
+    std::uint32_t lineEnd = 0;
+    bool hasLineEnd = false;
+};
+
 struct Table {
     // UTF-8 cell text, every row padded to the widest row.
     std::vector<std::vector<std::string>> rows;
@@ -83,6 +94,11 @@ struct Table {
     // The file starts with a UTF-16 or UTF-32 mark: rows is empty and the
     // window says the encoding is not readable yet, rather than showing noise.
     bool unsupportedEncoding = false;
+    // The byte range of each kept row's record, in the caller's frame. A
+    // record whose field holds a line break still answers one span, which is
+    // what makes removing the row leave no empty line behind. It sits last so
+    // every field the readers already use keeps its place.
+    std::vector<RecordSpan> records;
 };
 
 // The delimiter the first records use: comma, semicolon, tab or bar, taken by

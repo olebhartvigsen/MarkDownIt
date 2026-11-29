@@ -200,6 +200,94 @@ TEST(CsvEdit, AShortRecordIsPaddedAndItsPaddingIsRefused) {
     EXPECT_FALSE(csvdoc::CaretInPaddedCell(doc, row.cells[0].srcOffset));
 }
 
+TEST(CsvEdit, ARecordIsAppendedAfterTheRecordTheCaretIsIn) {
+    const std::string text = "a,b\n1,2\n";
+    csvedit::Splice splice;
+    // The caret is in the second record; the new record follows it with the
+    // grid's width and the file's own (LF) ending.
+    ASSERT_TRUE(csvedit::InsertRecord(text, ',', 5, 2, false, &splice));
+    EXPECT_EQ(splice.offset, 8u);
+    EXPECT_EQ(splice.text, std::string(",\n"));
+    EXPECT_EQ(splice.caret, 8u);
+    EXPECT_EQ(Apply(text, splice), std::string("a,b\n1,2\n,\n"));
+}
+
+TEST(CsvEdit, ALastRecordWithoutANewlineKeepsItThat) {
+    const std::string text = "a,b\n1,2";
+    csvedit::Splice splice;
+    ASSERT_TRUE(csvedit::InsertRecord(text, ',', 6, 2, false, &splice));
+    EXPECT_EQ(Apply(text, splice), std::string("a,b\n1,2\n,"));
+    // The new record's first field is where the caret lands, just past the
+    // break the insertion brought.
+    EXPECT_EQ(splice.caret, 8u);
+}
+
+TEST(CsvEdit, ARecordAboveGoesBeforeTheRecordAndItsFieldsAreEmpty) {
+    const std::string text = "a,b\n1,2\n";
+    csvedit::Splice splice;
+    ASSERT_TRUE(csvedit::InsertRecord(text, ',', 5, 2, true, &splice));
+    EXPECT_EQ(splice.offset, 4u);
+    EXPECT_EQ(Apply(text, splice), std::string("a,b\n,\n1,2\n"));
+
+    // Three columns: two delimiters, so the record is three empty fields.
+    csvedit::Splice wide;
+    ASSERT_TRUE(csvedit::InsertRecord("a,b,c\n", ',', 0, 3, true, &wide));
+    EXPECT_EQ(wide.text, std::string(",,\n"));
+    EXPECT_EQ(Apply("a,b,c\n", wide), std::string(",,\na,b,c\n"));
+}
+
+TEST(CsvEdit, ARecordCopiesTheFilesCarriageReturnEnding) {
+    const std::string text = "a,b\r\n1,2\r\n";
+    csvedit::Splice splice;
+    ASSERT_TRUE(csvedit::InsertRecord(text, ',', 6, 2, false, &splice));
+    EXPECT_EQ(Apply(text, splice), std::string("a,b\r\n1,2\r\n,\r\n"));
+}
+
+TEST(CsvEdit, RemovingARecordTakesItsLineEndingAndAQuotedBreak) {
+    const std::string text = "a,b\n\"x\ny\",2\n";
+    csvedit::Splice splice;
+    // The caret is in the quoted cell that holds a line break: the whole
+    // record goes, break included, so no empty line is left behind.
+    ASSERT_TRUE(csvedit::RemoveRecord(text, ',', 5, &splice));
+    EXPECT_EQ(Apply(text, splice), std::string("a,b\n"));
+
+    // A middle record leaves its neighbours whole.
+    csvedit::Splice middle;
+    ASSERT_TRUE(csvedit::RemoveRecord("a\nb\nc\n", ',', 2, &middle));
+    EXPECT_EQ(Apply("a\nb\nc\n", middle), std::string("a\nc\n"));
+
+    // The only record: the file becomes empty, with no break added.
+    csvedit::Splice only;
+    ASSERT_TRUE(csvedit::RemoveRecord("a,b\n", ',', 0, &only));
+    EXPECT_EQ(Apply("a,b\n", only), std::string());
+    EXPECT_EQ(only.caret, 0u);
+}
+
+TEST(CsvEdit, TheControllerAddsAndRemovesARecordAsOneStepEach) {
+    DocumentController controller;
+    controller.LoadFile("a,b\n1,2\n", "sample.csv");
+    controller.SetEditing(true);
+    // The caret in the second record.
+    controller.selection().Collapse(CaretPos{5});
+    ASSERT_TRUE(controller.InsertCsvRecord(false));
+    EXPECT_EQ(controller.buffer().Text(), std::string("a,b\n1,2\n,\n"));
+    UndoEntry entry{};
+    ASSERT_TRUE(controller.editor().Undo(&entry));
+    EXPECT_EQ(controller.buffer().Text(), std::string("a,b\n1,2\n"));
+    EXPECT_FALSE(controller.undo().CanUndo());
+
+    // Remove the first record: its bytes and its ending go.
+    controller.selection().Collapse(CaretPos{1});
+    ASSERT_TRUE(controller.RemoveCsvRecord());
+    EXPECT_EQ(controller.buffer().Text(), std::string("1,2\n"));
+    EXPECT_EQ(controller.BytesForSaving(), std::string("1,2\n"));
+
+    // Read mode is a no-op.
+    controller.SetEditing(false);
+    EXPECT_FALSE(controller.InsertCsvRecord(false));
+    EXPECT_FALSE(controller.RemoveCsvRecord());
+}
+
 TEST(CsvEdit, TheControllerEditsOneCellAndUndoTakesItBack) {
     DocumentController controller;
     controller.LoadFile("a,b\n1,2\n", "sample.csv");

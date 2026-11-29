@@ -264,6 +264,14 @@ public:
     bool InsertTableCellText(const std::string& typed);
     bool DeleteTableCellText(bool forward);
 
+    // A whole CSV record added above or below the one the caret is in, with
+    // the grid's width and the file's own line ending, or the record removed
+    // from its first byte through its line ending (plan slice 3). Both are
+    // one splice and one undo entry, and both refuse in read mode and outside
+    // a record.
+    bool InsertCsvRecord(bool above);
+    bool RemoveCsvRecord();
+
     // The document came from a standalone .json file: a pretty-printed
     // fence shown as a tree, and since plan 2026-11-29 slice 2 edited one
     // scalar at a time (see references/json-view.md).

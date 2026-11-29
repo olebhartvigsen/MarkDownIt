@@ -190,6 +190,11 @@ public:
                                   uint32_t firstCellCaret);
     bool AddTableRow(bool below = true);
     bool RemoveTableRow();
+    // A CSV record is a line of the file, not a markdown row: these two act
+    // on the record the caret is in, and the controller answers whether the
+    // document is a table and the mode is editing.
+    void CsvAddRow(bool above);
+    void CsvRemoveRow();
     bool AddTableColumn(bool right = true);
     bool RemoveTableColumn();
     // Write an alignment marker into the caret column's delimiter cell.

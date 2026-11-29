@@ -168,3 +168,33 @@ TEST(Csv, AnEmptyFileIsAnEmptyTable) {
     EXPECT_FALSE(table.hasHeader);
     EXPECT_FALSE(table.rowsTruncated);
 }
+
+TEST(Csv, EachRecordCarriesItsOwnByteSpanAndLineEnding) {
+    // A plain LF file.
+    const csv::Table lf = csv::Parse("a,b\n1,2\n");
+    ASSERT_EQ(lf.records.size(), 2u);
+    EXPECT_EQ(lf.records[0].start, 0u);
+    EXPECT_EQ(lf.records[0].lineEnd, 3u);
+    EXPECT_EQ(lf.records[0].end, 4u);
+    EXPECT_TRUE(lf.records[0].hasLineEnd);
+    EXPECT_EQ(lf.records[1].start, 4u);
+    EXPECT_EQ(lf.records[1].end, 8u);
+
+    // The last record of a file with no final break has none.
+    const csv::Table bare = csv::Parse("a,b\n1,2");
+    ASSERT_EQ(bare.records.size(), 2u);
+    EXPECT_FALSE(bare.records[1].hasLineEnd);
+    EXPECT_EQ(bare.records[1].lineEnd, bare.records[1].end);
+
+    // CRLF is one ending of two bytes.
+    const csv::Table crlf = csv::Parse("a,b\r\n1,2\r\n");
+    ASSERT_EQ(crlf.records.size(), 2u);
+    EXPECT_EQ(crlf.records[0].end - crlf.records[0].lineEnd, 2u);
+
+    // A line break inside a quoted field is data, so the record spans it.
+    const csv::Table quoted = csv::Parse("a,b\n\"x\ny\",2\n");
+    ASSERT_EQ(quoted.records.size(), 2u);
+    EXPECT_EQ(quoted.records[1].start, 4u);
+    EXPECT_EQ(quoted.records[1].end, 12u);
+    EXPECT_EQ(quoted.rows[1].size(), 2u);
+}

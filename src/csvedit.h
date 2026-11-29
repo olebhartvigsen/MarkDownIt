@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -52,5 +53,23 @@ bool DeleteBefore(const std::string& utf8Text, char delimiter,
                   std::uint32_t caret, Splice* out);
 bool DeleteAfter(const std::string& utf8Text, char delimiter,
                  std::uint32_t caret, Splice* out);
+
+// A whole record, for the row commands (plan slice 3). The new record has
+// `columns` empty fields, so it is a real record of the grid's width, and it
+// carries the file's own line ending: the one the record it follows (or
+// precedes) uses, else the previous record's, else LF. `before` puts it above
+// the record that holds `at` instead of below it.
+//
+// A last record with no line ending gets one only because a record now
+// follows it; a save never appends a break the file did not have.
+bool InsertRecord(const std::string& utf8Text, char delimiter,
+                  std::uint32_t at, std::size_t columns, bool before,
+                  Splice* out);
+
+// The record that holds `at`, its bytes from its first field through its line
+// ending, including a line break inside a quoted field. The caret lands where
+// the record stood.
+bool RemoveRecord(const std::string& utf8Text, char delimiter,
+                  std::uint32_t at, Splice* out);
 
 }  // namespace csvedit

@@ -3,6 +3,8 @@
 // a cap left something out.
 
 #include "csvdocument.h"
+#include "documentcontroller.h"
+#include "documentparse.h"
 #include "gtest_lite.h"
 
 #include <string>
@@ -168,4 +170,31 @@ TEST(CsvDocument, AnUnreadableEncodingIsExplained) {
     EXPECT_EQ(doc.nodes[0].block, BlockKind::Paragraph);
     EXPECT_TRUE(Utf8(doc.nodes[0].children[0].text).find("not UTF-8") !=
                 std::string::npos);
+}
+
+TEST(CsvDocument, ARecordAddedToTheFileIsARowWithRealCells) {
+    // The row commands splice a record into the buffer; the next parse turns
+    // it into a row whose cells point at the bytes that now exist.
+    DocumentController controller;
+    controller.LoadFile("a,b\n1,2\n", "data.csv");
+    controller.SetEditing(true);
+    controller.selection().Collapse(CaretPos{5});
+    ASSERT_TRUE(controller.InsertCsvRecord(false));
+    EXPECT_EQ(controller.buffer().Text(), std::string("a,b\n1,2\n,\n"));
+
+    Document doc;
+    ASSERT_TRUE(ParseDocument(controller.buffer().Text(), "data.csv",
+                              csvfilter::State{}, jsontree::ViewState{}, doc,
+                              ','));
+    ASSERT_EQ(doc.nodes.size(), 1u);
+    ASSERT_EQ(doc.nodes[0].rows.size(), 3u);
+    const TableRow& row = doc.nodes[0].rows[2];
+    ASSERT_EQ(row.cells.size(), 2u);
+    EXPECT_FALSE(row.cells[0].padded);
+    EXPECT_FALSE(row.cells[1].padded);
+    // Two empty fields either side of the delimiter, both real bytes.
+    EXPECT_EQ(row.cells[0].srcOffset, 8u);
+    EXPECT_EQ(row.cells[0].srcEnd, 8u);
+    EXPECT_EQ(row.cells[1].srcOffset, 9u);
+    EXPECT_EQ(row.cells[1].srcEnd, 9u);
 }

@@ -32,10 +32,20 @@ public:
     Reader(const std::string& text, char delimiter)
         : text_(text), delimiter_(delimiter) {}
 
+    // The record just read, as bytes of the same text: its first byte, the
+    // byte just past its line ending, and where that ending begins. A record
+    // at the end of a file with no final break has no ending, and lineEnd
+    // equals end then.
+    std::uint32_t RecordStart() const { return recordStart_; }
+    std::uint32_t RecordEnd() const { return recordEnd_; }
+    std::uint32_t RecordLineEnd() const { return lineEnd_; }
+    bool RecordHasLineEnd() const { return hasLineEnd_; }
+
     // False when the text is used up.
     bool ReadRecord(std::vector<Field>* fields) {
         fields->clear();
         if (at_ >= text_.size()) return false;
+        recordStart_ = static_cast<std::uint32_t>(at_);
 
         std::string field;
         // One entry per drawn byte, the source offset it ends at. Kept for
@@ -114,12 +124,18 @@ public:
                 ++at_;
                 if (c == '\r' && at_ < text_.size() && text_[at_] == '\n') ++at_;
                 finish(fields, termAt);
+                lineEnd_ = termAt;
+                recordEnd_ = static_cast<std::uint32_t>(at_);
+                hasLineEnd_ = true;
                 return true;
             }
             append(c, static_cast<std::uint32_t>(at_ + 1));
             ++at_;
         }
         finish(fields, static_cast<std::uint32_t>(at_));
+        lineEnd_ = static_cast<std::uint32_t>(at_);
+        recordEnd_ = static_cast<std::uint32_t>(at_);
+        hasLineEnd_ = false;
         return true;
     }
 
@@ -127,6 +143,10 @@ private:
     const std::string& text_;
     char delimiter_;
     std::size_t at_ = 0;
+    std::uint32_t recordStart_ = 0;
+    std::uint32_t recordEnd_ = 0;
+    std::uint32_t lineEnd_ = 0;
+    bool hasLineEnd_ = false;
 };
 
 // The field count most of the first records agree on, and how many records
@@ -309,6 +329,12 @@ Table Parse(const std::string& utf8Text, char hint) {
             continue;  // keep counting, so the notice can name the total
         }
 
+        RecordSpan record;
+        record.start = reader.RecordStart() + bomBytes;
+        record.end = reader.RecordEnd() + bomBytes;
+        record.lineEnd = reader.RecordLineEnd() + bomBytes;
+        record.hasLineEnd = reader.RecordHasLineEnd();
+
         std::vector<std::string> row;
         std::vector<CellSource> sources;
         row.reserve((std::min)(fields.size(), kMaxColumns));
@@ -354,6 +380,7 @@ Table Parse(const std::string& utf8Text, char hint) {
         }
         table.rows.push_back(std::move(row));
         table.sources.push_back(std::move(sources));
+        table.records.push_back(record);
     }
 
     std::size_t widest = 0;

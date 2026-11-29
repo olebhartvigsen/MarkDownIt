@@ -150,6 +150,9 @@ public:
     void InsertTable(int cols, int rows);
     void AddTableRow(bool below);
     void RemoveTableRow();
+    // A CSV record added above or below the caret's record, or removed.
+    void CsvAddRow(bool above);
+    void CsvRemoveRow();
 
     // Appends a blank row to the table the caret is in, the way Tab
     // from the last cell does.

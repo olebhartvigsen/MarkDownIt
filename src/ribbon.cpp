@@ -709,6 +709,9 @@ STDMETHODIMP CRibbonCommandHandler::Execute(
         m_pApp->SetTableColumnAlign(TableAlignMark::Right); break;
     case IDC_CMD_REMOVE_TABLE: m_pApp->RemoveTable(); break;
     case IDC_CMD_SPLIT_CELL:   m_pApp->SplitTableCell(); break;
+    case IDC_CMD_CSV_ADD_ROW:       m_pApp->CsvAddRow(false); break;
+    case IDC_CMD_CSV_ADD_ROW_ABOVE: m_pApp->CsvAddRow(true); break;
+    case IDC_CMD_CSV_REMOVE_ROW:    m_pApp->CsvRemoveRow(); break;
     case IDC_CMD_CLEARFORMAT: m_pApp->ClearFormat();  break;
     case IDC_CMD_H1:      m_pApp->SetHeading(1);       break;
     case IDC_CMD_H2:      m_pApp->SetHeading(2);       break;
