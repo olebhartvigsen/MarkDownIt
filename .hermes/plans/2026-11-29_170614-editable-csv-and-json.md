@@ -25,9 +25,15 @@ splice, plus the gates that currently refuse the mode.
 | 2. Ranges, truth and undo | decided here |
 | 3. Truth and safety | mostly decided here, 3 owner calls |
 | 4. Interaction and command state | decided here |
-| 5. Slices 1 to 7 | planned, landed one commit at a time |
+| 5. Slices 1 to 7 | slice 1 landed, slices 2 to 7 planned |
 | 6. Risks and standing decisions | listed, owner calls named |
-| 7. Test plan | listed here, filled in per slice |
+| 7. Test plan | slice 1 filled in, the rest per slice |
+
+Slice 1 landed in `f53a5b2`: a .csv cell takes a typed character and a
+backspace, end to end. The module is `src/csvedit.*`, the controller bodies are
+`InsertTableCellText` and `DeleteTableCellText`, and the wire names are
+`csvedit::Insert`, `DeleteBefore`, `DeleteAfter` and `QuoteField`. Slice 2 is
+waiting on D3 and D4, which are the owner's and not this plan's to answer.
 
 ---
 
@@ -594,8 +600,9 @@ before any structural work leans on it.
 
 ### Slice 1. A CSV cell takes a typed character and a backspace, end to end
 
-The vertical. It proves: the mode gate, the caret in a cell, the splice with
-quoting, the undo entry, the reparse, the dirty flag and the save bytes.
+**Landed in `f53a5b2`.** The vertical. It proves: the mode gate, the caret in a
+cell, the splice with quoting, the undo entry, the reparse, the dirty flag and
+the save bytes.
 
 Work:
 
@@ -604,9 +611,12 @@ Work:
   text span and its quoted flag. Reuses the one `Reader`; `Field` gains
   `fieldStart`, `fieldEnd` and `quoted`, and `Parse` fills them (no existing
   offset changes).
-- `src/csvedit.{h,cpp}`: `QuoteField`, `InsertInField`, `DeleteBeforeInField`,
-  `DeleteAfterInField`, each answering one `csvedit::Splice{offset, length,
-  text}` and a caret offset. Pure text in, pure splice out, no Document.
+- `src/csvedit.{h,cpp}`: `QuoteField`, `NeedsQuotes`, `Insert`, `DeleteBefore`
+  and `DeleteAfter`, each answering one `csvedit::Splice{offset, length, text,
+  caret}`. Pure text in, pure splice out, no Document.
+- `csv::CellSource::present` and `TableCell::padded`, so a grid position a short
+  record has no field for is refused instead of resolving to the neighbouring
+  field; `csvdoc::CaretInPaddedCell` is the guard.
 - `DocumentController::InsertTableCellText(typed)` and
   `DeleteTableCellText(forward)`: plan, splice, record one undo entry, set the
   selection, notify. Both refuse in read mode and outside a cell.
