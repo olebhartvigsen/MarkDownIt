@@ -425,10 +425,6 @@ private:
     bool frameEditing_ = true;
     bool frameStandalone_ = false;
     int frameThemeRevision_ = -1;
-    // The code role size last handed to the frame. The role carries the
-    // zoom in its size and is rebuilt by Release and Init, so the class
-    // hears about a new one by comparing this number.
-    float frameCodeSize_ = -1.0f;
     std::string frameBaseDir_;
     // Bumped by SetTheme and Init, so the frame's theme is re-applied
     // only when the shell changed it.

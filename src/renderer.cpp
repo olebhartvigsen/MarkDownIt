@@ -412,7 +412,6 @@ bool Renderer::Init() {
     frameZoom_ = -1.0f;
     frameMode_ = -1;
     frameThemeRevision_ = -1;
-    frameCodeSize_ = -1.0f;
     frameBaseDir_.clear();
     ++themeRevision_;
 
@@ -519,14 +518,6 @@ void Renderer::SyncFrame() {
     if (frameThemeRevision_ != themeRevision_) {
         frame_.SetTheme(BaseMetrics(), palette_);
         frameThemeRevision_ = themeRevision_;
-    }
-    // The source view's em is this shell's code role size, the number the
-    // code card and the pills are drawn at. The frame must not derive it
-    // again: it did, from its own base metric, and the buffer then came
-    // out 10 px tighter per line than the Direct2D view this replaces.
-    if (frameCodeSize_ != codeRole_.font.size) {
-        frame_.SetCodeRoleSize(codeRole_.font.size);
-        frameCodeSize_ = codeRole_.font.size;
     }
     if (frameBaseDir_ != baseDir_) {
         frame_.SetImageBaseDir(baseDir_);
