@@ -5,6 +5,27 @@ a source view is displayed, with no setting to turn them off. There is
 not a source gutter, a JSON gutter and a CSV gutter: one shared component
 serves all three, so both ports draw the same numbers in the same place.
 
+**Status (2026-11-29): complete.**
+The shared component is `src/linegutter.*` (`a4891af`) with
+`tests/linegutter_test.cpp` on both runners. It is wired in all four places:
+the JSON tree (`linegutter::Append` in `src/layout/json_tree_layout.cpp:136`,
+`a4891af`), the source view (`linegutter::MarksForSourceLines` in
+`src/document_renderer.cpp:856`, `751b7fe`, repaired in `438797e`, `22c576e`),
+the CSV table (`TableRow::sourceLine` from `csvdoc::BuildDocument:267`, the
+column reserved in `src/layout/table_layout.cpp:735`, `28e9d2e`), and the
+rendered document behind the setting (`AppSettings::documentLineNumbers`,
+`BuildDocumentLineMarks` in `src/document_renderer.cpp:886`). The setting is
+stored as `DocumentLineNumbers` in `src/settings_win.cpp:48` and
+`documentLineNumbers` in `src/macos/settings_mac.cpp:291`, off by default, with
+`3dd7498` for the checkbox rows and `3bbc173` for the drawing. The `lines-on`
+QA state writes, reloads and draws the setting on both walks, and the source,
+`keys-source`, `csv-pinned` and `csv-find` states photograph the always-on
+column.
+
+*Earlier status, as recorded then: the "Status in this commit" section below is
+kept unchanged, and the "done, in three commits" line sits with its own
+section.*
+
 ## Status in this commit
 
 - Built: `src/linegutter.*`, the shared component, with portable tests.
@@ -116,6 +137,7 @@ The owner settled how the column is exposed, after the wiring above:
   document must render exactly as it does today, proven by the capture
   states.
 
+*Earlier status, as recorded then:*
 Status: done, in three commits. The first stores the shared field on
 both ports, the second adds the checkbox and the command rows on both
 surfaces, and the third draws the column in the normal document view

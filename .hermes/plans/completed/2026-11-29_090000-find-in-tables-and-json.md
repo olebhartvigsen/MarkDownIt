@@ -1,5 +1,23 @@
 # Find in table and JSON documents, implementation plan
 
+**Status (2026-11-29): complete.**
+Both halves landed. The CSV half is in `dfdc68f` (the table scope filter sees
+what `csvdoc::BuildDocument` draws) with the reproduction in `797a53c` and the
+QA state in `44f558b`. The JSON half, which this plan left queued because the
+view was about to change shape, landed right after the tree did: `b18651f`
+lets Find see the JSON tree and photographs a folded node, over the fold state
+from `909199e` and `jsontree::VisibleRows`. `needsTextDocument` is gone from
+`src/commandstate.cpp`, so Find, Find Next, Find Previous and Replace are not
+refused for a table or a JSON document. The contract is held by
+`tests/find_table_test.cpp`: the visible cell is found, a filtered row is not,
+a doubled quote keeps its offsets, the BOM and a multibyte cell do not shift
+them, an expanded JSON value is found, a collapsed node is not, and the fence
+and the indent are not searched. The `csv-find` and `json-find` states run on
+both walks with their counts asserted in both smoke scripts.
+
+*Earlier status, as recorded then: the "JSON: queued, not built here" section
+below is kept unchanged and is now history.*
+
 **Goal:** Find works in a CSV table and in the JSON view. The user reported
 one symptom for both: "Find should work in csv and json mode."
 

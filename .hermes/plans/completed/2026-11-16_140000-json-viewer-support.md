@@ -1,5 +1,26 @@
 # JSON viewer support, implementation plan
 
+**Status (2026-11-29): complete.**
+The viewer landed in five commits: `492f5ed` (the reader and the synthetic
+fence), `d2c5662` (real syntax colour through `json::Tokenize` and the four
+`json*` palette tokens), `ec6aba3` (a standalone `.json` draws as a tree, not a
+code card), `573dc69` (JSON in the Open dialog on both ports) and `05e3202`
+(bare keys, D10). The pieces are `src/json.*`, `src/jsondocument.*`,
+`src/jsontree.*`, the kind switch in `src/documentparse.cpp`,
+`cmdOpenInJsonEditor` (`src/commands.h:363`, `AppWindow::OpenInJsonEditor`),
+`references/json-view.md` and `tests/json_test.cpp`. Two of the non-goals
+listed under "Not built now" were built afterwards by the follow-on plan
+`.hermes/plans/completed/2026-11-29_170614-editable-csv-and-json.md`: editing
+with structural awareness (`src/jsonedit.*`, `JsonAddMember`,
+`JsonRemoveMember`, `JsonAddElement`, `JsonRemoveElement`, `JsonRenameKey`)
+and saving a `.json` (the pretty body after an edit,
+`DocumentController::CanSave`). The collapsible tree is also built (`ec6aba3`,
+the `collapsed` set in `jsontree::ViewState`, `src/jsontree.h:78`). The "Not
+built now" list below is kept as written and should be read as history.
+
+*Earlier status, as recorded then: the plan had no status line; the task notes
+under each step below are its own record.*
+
 > **For Hermes:** Use subagent-driven-development skill to implement this
 > plan task-by-task.
 

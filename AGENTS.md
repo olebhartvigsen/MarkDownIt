@@ -259,7 +259,7 @@ one, look for a part you can move into shared code.
 - Chrome, settings, clipboard, find bar and outline pane widgets.
 
 Open migration steps and the reasoning behind them are in
-`.hermes/plans/2026-11-09_103000-port-alignment.md` and
+`.hermes/plans/completed/2026-11-09_103000-port-alignment.md` and
 `references/batch4-controller-extraction.md`. Standing differences are in
 `references/platform-parity.md`.
 
@@ -410,7 +410,7 @@ visual hacks.
   against the CI oracle goldens (tools/office-oracle); goldens never change
   to match new output.
 - Port alignment work follows references/platform-parity.md (the ledger)
-  and the plan in .hermes/plans/2026-11-09_103000-port-alignment.md.
+  and the plan in .hermes/plans/completed/2026-11-09_103000-port-alignment.md.
   Read the ledger before adding a source file, a command, or a test that
   exists on one platform only.
 
