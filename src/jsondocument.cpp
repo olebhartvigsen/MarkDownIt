@@ -98,6 +98,10 @@ bool BuildDocument(const std::string& utf8Text,
     // over the tokens serves every row: no row re-scans the file.
     std::size_t token = 0;
     std::size_t drawn = 0;
+    // One walk over the buffer answers the source line of every row start,
+    // so a row's number is the line it begins on and nothing renumbers.
+    std::size_t line = 1;
+    std::size_t lineCursor = 0;
     for (const jsontree::Row& row : rows) {
         if (drawn >= kMaxRows) break;
         if (row.end <= row.start) continue;
@@ -112,6 +116,10 @@ bool BuildDocument(const std::string& utf8Text,
         node.jsonDepth = row.depth;
         node.jsonCanCollapse = row.canCollapse;
         node.jsonCollapsed = view.Collapsed(row.path);
+        for (; lineCursor < row.start; ++lineCursor) {
+            if (utf8Text[lineCursor] == '\n') ++line;
+        }
+        node.sourceLine = static_cast<uint32_t>(line);
         node.srcOffset = row.start;
         node.srcLength = row.end - row.start;
         node.contentOffset = row.start;
@@ -136,6 +144,9 @@ bool BuildDocument(const std::string& utf8Text,
         ++drawn;
     }
     if (doc.nodes.empty()) return false;
+    doc.lineNumbers = true;
+    doc.sourceMaxLine = static_cast<uint32_t>(
+        1 + std::count(utf8Text.begin(), utf8Text.end(), '\n'));
     if (rows.size() > kMaxRows) {
         doc.nodes.push_back(NoticeOf(
             "This file holds more values than the viewer draws at once; "

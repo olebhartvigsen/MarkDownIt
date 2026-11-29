@@ -280,6 +280,8 @@ Open migration steps and the reasoning behind them are in
 | `outline.*` | heading list for the outline pane |
 | `documentfile.*`, `clipboard.*`, `settings.*`, `textenc.h` | file decoding, clipboard logic, settings struct, text encoding |
 | `csv.*`, `csvdocument.*`, `documentparse.*` | the CSV reader, the CSV to table node bridge, and the one kind switch both ports parse through |
+| `jsontree.*`, `jsondocument.*` | the JSON tree rows, the fold state and the JSON to node bridge |
+| `linegutter.*` | the one line-number column every viewer that shows source draws through |
 | `filewatch_model.h` | when a change on disk means a reload, a question, or nothing |
 | `document_renderer.*` | the frame of one laid out document: the replay, the overlays, the caret records and the editor queries, drawn through the seams |
 | `imagerender.h`, `svgscene.h`, `qa_strings.cpp` | the image and SVG rasterizer seams, and the QA lines the document renderer formats |

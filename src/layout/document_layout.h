@@ -11,6 +11,7 @@
 
 #include "displaylist.h"
 #include "dom.h"
+#include "linegutter.h"
 #include "platform/seams.h"
 #include "theme.h"
 
@@ -222,6 +223,12 @@ struct LayoutInput {
 struct LayoutCtx {
     const LayoutInput* in = nullptr;
     display::DisplayList* list = nullptr;
+    // The document's line-number column, measured once by the walk when
+    // the document draws one. A block layout that shows numbers reads the
+    // width from here and appends its marks, so the column is the same in
+    // every block and on every port.
+    linegutter::Metrics lineGutter;
+    bool hasLineGutter = false;
 };
 
 LaidBlock LayoutBreak(const LayoutCtx& ctx, const Node& node,

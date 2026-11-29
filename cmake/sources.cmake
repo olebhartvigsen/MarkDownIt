@@ -27,6 +27,7 @@ set(MARKDOWNIT_CORE_SOURCES
     src/json.cpp
     src/jsontree.cpp
     src/jsondocument.cpp
+    src/linegutter.cpp
     src/imagepath.cpp
     src/documentparse.cpp
     src/textbuffer.cpp

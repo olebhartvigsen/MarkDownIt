@@ -173,6 +173,10 @@ struct Node {
     // the identity the fold state is keyed by (jsontree.h); a row the
     // reader has folded is still drawn, one line, with its children
     // gone from the document entirely.
+    // The 1 based source line this node's first drawn byte sits on, for
+    // the line-number gutter. Set by the bridge that builds the node (a
+    // JSON tree row, a table row), zero when the node has no line.
+    uint32_t                  sourceLine = 0;
     std::vector<JsonSpan>     jsonSpans;
     std::string               jsonPath;
     int                       jsonDepth = 0;
@@ -195,6 +199,12 @@ struct Document {
     // at parse time because rescanning a megabyte per keystroke is not
     // free and the answer only changes when an edit adds one.
     bool               hasLinkRefs = false;
+    // The line-number gutter of a document that draws one (a JSON tree, a
+    // CSV table, the source view). sourceMaxLine is the largest 1 based
+    // source line the buffer holds, so the column's width is decided once
+    // for the whole document and never moves while scrolling.
+    bool               lineNumbers = false;
+    uint32_t           sourceMaxLine = 0;
 };
 
 // The block kinds that hold source rather than prose: a fence, an

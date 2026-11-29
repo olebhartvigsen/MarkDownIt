@@ -358,6 +358,7 @@ if(BUILD_TESTS AND APPLE)
         tests/csvfilter_test.cpp
         tests/csvdocument_test.cpp
         tests/find_table_test.cpp
+        tests/linegutter_test.cpp
         tests/json_test.cpp
         tests/code_table_layout_test.cpp
         tests/run_spans_test.cpp
@@ -510,6 +511,7 @@ elseif(BUILD_TESTS)
         tests/csvfilter_test.cpp
         tests/csvdocument_test.cpp
         tests/find_table_test.cpp
+        tests/linegutter_test.cpp
         tests/json_test.cpp
         tests/code_table_layout_test.cpp
         tests/run_spans_test.cpp
@@ -666,6 +668,7 @@ if(BUILD_TESTS)
         src/layout/code_layout.cpp
         src/layout/table_layout.cpp
         src/layout/json_tree_layout.cpp
+        src/linegutter.cpp
         src/layout/svg_mermaid_layout.cpp
         src/layout/display_player.cpp
         src/svgtext.cpp

@@ -68,7 +68,8 @@ LaidBlock LayoutJsonRow(const LayoutCtx& ctx, const Node& node,
     const float em = m.codeFontSize * kPtToDip * in.zoom;
     const float step = em * kJsonIndentEm;
     const float gutter = step;
-    block.x = gutter + step * static_cast<float>(node.jsonDepth);
+    const float numbersWidth = ctx.hasLineGutter ? ctx.lineGutter.width : 0.0f;
+    block.x = numbersWidth + gutter + step * static_cast<float>(node.jsonDepth);
     block.width = in.contentWidth - block.x;
     if (block.width < 1.0f) block.width = 1.0f;
 
@@ -122,6 +123,17 @@ LaidBlock LayoutJsonRow(const LayoutCtx& ctx, const Node& node,
         item.srcLength = node.contentLength;
         ctx.list->items.push_back(item);
         lineY += line.height;
+    }
+
+    // The row's source line, in the document's column. A folded row keeps
+    // its own number and the rows under it are gone, numbers and all.
+    if (ctx.hasLineGutter && node.sourceLine > 0) {
+        linegutter::Mark mark;
+        mark.line = node.sourceLine;
+        mark.top = *y;
+        mark.height = lines.empty() ? em : lines.front().height;
+        linegutter::Append(ctx.lineGutter, {mark}, m, *in.palette, in.engine,
+                           ctx.list);
     }
 
     block.lines = std::move(lines);

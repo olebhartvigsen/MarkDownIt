@@ -160,6 +160,15 @@ DocumentLayout LayoutDocument(const LayoutInput& in) {
     // The document column starts at the top left of the content area;
     // the outer gutter riding the painter's translate.
     float curY = 0.0f;
+    // One column width for the whole document, decided before the first
+    // row and never changed by a scroll or a fold.
+    linegutter::Metrics lineGutter;
+    const bool hasLineGutter =
+        in.doc->lineNumbers && in.doc->sourceMaxLine > 0;
+    if (hasLineGutter) {
+        lineGutter = linegutter::Measure(in.doc->sourceMaxLine, m, in.engine,
+                                         in.zoom);
+    }
     bool havePrev = false;
     BlockKind prev = BlockKind::Paragraph;
 
@@ -232,6 +241,8 @@ DocumentLayout LayoutDocument(const LayoutInput& in) {
         LayoutCtx ctx;
         ctx.in = &in;
         ctx.list = &out.list;
+        ctx.lineGutter = lineGutter;
+        ctx.hasLineGutter = hasLineGutter;
 
         LaidBlock block;
         switch (node.block) {
