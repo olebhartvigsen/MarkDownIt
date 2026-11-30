@@ -228,6 +228,49 @@ the same way, so the Windows Ctrl+` shortcut cannot get past it either.
 A .json row is code-like in the parse, and the document kind still wins,
 because the bar cannot format any part of the file.
 
+## The vertical keys in each view
+
+The vertical keys are caret moves, not commands: no ribbon button, menu
+item or greyed state names them, so they are not rows of the command
+table in `src/commands.h` either. Their behaviour is shared code, so both
+ports run the same step and only the chord differs. The decision lives in
+`src/navigation.cpp` (`MoveVertical` for one line, `PageTarget` for a
+page, `DocumentEdgeTarget` for the edges); `src/app.cpp` and
+`src/macos/content_view_mac.mm` map their keys to it and hold nothing of
+their own.
+
+| Key on Windows / on the mac | Rendered view | Source view |
+|-----------------------------|---------------|-------------|
+| Up / Up | One drawn line up, at the caret's column. A plain move with a selection collapses to the selection's start instead of stepping. | The same, one drawn source line up. |
+| Down / Down | One drawn line down, at the caret's column. A plain move with a selection collapses to the selection's end. | The same, one drawn source line down. |
+| Shift+Up, Shift+Down | Extends the selection one drawn line. | The same. |
+| Page Up / Page Up | The drawn line nearest the point one page above the caret. A page that would go above the first block lands on the first drawn line, and a caret already there stays put. | The same, over the source view's lines. |
+| Page Down / Page Down | The drawn line nearest the point one page below the caret. A page that would run past the last block lands on the last drawn line, and a caret already there stays put. | The same. |
+| Ctrl+Up / Command+Up | The first drawn line of the document. A caret already there stays put. | The same. |
+| Ctrl+Down / Command+Down | The last drawn line of the document. A caret already there stays put. | The same. |
+| Home / Home | The start of the visual line the caret is on. | The same, stopped before the line's break bytes. |
+| End / End | The end of the visual line the caret is on. | The same, stopped before the line's break bytes, so End does not step to the next line. |
+| Ctrl+Home (Windows only) | The start of the document. | The same. |
+| Ctrl+End (Windows only) | The end of the document. | The same. |
+
+The mac reaches those two positions with Command+Up and Command+Down; its
+Home and End keys stay on the line. Windows keeps Ctrl+Home and Ctrl+End
+for the same two edges, so the two habits exist side by side there.
+
+Two facts behind the page row. The probe is the nearest-line answer, not
+the strict in-band hit test: a point below the last block is nearest its
+last drawn line and a point above the first block is nearest the first,
+which is why the page keys move there instead of doing nothing.
+The point one page away is a fixed distance (the window height less a
+line on Windows, 0.9 of the view on the mac), and when it lands back on
+the caret's own line the probe steps further out, so a block gap cannot
+swallow the page.
+
+The horizontal chords are not part of this table and did not change:
+Ctrl+Left and Ctrl+Right are word moves on Windows, and Command+Left and
+Command+Right go to the line edges on the mac. The two are not the same
+pair of keys and this document does not claim they are.
+
 ## What stays native
 
 A few things are chrome rather than commands, and the shells keep them:
