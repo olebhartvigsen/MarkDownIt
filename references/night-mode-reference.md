@@ -1150,3 +1150,105 @@ stylesheet with a class or an element selector, ``currentColor``), and
 the decision about a colour has to move out of the string passes and
 into one function in the shared scene, so both ports get it from one
 place and a test can see the colour that is drawn.
+
+---
+
+# 43. An SVG that carries its own dark palette
+
+## 43.1 Both branches in one file
+
+`light-dark(light, dark)` is how a modern exporter writes both palettes
+into one document, and it is the only colour decision that still happens
+on the markup: the value is a CSS function, not a colour, so the reader
+cannot parse it. The caller resolves it to the branch the page shows
+before the document is parsed (src/svgtext.cpp, `ResolveLightDark`), and
+the scene then applies the rule from section 42 to whatever the file
+chose.
+
+What that means in practice:
+
+- A file with a real dark branch keeps it. On a dark page the scene
+  receives the dark branch, and a dark branch is usually written as a
+  dark neutral against a slightly lighter neutral. The near black in it
+  becomes the theme's ink and the near white becomes its paper, so the
+  palette stays coherent instead of becoming a light diagram in the
+  middle of a dark page.
+- A file with only one palette, or with no `light-dark()` at all, has
+  nothing to choose, and its black and white neutrals are mapped.
+- `color-scheme: light dark` on the root declares that the file is safe
+  to show either way. It is not a colour and the reader ignores it.
+- A file that pre-renders a dark page inside itself (a dark rect plus
+  light text) comes out as the dark surface plus ink on a dark page, and
+  as the same pairing on a light page: the pairing survives because both
+  sides of it are neutrals.
+
+## 43.2 What is not evaluated
+
+- Media queries. The stylesheet reader skips an `@media` block whole, so
+  a rule inside `@media (prefers-color-scheme: dark)` applies on neither
+  page. A file that keeps its dark rules there is shown with its light
+  rules and then remapped, which reads the same as any single-palette
+  file. Ignoring the query is the safe direction: applying a dark block
+  to a light page would hide the diagram on the page most readers use.
+- Custom properties. `fill: var(--node, #ffffff)` is not a colour the
+  reader can parse, so the element keeps the inherited colour, and an
+  inherited default of black is ink on a dark page. The shape is still
+  visible; it just does not get the colour the variable held.
+- `currentColor` is resolved, against the element's own `color` or the
+  one it inherits from its group.
+
+## 43.3 The grey that is only nearly black
+
+The rule is a threshold on two things, not a flip of lightness.
+
+A colour counts as a neutral when its widest and narrowest channel are
+within 0.08 (20 of 255) of each other. Below that the eye reads a grey;
+above it the colour is a hue, and a hue is the document's meaning, so it
+is passed through untouched. That is what keeps a saturated red, a navy
+node or a yellow marker recognisably itself, which section 4.1 and
+section 31 require.
+
+A neutral is drawn as the ink at or below 0.05 relative luminance (the
+WCAG definition, not an average of the channels). 0.05 is about
+#3f3f3f: on the dark page (#1e1e1e, luminance 0.013) that grey has under
+1.6:1 contrast, so it is not a colour a reader can use, it is a hole.
+Everything darker, down to pure black, is the range that vanishes.
+
+A neutral is drawn as the paper at or above 0.80, which is about
+#e7e7e7: 13:1 against the dark page. That is where a neutral stops
+reading as a wash and starts reading as a sheet of paper.
+
+Between the two thresholds nothing moves.
+
+| Written | Relative luminance | Drawn on a dark page as |
+|---|---|---|
+| #000000 | 0.000 | the ink |
+| #1a1a1a | 0.010 | the ink |
+| #3f3f3f | 0.050 | the ink |
+| #444444 | 0.058 | unchanged |
+| #555555 | 0.091 | unchanged |
+| #808080 | 0.216 | unchanged |
+| #e7e7e7 | 0.800 | the paper, or the surface for the canvas |
+| #ffffff | 1.000 | the paper, or the surface for the canvas |
+
+The cost of stopping at #3f3f3f is that a mid dark grey such as #4d4d4d
+stays at about 1.7:1 against the page, which is still hard to read. That
+is the author's value and the author's choice: a document that wanted
+more contrast would have written a lighter grey. Lifting it would be the
+blunt inversion section 4.1 forbids, and it would also lighten greys that
+are deliberate shading in a diagram.
+
+## 43.4 Consequences worth stating
+
+- White text becomes the paper, so a label that was written white to
+  disappear on a white canvas still disappears on a dark one. That is
+  the black/white swap the guide asks for, applied without a special
+  case for text.
+- A white stroke around a white shape becomes paper around paper and
+  disappears with it; a black stroke around the same shape becomes ink
+  and stays, which is the outline a diagram needs.
+- Alpha is kept. A faded label keeps its fade; only the colour moves.
+- Mermaid diagrams are not on this path. `src/mermaid/painter.cpp` draws
+  them from the theme's own tokens (`mermaidNodeFill`, `mermaidText` and
+  the rest), and `src/layout/svg_mermaid_layout.cpp` only measures an
+  SVG fence, so neither has a colour from a file to remap.
