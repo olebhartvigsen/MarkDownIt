@@ -711,6 +711,15 @@ bool Renderer::SvgLinkAt(float docX, float docY, std::string* href) const {
     return frame_.SvgLinkAt(docX, docY, href);
 }
 
+svg::Appearance Renderer::PictureAppearance() const {
+    svg::Appearance appearance;
+    appearance.dark = palette_.dark;
+    appearance.ink = layout::ToColor(palette_.textPrimary);
+    appearance.paper = layout::ToColor(palette_.pageBg);
+    appearance.surface = layout::ToColor(palette_.codeBg);
+    return appearance;
+}
+
 svg::SvgDoc* Renderer::GetSvgDoc(const Node& n, float availW) {
     // The width only mattered to the old inline painter; the cache key is
     // the fence's place and its bytes.
@@ -732,14 +741,13 @@ svg::SvgDoc* Renderer::GetSvgDoc(const Node& n, float availW) {
     SvgCacheEntry entry;
     entry.srcOffset = n.srcOffset;
     entry.rawHash = rawHash;
-    // The picture path is the one a standalone .svg file takes, and it
-    // needs the same two rewrites as every other SVG load: resolve
-    // light-dark(), then recolour the diagram for the page it lands on.
-    // The cache is cleared on a theme switch, so a doc parsed here never
-    // outlives the appearance it was read in.
-    utf8 = svg::PrepareSvgForAppearance(utf8, palette_.dark,
-                                        Rgb24(palette_.pageBg),
-                                        Rgb24(palette_.textPrimary));
+    // The picture path is the one a standalone .svg file takes. The
+    // document says which branch of a light-dark() it wants, and the
+    // shared scene, told which page it lands on, decides at draw time what
+    // a black or a white in the file becomes. The cache is cleared on a
+    // theme switch, so a doc parsed here never outlives its appearance.
+    entry.doc.SetAppearance(PictureAppearance());
+    utf8 = svg::ResolveLightDark(utf8, palette_.dark);
     bool loaded = entry.doc.Load(d2d_ctx5_, utf8);
     diag::TraceFmt("SVGLOAD off=%u bytes=%zu ok=%d w=%.1f h=%.1f",
                    n.srcOffset, utf8.size(), loaded ? 1 : 0,

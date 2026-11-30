@@ -325,6 +325,9 @@ public:
     svg::SvgDoc* GetSvgDoc(const Node& n, float availW);
 
 private:
+    // The page a standalone .svg picture is painted on, from the palette.
+    svg::Appearance PictureAppearance() const;
+
     // SVG document cache: keyed by srcOffset.
     struct SvgCacheEntry {
         uint32_t srcOffset = 0;

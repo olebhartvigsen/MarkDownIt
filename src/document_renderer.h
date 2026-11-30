@@ -773,6 +773,10 @@ private:
     // The SVG scene of a block, which is read the first time the block
     // is drawn.
     SvgScene* GetSvgDoc(const Node& node);
+    // The page an SVG picture is painted on: the palette's ink, paper and
+    // the card the picture sits in. The scene decides each colour from it
+    // at draw time.
+    svg::Appearance PictureAppearance() const;
 
     // The platform's SVG rasterizer. Null in a renderer that has none,
     // which draws an SVG fence as the code specimen it is.

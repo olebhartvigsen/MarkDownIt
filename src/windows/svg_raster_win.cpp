@@ -46,6 +46,10 @@ public:
                doc_.Height() > 0.0f;
     }
 
+    void SetAppearance(const svg::Appearance& appearance) override {
+        doc_.SetAppearance(appearance);
+    }
+
     float Width() const override { return doc_.Width(); }
     float Height() const override { return doc_.Height(); }
 

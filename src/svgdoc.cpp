@@ -374,6 +374,7 @@ bool SvgDoc::Load(ID2D1DeviceContext5* ctx, const std::string& xml) {
     Release();
     if (!ctx || xml.empty()) return false;
     auto scene = std::make_unique<platform::SvgDoc>();
+    scene->SetAppearance(appearance_);
     const bool loaded = scene->Load(xml);
     diag::TraceFmt("SVGDOC mode=shared-scene loaded=%d shapes=%zu w=%g h=%g",
                    loaded ? 1 : 0, scene->shapes().size(), scene->Width(), scene->Height());

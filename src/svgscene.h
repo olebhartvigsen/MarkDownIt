@@ -14,6 +14,7 @@
 #include <string>
 
 #include "platform/seams.h"
+#include "svgappearance.h"
 
 namespace platform {
 
@@ -23,8 +24,13 @@ class SvgScene {
 public:
     virtual ~SvgScene() = default;
 
-    // Reads `xml`, whose light-dark() and dark-page remap the caller has
-    // already resolved. False when nothing drawable is in it.
+    // The page the picture lands on. Both ports hand this to the shared
+    // scene, which is where a black fill becomes the ink of a dark page;
+    // a raster never decides a colour.
+    virtual void SetAppearance(const svg::Appearance& appearance) = 0;
+
+    // Reads `xml`, whose light-dark() the caller has already resolved.
+    // False when nothing drawable is in it.
     virtual bool Load(const std::string& xml) = 0;
 
     virtual float Width() const = 0;

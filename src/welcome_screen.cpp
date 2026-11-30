@@ -26,16 +26,14 @@
 #endif
 
 namespace platform {
-namespace {
-// A palette colour as the 0xRRGGBB the SVG reader's colour pass takes.
-uint32_t RgbOf(const Color& c) {
-    const auto channel = [](float v) {
-        const int i = static_cast<int>(v * 255.0f + 0.5f);
-        return static_cast<uint32_t>(i < 0 ? 0 : (i > 255 ? 255 : i));
-    };
-    return (channel(c.r) << 16) | (channel(c.g) << 8) | channel(c.b);
+svg::Appearance WelcomeScreen::PictureAppearance() const {
+    svg::Appearance appearance;
+    appearance.dark = dark_;
+    appearance.ink = palette_.preview;
+    appearance.paper = palette_.card;
+    appearance.surface = palette_.card;
+    return appearance;
 }
-}  // namespace
 
 namespace {
 
@@ -626,13 +624,12 @@ void WelcomeScreen::SetRecentFiles(const std::vector<RecentFile>& files) {
                 }
                 card.imageXml = xml;
                 std::shared_ptr<SvgDoc> doc = std::make_shared<SvgDoc>();
-                // A diagram is markup, so it is prepared for the page it
-                // lands on: light-dark() resolved and the drawing
-                // recoloured for a dark card, or a white chart on a dark
-                // card shows as a white block.
-                if (doc->Load(svg::PrepareSvgForAppearance(
-                        xml, dark_, RgbOf(palette_.card),
-                        RgbOf(palette_.preview)))) {
+                // A diagram is markup, so it is read for the card it lands
+                // on: light-dark() resolved to the branch the card shows,
+                // and the scene told which card that is, so a white canvas
+                // in the file becomes the card rather than a white block.
+                doc->SetAppearance(PictureAppearance());
+                if (doc->Load(svg::ResolveLightDark(xml, dark_))) {
                     card.image = doc;
                     card.preview.clear();
                 }
@@ -648,9 +645,8 @@ void WelcomeScreen::SetDark(bool dark) {
     for (WelcomeCard& card : cards_) {
         if (card.imageXml.empty()) continue;
         auto doc = std::make_shared<SvgDoc>();
-        if (doc->Load(svg::PrepareSvgForAppearance(
-                card.imageXml, dark_, RgbOf(palette_.card),
-                RgbOf(palette_.preview)))) {
+        doc->SetAppearance(PictureAppearance());
+        if (doc->Load(svg::ResolveLightDark(card.imageXml, dark_))) {
             card.image = doc;
         }
     }

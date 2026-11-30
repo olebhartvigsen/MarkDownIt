@@ -14,6 +14,7 @@
 
 #include "platform/seams.h"
 #include "settings.h"
+#include "svgappearance.h"
 #include "welcome_palette.h"
 
 namespace platform {
@@ -70,6 +71,10 @@ public:
     // appearance instead of being shown in the colours it was written in.
     void SetDark(bool dark);
     const WelcomePalette& PaletteNow() const { return palette_; }
+
+    // The card a diagram is read for: its ink, its fill, and the card
+    // itself as the surface a baked white canvas becomes.
+    svg::Appearance PictureAppearance() const;
 
     // Sets the files the cards show.
     void SetRecentFiles(const std::vector<RecentFile>& files);

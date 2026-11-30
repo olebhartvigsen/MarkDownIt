@@ -623,6 +623,17 @@ bool DocumentRenderer::SvgLinkInView(float viewX, float viewY,
     return true;
 }
 
+svg::Appearance DocumentRenderer::PictureAppearance() const {
+    svg::Appearance appearance;
+    appearance.dark = palette_.dark;
+    appearance.ink = layout::ToColor(palette_.textPrimary);
+    appearance.paper = layout::ToColor(palette_.pageBg);
+    // A picture sits in the fenced card, so a white canvas in the file
+    // becomes the card rather than the page behind it.
+    appearance.surface = layout::ToColor(palette_.codeBg);
+    return appearance;
+}
+
 SvgScene* DocumentRenderer::GetSvgDoc(const Node& node) {
     // The scene is read once per block content, and reused while the same
     // block says the same thing. The reader is the platform's, behind
@@ -643,9 +654,12 @@ SvgScene* DocumentRenderer::GetSvgDoc(const Node& node) {
     // rule the Windows renderer applies before Direct2D sees the file.
     // light-dark() and the dark-page remap both happen here, on the raw
     // markup, so the reader stays appearance-blind.
-    const std::string resolvedText = svg::PrepareSvgForAppearance(
-        layout::Utf32ToUtf8(node.raw), palette_.dark, Rgb24(palette_.pageBg),
-        Rgb24(palette_.textPrimary));
+    // The picture is read once and painted for the page it lands on: the
+    // scene is told which page that is, and it decides at draw time what a
+    // black or a white in the file becomes. Nothing in the file changes.
+    scene->SetAppearance(PictureAppearance());
+    const std::string resolvedText =
+        svg::ResolveLightDark(layout::Utf32ToUtf8(node.raw), palette_.dark);
     // A fenced block keeps its text in raw, the way the Windows draw
     // reads it; the inline children are empty for a fence.
     if (!scene->Load(resolvedText)) return nullptr;

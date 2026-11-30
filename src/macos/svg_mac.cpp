@@ -361,6 +361,153 @@ bool ReadCssColor(const std::string& value, Color* out) {
     return ReadColor(value, out);
 }
 
+// One CSS rule out of a <style> block: a simple selector and its body.
+struct CssRule {
+    std::string selector;
+    std::string body;
+};
+
+// Every rule the document's <style> blocks hold, in document order.
+struct CssSheet {
+    std::vector<CssRule> rules;
+};
+
+std::string TrimAscii(const std::string& text) {
+    const size_t first = text.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos) return std::string();
+    const size_t last = text.find_last_not_of(" \t\r\n");
+    return text.substr(first, last - first + 1);
+}
+
+// Reads one stylesheet body. Only the selectors this reader can match are
+// kept: a tag, a class, a tag with a class, and the universal selector.
+// A rule with a descendant, child, attribute or state selector is dropped
+// rather than applied to an element it was not written for, which is the
+// same choice the text extractor makes for the class form.
+void AddCssRules(const std::string& css, CssSheet* sheet) {
+    if (!sheet) return;
+    size_t at = 0;
+    while (at < css.size()) {
+        const size_t open = css.find('{', at);
+        if (open == std::string::npos) break;
+        const size_t close = css.find('}', open);
+        if (close == std::string::npos) break;
+        const std::string selectors = TrimAscii(css.substr(at, open - at));
+        const std::string body = css.substr(open + 1, close - open - 1);
+        at = close + 1;
+        // @media and the rest of the at-rules have no element to match.
+        if (selectors.empty() || selectors[0] == '@') continue;
+        size_t start = 0;
+        while (start <= selectors.size()) {
+            const size_t comma = selectors.find(',', start);
+            const std::string one = TrimAscii(selectors.substr(
+                start, comma == std::string::npos ? std::string::npos
+                                                  : comma - start));
+            if (!one.empty() &&
+                one.find_first_of(" >+~[]:#\t") == std::string::npos) {
+                sheet->rules.push_back(CssRule{one, body});
+            }
+            if (comma == std::string::npos) break;
+            start = comma + 1;
+        }
+    }
+}
+
+// Walks the document for <style> blocks. A stylesheet may sit anywhere,
+// including inside <defs>, and a browser applies it wherever it is.
+void CollectCss(const pugi::xml_node& node, CssSheet* sheet) {
+    for (pugi::xml_node child = node.first_child(); child;
+         child = child.next_sibling()) {
+        if (std::string(child.name()) == "style") {
+            std::string css;
+            for (pugi::xml_node part = child.first_child(); part;
+                 part = part.next_sibling()) {
+                css += part.value();
+            }
+            AddCssRules(css, sheet);
+            continue;
+        }
+        CollectCss(child, sheet);
+    }
+}
+
+bool ClassListHas(const std::string& classes, const std::string& wanted) {
+    if (wanted.empty()) return false;
+    size_t at = 0;
+    while (at < classes.size()) {
+        while (at < classes.size() && std::isspace(
+                   static_cast<unsigned char>(classes[at]))) {
+            ++at;
+        }
+        const size_t start = at;
+        while (at < classes.size() && !std::isspace(
+                   static_cast<unsigned char>(classes[at]))) {
+            ++at;
+        }
+        if (at > start && classes.compare(start, at - start, wanted) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Whether a simple selector names this element. `tag.class` needs both.
+bool SelectorMatches(const std::string& selector, const std::string& tag,
+                     const std::string& classes) {
+    if (selector == "*") return true;
+    const size_t dot = selector.find('.');
+    const std::string wanted_tag =
+        dot == std::string::npos ? selector : selector.substr(0, dot);
+    const std::string wanted_class =
+        dot == std::string::npos ? std::string() : selector.substr(dot + 1);
+    if (!wanted_tag.empty() && wanted_tag != tag) return false;
+    if (!wanted_class.empty() && !ClassListHas(classes, wanted_class)) {
+        return false;
+    }
+    return !wanted_tag.empty() || !wanted_class.empty();
+}
+
+// A class rule is worth more than an element rule, the way CSS counts it.
+int SelectorWeight(const std::string& selector) {
+    int weight = 0;
+    if (selector.find('.') != std::string::npos) weight += 10;
+    if (selector != "*" && selector[0] != '.') weight += 1;
+    return weight;
+}
+
+// The value of one property for one element, in the order CSS applies
+// them: the presentation attribute (an author rule of the lowest weight),
+// then a matching stylesheet rule, the strongest winning and a later rule
+// of the same weight beating an earlier one, then the inline style, which
+// sits above both.
+std::string PropertyValue(const pugi::xml_node& node, const CssSheet* sheet,
+                          const char* name) {
+    std::string value;
+    const char* attribute = node.attribute(name).value();
+    if (attribute && *attribute) value = attribute;
+    if (sheet && !sheet->rules.empty()) {
+        const std::string tag = node.name();
+        const char* classes = node.attribute("class").value();
+        int best = -1;
+        for (const CssRule& rule : sheet->rules) {
+            if (!SelectorMatches(rule.selector, tag, classes ? classes : "")) {
+                continue;
+            }
+            const std::string candidate = CssValue(rule.body, name);
+            if (candidate.empty()) continue;
+            const int weight = SelectorWeight(rule.selector);
+            if (weight >= best) {
+                value = candidate;
+                best = weight;
+            }
+        }
+    }
+    const std::string inline_value =
+        CssValue(node.attribute("style").value(), name);
+    if (!inline_value.empty()) value = inline_value;
+    return value;
+}
+
 // The typography a browser draws for a diagram label.
 //
 // draw.io and its kin put every label inside a <switch> as HTML in a
@@ -476,29 +623,63 @@ void ReadHtmlLabel(const pugi::xml_node& node, HtmlLabel* label) {
 }
 
 // Reads the style of a shape, which the group may have set.
+//
+// The colours come through PropertyValue, so a fill written as an
+// attribute, in a style attribute or in a stylesheet rule all arrive here,
+// and `currentColor` resolves against the element's own or inherited
+// `color`. The parsed value is the colour the document wrote; the page's
+// appearance is applied when the shape is drawn, never here.
 SvgDoc::Style ReadStyle(const pugi::xml_node& node,
-                          const SvgDoc::Style& base) {
+                          const SvgDoc::Style& base,
+                          const CssSheet* sheet = nullptr) {
     SvgDoc::Style style = base;
 
-    const char* fill = node.attribute("fill").value();
-    if (fill) {
-        Color color;
-        if (ReadColor(fill, &color)) {
-            style.fill = color;
-            style.hasFill = true;
-        } else if (std::string(fill) == "none") {
-            style.hasFill = false;
+    // `color` first: currentColor in fill or stroke refers to it, and a
+    // group that sets it colours every child that asks for it.
+    const std::string colour = PropertyValue(node, sheet, "color");
+    if (!colour.empty() && colour != "currentColor") {
+        Color parsed;
+        if (ReadCssColor(colour, &parsed)) {
+            style.color = parsed;
+            style.hasColor = true;
         }
     }
 
-    const char* stroke = node.attribute("stroke").value();
-    if (stroke) {
-        Color color;
-        if (ReadColor(stroke, &color)) {
-            style.stroke = color;
-            style.hasStroke = true;
-        } else if (std::string(stroke) == "none") {
+    const std::string fill = PropertyValue(node, sheet, "fill");
+    if (!fill.empty()) {
+        if (fill == "none" || fill == "transparent") {
+            style.hasFill = false;
+        } else if (fill == "currentColor") {
+            // No colour of its own: the inherited colour is the paint, and
+            // with none at all the draw falls back to the document default.
+            if (style.hasColor) {
+                style.fill = style.color;
+                style.hasFill = true;
+            }
+        } else {
+            Color color;
+            if (ReadCssColor(fill, &color)) {
+                style.fill = color;
+                style.hasFill = true;
+            }
+        }
+    }
+
+    const std::string stroke = PropertyValue(node, sheet, "stroke");
+    if (!stroke.empty()) {
+        if (stroke == "none" || stroke == "transparent") {
             style.hasStroke = false;
+        } else if (stroke == "currentColor") {
+            if (style.hasColor) {
+                style.stroke = style.color;
+                style.hasStroke = true;
+            }
+        } else {
+            Color color;
+            if (ReadCssColor(stroke, &color)) {
+                style.stroke = color;
+                style.hasStroke = true;
+            }
         }
     }
 
@@ -879,15 +1060,17 @@ std::vector<Point> ReadPath(const std::string& text, bool* closed) {
     return points;
 }
 
-// Reads the shapes out of a node and its children.
+// Reads the shapes out of a node and its children. `sheet` holds the
+// document's stylesheet rules, which give an element a colour it does not
+// carry itself.
 void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
                 const SvgDoc::Placement& placement, const HtmlLabel* html,
-                std::vector<SvgDoc::Shape>* out);
+                const CssSheet* sheet, std::vector<SvgDoc::Shape>* out);
 
 void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
                 const SvgDoc::Placement& placement, const HtmlLabel* html,
-                std::vector<SvgDoc::Shape>* out) {
-    SvgDoc::Style childStyle = ReadStyle(node, style);
+                const CssSheet* sheet, std::vector<SvgDoc::Shape>* out) {
+    SvgDoc::Style childStyle = ReadStyle(node, style, sheet);
     const SvgDoc::Placement childPlacement = ReadPlacement(node, placement);
 
     const std::string name = node.name();
@@ -933,7 +1116,7 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
                 continue;
             }
             ReadShapes(child, childStyle, childPlacement,
-                       label.valid ? &label : nullptr, out);
+                       label.valid ? &label : nullptr, sheet, out);
             break;
         }
         return;
@@ -1096,7 +1279,7 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
 
     for (pugi::xml_node child = node.first_child(); child;
          child = child.next_sibling()) {
-        ReadShapes(child, childStyle, childPlacement, nullptr, out);
+        ReadShapes(child, childStyle, childPlacement, nullptr, sheet, out);
     }
 }
 
@@ -1165,7 +1348,9 @@ bool SvgDoc::Load(const std::string& xml) {
     style.fill = Color{0.0f, 0.0f, 0.0f, 1.0f};
     style.hasFill = true;
     SvgDoc::Placement placement;
-    ReadShapes(root, style, placement, nullptr, &shapes_);
+    CssSheet sheet;
+    CollectCss(document, &sheet);
+    ReadShapes(root, style, placement, nullptr, &sheet, &shapes_);
     return !shapes_.empty();
 }
 
@@ -1236,8 +1421,37 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
     const float sourceHeight = viewBoxHeight_ > 0.0f ? viewBoxHeight_ : height_;
     const float viewScale = std::min(width_ / sourceWidth, height_ / sourceHeight);
 
+    // A rect that covers the whole view box is the picture's own canvas.
+    // Its near white becomes the surface the picture sits on rather than
+    // the page behind it, so a baked white card does not glow.
+    auto isBackground = [&](const Shape& shape) {
+        if (shape.kind != Kind::Rect || shape.points.size() < 2) return false;
+        auto placed = [&shape](const Point& p) {
+            return Point{shape.placement.a * p.x + shape.placement.c * p.y +
+                             shape.placement.e,
+                         shape.placement.b * p.x + shape.placement.d * p.y +
+                             shape.placement.f};
+        };
+        const Point a = placed(shape.points[0]);
+        const Point b = placed(shape.points[1]);
+        const float slackX = sourceWidth * 0.02f;
+        const float slackY = sourceHeight * 0.02f;
+        return std::min(a.x, b.x) <= sourceX + slackX &&
+               std::min(a.y, b.y) <= sourceY + slackY &&
+               std::max(a.x, b.x) >= sourceX + sourceWidth - slackX &&
+               std::max(a.y, b.y) >= sourceY + sourceHeight - slackY;
+    };
+
     for (const Shape& shape : shapes_) {
         if (shape.points.empty()) continue;
+
+        // The colours the document wrote, as the page this picture lands
+        // on shows them. This is the only place the appearance is applied,
+        // and it is applied on the way to the target, so nothing stored
+        // and nothing parsed is touched.
+        const Color fill =
+            svg::ForAppearance(shape.style.fill, appearance_, isBackground(shape));
+        const Color stroke = svg::ForAppearance(shape.style.stroke, appearance_);
 
         const float shapeScale = scale * viewScale;
         // The shape's own transform multiplies its stroke widths and its
@@ -1262,19 +1476,19 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
                 const float radius = shape.radiusX * strokeFactor;
                 if (radius > 0.0f) {
                     if (shape.style.hasFill) {
-                        target->FillRoundedRect(rect, radius, shape.style.fill);
+                        target->FillRoundedRect(rect, radius, fill);
                     }
                     if (shape.style.hasStroke) {
                         target->StrokeRoundedRect(
-                            rect, radius, shape.style.stroke,
+                            rect, radius, stroke,
                             shape.style.strokeWidth * strokeFactor);
                     }
                 } else {
                     if (shape.style.hasFill) {
-                        target->FillRect(rect, shape.style.fill);
+                        target->FillRect(rect, fill);
                     }
                     if (shape.style.hasStroke) {
-                        target->StrokeRect(rect, shape.style.stroke,
+                        target->StrokeRect(rect, stroke,
                                            shape.style.strokeWidth * strokeFactor);
                     }
                 }
@@ -1287,10 +1501,10 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
                           shape.radiusX * 2.0f * strokeFactor,
                           shape.radiusY * 2.0f * strokeFactor};
                 if (shape.style.hasFill) {
-                    target->FillEllipse(rect, shape.style.fill);
+                    target->FillEllipse(rect, fill);
                 }
                 if (shape.style.hasStroke) {
-                    target->StrokeEllipse(rect, shape.style.stroke,
+                    target->StrokeEllipse(rect, stroke,
                                           shape.style.strokeWidth * strokeFactor);
                 }
                 break;
@@ -1308,10 +1522,9 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
                     const float width = shape.style.strokeWidth * strokeFactor;
                     if (!shape.style.dash.empty()) {
                         StrokeDashed(target, bent, false, shape.style.dash,
-                                     strokeFactor, shape.style.stroke, width);
+                                     strokeFactor, stroke, width);
                     } else {
-                        target->StrokePolygon(bent, shape.style.stroke, width,
-                                              false);
+                        target->StrokePolygon(bent, stroke, width, false);
                     }
                     break;
                 }
@@ -1319,11 +1532,10 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
                 const Point to = placeShape(shape.points[1]);
                 if (!shape.style.dash.empty()) {
                     StrokeDashed(target, {from, to}, false, shape.style.dash,
-                                 strokeFactor, shape.style.stroke,
+                                 strokeFactor, stroke,
                                  shape.style.strokeWidth * strokeFactor);
                 } else {
-                    target->StrokeLine(from.x, from.y, to.x, to.y,
-                                       shape.style.stroke,
+                    target->StrokeLine(from.x, from.y, to.x, to.y, stroke,
                                        shape.style.strokeWidth * strokeFactor);
                 }
                 break;
@@ -1336,17 +1548,16 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
                 }
                 if (points.size() < 2) break;
                 if (shape.style.hasFill) {
-                    target->FillPolygon(points, shape.style.fill);
+                    target->FillPolygon(points, fill);
                 }
                 if (shape.style.hasStroke) {
                     if (!shape.style.dash.empty()) {
                         StrokeDashed(target, points, shape.closed,
-                                     shape.style.dash, strokeFactor,
-                                     shape.style.stroke,
+                                     shape.style.dash, strokeFactor, stroke,
                                      shape.style.strokeWidth * strokeFactor);
                     } else {
                         target->StrokePolygon(
-                            points, shape.style.stroke,
+                            points, stroke,
                             shape.style.strokeWidth * strokeFactor,
                             shape.closed);
                     }
@@ -1362,8 +1573,12 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
                 font.size = shape.style.fontSize * strokeFactor;
                 font.bold = shape.style.bold;
                 font.italic = shape.style.italic;
-                const Color color = shape.style.hasFill ? shape.style.fill
-                                                        : Color{0.0f, 0.0f, 0.0f, 1.0f};
+                // A label with no colour of its own is the document's
+                // default ink, which is black, and the page maps it.
+                const Color color = svg::ForAppearance(
+                    shape.style.hasFill ? shape.style.fill
+                                        : Color{0.0f, 0.0f, 0.0f, 1.0f},
+                    appearance_);
                 // text-anchor places the label relative to its own width, so
                 // the width has to be measured with the same engine that
                 // draws it. A browser centres almost every diagram label.

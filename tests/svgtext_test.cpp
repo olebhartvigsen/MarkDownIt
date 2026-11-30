@@ -1,4 +1,5 @@
 #include "gtest_lite.h"
+#include "svgappearance.h"
 #include "svgtext.h"
 
 #include <algorithm>
@@ -1145,109 +1146,55 @@ TEST(SvgText, KeepsArgumentsWithCommasAndNesting) {
     EXPECT_TRUE(light == "fill: rgb(255, 255, 255)");
 }
 
-// The dark-page remap for diagrams that bake their own canvas.
-TEST(SvgText, AdaptsAWhiteCanvasToThePaper) {
-    const std::string xml =
-        "<svg><rect width='100%' height='100%' fill='#ffffff'/>"
-        "<path d='M0 0' stroke='#000000'/></svg>";
-    const std::string dark = svg::AdaptForDark(xml, 0x0d1117, 0xe6edf3);
-    EXPECT_TRUE(dark.find("#0d1117") != std::string::npos);
-    EXPECT_TRUE(dark.find("#e6edf3") != std::string::npos);
-    EXPECT_TRUE(dark.find("#ffffff") == std::string::npos);
-    EXPECT_TRUE(dark.find("#000000") == std::string::npos);
+// The one colour decision the scene makes, tested on its own so the
+// threshold is a single fact.
+TEST(SvgColour, MapsBlackToTheInkOnADarkPage) {
+    svg::Appearance dark;
+    dark.dark = true;
+    dark.ink = platform::Color{0.9f, 0.9f, 0.9f, 1.0f};
+    dark.paper = platform::Color{0.1f, 0.1f, 0.1f, 1.0f};
+    dark.surface = platform::Color{0.15f, 0.15f, 0.15f, 1.0f};
+    const platform::Color black{0.0f, 0.0f, 0.0f, 1.0f};
+    const platform::Color ink = svg::ForAppearance(black, dark);
+    EXPECT_NEAR(ink.r, 0.9f, 0.001);
+    EXPECT_NEAR(ink.g, 0.9f, 0.001);
+    EXPECT_NEAR(ink.b, 0.9f, 0.001);
 }
 
-TEST(SvgText, KeepsHueAndFlipsOnlyLightness) {
-    // A light blue node fill must stay blue, just darker: an inversion
-    // that swaps hue would turn a diagram into a different diagram.
-    const std::string xml =
-        "<rect fill='#dae8fc' stroke='#6c8ebf'/>";
-    const std::string dark = svg::AdaptForDark(xml, 0x0d1117, 0xe6edf3);
-    const size_t fill = dark.find("fill='");
-    ASSERT_TRUE(fill != std::string::npos);
-    const size_t start = fill + 6;
-    const size_t close = dark.find('\'', start);
-    ASSERT_TRUE(close != std::string::npos);
-    const std::string value = dark.substr(start, close - start);
-    // Both channels of a blue are present and blue still leads red.
-    unsigned r = 0, g = 0, b = 0;
-    ASSERT_EQ(std::sscanf(value.c_str(), "#%2x%2x%2x", &r, &g, &b), 3);
-    EXPECT_GT(b, r);
-    // And it is darker than the light fill it came from.
-    EXPECT_LT(r + g + b, 0xda + 0xe8 + 0xfc);
+TEST(SvgColour, MapsWhiteToThePaperAndTheCanvasToTheSurface) {
+    svg::Appearance dark;
+    dark.dark = true;
+    dark.ink = platform::Color{0.9f, 0.9f, 0.9f, 1.0f};
+    dark.paper = platform::Color{0.1f, 0.1f, 0.1f, 1.0f};
+    dark.surface = platform::Color{0.15f, 0.15f, 0.15f, 1.0f};
+    const platform::Color white{1.0f, 1.0f, 1.0f, 1.0f};
+    EXPECT_NEAR(svg::ForAppearance(white, dark).r, 0.1f, 0.001);
+    EXPECT_NEAR(svg::ForAppearance(white, dark, true).r, 0.15f, 0.001);
 }
 
-TEST(SvgText, LeavesPaintServersAndNoneAlone) {
-    const std::string xml =
-        "<rect fill='none' stroke='url(#grad)' style='fill: none; "
-        "fill-opacity: 0.5'/>";
-    const std::string dark = svg::AdaptForDark(xml, 0x0d1117, 0xe6edf3);
-    EXPECT_TRUE(dark.find("fill='none'") != std::string::npos);
-    EXPECT_TRUE(dark.find("url(#grad)") != std::string::npos);
-    EXPECT_TRUE(dark.find("fill-opacity: 0.5") != std::string::npos);
+TEST(SvgColour, LeavesASaturatedColourAndALegibleGreyAlone) {
+    svg::Appearance dark;
+    dark.dark = true;
+    dark.ink = platform::Color{0.9f, 0.9f, 0.9f, 1.0f};
+    dark.paper = platform::Color{0.1f, 0.1f, 0.1f, 1.0f};
+    const platform::Color red{0.8f, 0.0f, 0.0f, 1.0f};
+    const platform::Color grey{0.33f, 0.33f, 0.33f, 1.0f};
+    EXPECT_NEAR(svg::ForAppearance(red, dark).r, 0.8f, 0.001);
+    EXPECT_NEAR(svg::ForAppearance(grey, dark).r, 0.33f, 0.001);
 }
 
-TEST(SvgText, KeepsAlphaOnAWash) {
-    const std::string xml = "<rect fill='rgba(255, 255, 255, 0.35)'/>";
-    const std::string dark = svg::AdaptForDark(xml, 0x0d1117, 0xe6edf3);
-    // The wash becomes the paper at the same alpha, not an opaque fill.
-    EXPECT_TRUE(dark.find("rgba(") != std::string::npos);
-    EXPECT_TRUE(dark.find("0.35") != std::string::npos);
+TEST(SvgColour, LeavesLightModeAlone) {
+    svg::Appearance light;
+    const platform::Color black{0.0f, 0.0f, 0.0f, 1.0f};
+    const platform::Color white{1.0f, 1.0f, 1.0f, 1.0f};
+    EXPECT_NEAR(svg::ForAppearance(black, light).r, 0.0f, 0.001);
+    EXPECT_NEAR(svg::ForAppearance(white, light).r, 1.0f, 0.001);
 }
 
-TEST(SvgText, LightModeIsUntouched) {
-    const std::string xml = "<rect fill='#ffffff' stroke='#000000'/>";
-    EXPECT_TRUE(svg::PrepareSvgForAppearance(xml, false, 0x0d1117, 0xe6edf3) ==
-                xml);
-    // And the two steps compose in the right order: light-dark() first,
-    // then the remap of whatever branch it chose.
-    const std::string both =
-        "<rect fill='light-dark(#ffffff, #000000)'/>";
-    const std::string dark =
-        svg::PrepareSvgForAppearance(both, true, 0x0d1117, 0xe6edf3);
-    EXPECT_TRUE(dark.find("light-dark") == std::string::npos);
-    // The dark branch is black, and black becomes the ink, not the paper.
-    EXPECT_TRUE(dark.find("#e6edf3") != std::string::npos);
-}
-
-// Labels are the part a diagram reader notices first, and they are the
-// part exporters most often leave bare: the colour sits on a <g> or in a
-// stylesheet, so the <text> has none and the reader paints black.
-TEST(SvgText, GivesBareTextTheInk) {
-    const std::string xml =
-        "<svg><text x='10' y='20'>Start</text>"
-        "<text x='10' y='40' fill-opacity='0.6'>Faded</text></svg>";
-    const std::string dark =
-        svg::PrepareSvgForAppearance(xml, true, 0x0d1117, 0xe6edf3);
-    size_t labels = 0;
-    for (size_t at = dark.find("<text"); at != std::string::npos;
-         at = dark.find("<text", at + 1)) {
-        const std::string tag = dark.substr(at, dark.find('>', at) - at);
-        EXPECT_TRUE(tag.find("fill=\"#e6edf3\"") != std::string::npos);
-        ++labels;
-    }
-    EXPECT_EQ(labels, 2u);
-}
-
-TEST(SvgText, KeepsAnExplicitTextColour) {
-    // A label with its own colour is remapped, not replaced: the ink
-    // default must not overwrite the value the document chose.
-    const std::string xml = "<text fill='#ff0000'>Error</text>";
-    const std::string dark =
-        svg::PrepareSvgForAppearance(xml, true, 0x0d1117, 0xe6edf3);
-    EXPECT_TRUE(dark.find("fill=\"#e6edf3\"") == std::string::npos);
-    EXPECT_TRUE(dark.find("#e6edf3") == std::string::npos);
-}
-
-TEST(SvgText, LeavesTextPathAlone) {
-    // A <textPath> inherits from its parent <text>, which already got
-    // the ink; adding a second attribute would only confuse the reader.
-    const std::string xml = "<text><textPath href='#p'>along</textPath></text>";
-    const std::string dark =
-        svg::PrepareSvgForAppearance(xml, true, 0x0d1117, 0xe6edf3);
-    const size_t path = dark.find("<textPath");
-    ASSERT_TRUE(path != std::string::npos);
-    const std::string tag =
-        dark.substr(path, dark.find('>', path) - path);
-    EXPECT_TRUE(tag.find("fill=") == std::string::npos);
+TEST(SvgColour, KeepsTheAlphaOfAFadedSource) {
+    svg::Appearance dark;
+    dark.dark = true;
+    dark.ink = platform::Color{0.9f, 0.9f, 0.9f, 1.0f};
+    const platform::Color faded{0.0f, 0.0f, 0.0f, 0.35f};
+    EXPECT_NEAR(svg::ForAppearance(faded, dark).a, 0.35f, 0.001);
 }

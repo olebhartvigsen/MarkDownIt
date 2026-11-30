@@ -29,6 +29,10 @@ public:
     SvgDoc& operator=(const SvgDoc&) = delete;
 
     bool Load(ID2D1DeviceContext5* ctx, const std::string& xml);
+
+    // The page the picture lands on, handed to the shared scene before it
+    // reads the markup. Set it before Load.
+    void SetAppearance(const Appearance& appearance) { appearance_ = appearance; }
     float Width() const { return scene_ ? scene_->Width() : 0.0f; }
     float Height() const { return scene_ ? scene_->Height() : 0.0f; }
 
@@ -41,6 +45,7 @@ public:
 
 private:
     std::unique_ptr<platform::SvgDoc> scene_;
+    Appearance appearance_;
 };
 
 }  // namespace svg

@@ -10,6 +10,9 @@ namespace {
 class MacSvgScene final : public SvgScene {
 public:
     bool Load(const std::string& xml) override { return doc_.Load(xml); }
+    void SetAppearance(const svg::Appearance& appearance) override {
+        doc_.SetAppearance(appearance);
+    }
     float Width() const override { return doc_.Width(); }
     float Height() const override { return doc_.Height(); }
     void Draw(RenderTarget& target, TextEngine& engine,

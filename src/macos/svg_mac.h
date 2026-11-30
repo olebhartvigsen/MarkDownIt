@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "platform/seams.h"
+#include "svgappearance.h"
 
 namespace platform {
 
@@ -51,6 +52,11 @@ public:
         // missing link with a dashed line, and drawing it solid loses that
         // meaning.
         std::vector<float> dash;
+        // The element's own `color`, which `currentColor` refers to. It is
+        // inherited like fill and stroke, so a group that sets it paints
+        // every child that says currentColor.
+        Color color;
+        bool hasColor = false;
     };
 
     // An affine transform: x' = a*x + c*y + e, y' = b*x + d*y + f.
@@ -91,6 +97,14 @@ public:
     // Parses the document. Returns false when it cannot be read.
     bool Load(const std::string& xml);
 
+    // The page this picture is drawn on. The colours the document wrote
+    // stay in the shapes; this only says how they are painted, which is
+    // what keeps a dark draw from touching anything stored.
+    void SetAppearance(const svg::Appearance& appearance) {
+        appearance_ = appearance;
+    }
+    const svg::Appearance& appearance() const { return appearance_; }
+
     // The natural size of the document, in points.
     float Width() const { return width_; }
     float Height() const { return height_; }
@@ -115,6 +129,8 @@ private:
     float viewBoxHeight_ = 0.0f;
     // The shapes of the document.
     std::vector<Shape> shapes_;
+    // The page the shapes are painted on.
+    svg::Appearance appearance_;
 };
 
 }  // namespace platform
