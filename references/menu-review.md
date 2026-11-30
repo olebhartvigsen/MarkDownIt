@@ -311,7 +311,7 @@ The owner answered five of the findings above. Each answer is a
 decision, applied in its own commit, and the row it answers is kept as
 written so the finding and the fix sit side by side.
 
-- **L3 (fixed):** the Rename JSON Key gate was a bug, not a
+- **L3 (applied in 3e20fa7):** the Rename JSON Key gate was a bug, not a
   preference. The command must be enabled whenever a rename resolves at
   the caret, because that is the question `BeginJsonRename` asks. The
   gate now reads `DocumentController::JsonRenameTarget`, which calls the
@@ -320,22 +320,43 @@ written so the finding and the fix sit side by side.
   document is down. Pinned by
   `CommandState.RenameJsonKeyIsLiveWhereTheRenameResolves` in
   `tests/commandstate_test.cpp`.
-- **L2 (decided):** rename the Windows tab to Format, and move the
-  edit/view mode switch into the View group. The identifier
+- **L2 (applied in f6168bd):** rename the Windows tab to Format, and
+  move the edit/view mode switch into the View group. The identifier
   `cmdTabInsert` stays; no user-visible text may say Edit for a tab that
   formats.
-- **L4 (decided):** JSON gets its own ribbon group and its own mac menu
-  section, holding add member, add element, remove, rename key and fold.
-  The commands leave Table on both surfaces.
-- **F19 (decided):** the eight shortcuts anchored in
+- **L4 (applied in 6eb3a21, repaired by 4e5ae64):** JSON gets its own
+  ribbon group and its own mac menu section, holding add member, add
+  element, remove, rename key and fold. The commands leave Table on both
+  surfaces. The repair gave the group an unused command id after UICC
+  refused a duplicate Id.
+- **F19 (applied in 4664263):** the eight shortcuts anchored in
   `AppWindow::OnKeyDown` (zoom in, zoom out, Actual Size, New, Find,
   Replace, Edit Mode, Outline) move into the command table as normal
   shortcuts, with the `NoWin` markers replaced by the real keys and the
   hardcoded branches removed in their own commit.
-- **The duplicate `@implementation` hazard (decided):** clean up the
+- **The duplicate `@implementation` hazard (applied in b31420d):**
+  clean up the
   remaining duplicate definitions in the mac sources and add a static
   gate that fails when one `@implementation` name appears twice in a
   file, with its own checker test.
+
+What each answer changed on the surfaces:
+
+| Answer | Windows | macOS |
+|---|---|---|
+| L2 | the second tab reads Format; the mode toggle leaves its Editing group and joins Home > View (SevenButtons to EightButtons) | nothing |
+| L4 | a JSON group on the Format tab with the five JSON commands and Fold; the JSON menu group leaves the Table Tools dropdown | a JSON menu between Table and Window with the same six items; the JSON submenu leaves Table |
+| F19 | eight branches in OnKeyDown gone, their keys and aliases in the command table | nothing |
+| L3 | Rename JSON Key live at a member, not just in its key | the same, from the shared gate |
+| duplicate gate | nothing | a static gate and its test; no duplicate was left to remove |
+
+The two commits that move pixels or menu items name the change in their
+own message: L2 moves the ribbon tab caption and two buttons, and L4
+adds a ribbon group and a menu section; neither relaxes capture parity.
+The mac menu walk counts 81 command items after L4 instead of 80,
+because Fold is a new command and the other five moved rather than
+multiplied. The L4 commit message says 82 against 81: that number was
+written before the walk was run, and the walk is the one to trust.
 
 
 ## The dead list
