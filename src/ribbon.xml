@@ -8,7 +8,7 @@
     </Command>
     <Command Name="cmdTabInsert" Symbol="IDC_TAB_INSERT" Id="10002">
       <Command.LabelTitle>
-        <String>Edit</String>
+        <String>Format</String>
       </Command.LabelTitle>
     </Command>
     <Command Name="cmdGroupFile" Symbol="IDC_GROUP_FILE" Id="10010">
@@ -1084,9 +1084,10 @@
             <Button CommandName="cmdUndo" />
             <Button CommandName="cmdRedo" />
           </Group>
-          <Group CommandName="cmdGroupView" SizeDefinition="SevenButtons">
+          <Group CommandName="cmdGroupView" SizeDefinition="EightButtons">
             <Button CommandName="cmdZoomIn" />
             <Button CommandName="cmdZoomOut" />
+            <ToggleButton CommandName="cmdEditToggle" />
             <ToggleButton CommandName="cmdWrap" />
             <ToggleButton CommandName="cmdOutline" />
             <ToggleButton CommandName="cmdUsageStatistics" />
@@ -1101,8 +1102,7 @@
           </Group>
         </Tab>
         <Tab CommandName="cmdTabInsert">
-          <Group CommandName="cmdGroupEdit" SizeDefinition="ThreeButtons">
-            <ToggleButton CommandName="cmdEditToggle" />
+          <Group CommandName="cmdGroupEdit" SizeDefinition="TwoButtons">
             <ToggleButton CommandName="cmdViewSource" />
             <Button CommandName="cmdReplace" />
           </Group>

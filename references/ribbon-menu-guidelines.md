@@ -175,18 +175,23 @@ Lessons from the File menu's width marker. They hold for any state shown inside 
   Find group is an explicit layout choice. Ctrl+F stays unchanged.
 - The Highlight group is also a single-button group by the same choice:
   it holds Mark and pairs visually with Find on the Home tab.
-- Home > View starts with Zoom In and Zoom Out, then Wrap Text, Outline
-  and Dark Mode. Dark Mode toggles Light and Dark; System is a settings
-  choice, because a two-state button cannot honestly show three.
+- Home > View starts with Zoom In and Zoom Out, then the Edit Mode
+  toggle, then Wrap Text, Outline and Dark Mode. Mode is a view fact and
+  sits with the other view switches, the same place the mac menu puts
+  Edit Mode (View > Edit Mode). Dark Mode toggles Light and Dark; System
+  is a settings choice, because a two-state button cannot honestly show
+  three.
 - The table-size picker opens below the Table button, with its left edge
   aligned to the button. It must not follow the document caret.
 - The picker accepts keyboard input as well as mouse: arrows size the
   grid, Enter commits, Escape cancels.
 - Use the button's current screen bounds after a resize or DPI change.
   Keep the picker inside the monitor's work area if there is not enough room.
-- The second tab is labeled Edit but its markup identifier is
+- The second tab is labeled Format but its markup identifier is
   cmdTabInsert (Id 10002); the identifier predates the rename, so match
-  on the label, not the name, when searching the markup.
+  on the label, not the name, when searching the markup. No visible text
+  says Edit for this tab: it formats, and the mode switch left it with
+  the source-view and replace commands.
 - Every button answers its enabled state from commands::Enabled over the
   shared command context (src/commandstate.h), the same answer the mac
   menu bar, toolbar and format bar read.
@@ -201,7 +206,7 @@ Lessons from the File menu's width marker. They hold for any state shown inside 
 
 Check the picker with mouse and keyboard input, a narrow window, and more
 than one DPI setting. Check that Find occurs only once on the ribbon and
-that Replace stays under Edit > Editing.
+that Replace stays under Format > Editing.
 
 ## Sources
 
