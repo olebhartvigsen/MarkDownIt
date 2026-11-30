@@ -86,16 +86,25 @@ struct LayoutParams {
     double rank_sep = 50.0;
     double node_sep = 50.0;
     double edge_sep = 10.0;
+    // ELK keeps the room an edge needs from a node (edgeNode) apart from the
+    // room two parallel edges need (edgeEdge). The dagre path reads edge_sep
+    // for both; the ELK path reads this one for an edge beside a node.
+    double edge_node_sep = 10.0;
     double margin = 20.0;
     // Flowchart reproduces mermaid with real node widths through BK plus a
     // left-align of real nodes' left edges to 0. Diagram types that match
     // the layout of a *post-translateGraph* dagre graph (state) must keep
     // the raw BK coordinates instead.
     bool left_align_zero = true;
+    // True for the ELK profile: ordering and placement follow ELK's rules
+    // (layout_elk.cpp) instead of the dagre port.
+    bool elk = false;
 };
 
 void AssignCoordinates(LayoutGraph& g, const LayoutParams& p);
 void RouteEdges(LayoutGraph& g, const LayoutParams& p);
+void OrderElk(LayoutGraph& g);
+void AssignCoordinatesElk(LayoutGraph& g, const LayoutParams& p);
 
 // Complete the common flowchart pipeline after node sizes have been selected.
 // Both the deterministic oracle path and the DirectWrite measurement path use

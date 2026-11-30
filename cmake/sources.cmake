@@ -101,6 +101,7 @@ set(MARKDOWNIT_MERMAID_SOURCES
     src/mermaid/class_layout.cpp
     src/mermaid/layout_acyclic.cpp
     src/mermaid/layout_edges.cpp
+    src/mermaid/layout_elk.cpp
     src/mermaid/layout_normalize.cpp
     src/mermaid/layout_order.cpp
     src/mermaid/layout_position.cpp

@@ -1,32 +1,32 @@
 # ELK layered port: an oracle first
 
-**Status (2026-11-29): partial.**
-The oracle and the explanation are in; the ELK ordering, the ELK routing, the
-CI gate and the goldens' retirement are not.
+**Status (2026-11-30): partial.**
+The oracle, the explanation and the ELK ordering and placement are in; the ELK
+routing, the CI gate and the goldens' retirement are not.
 
 - Landed, phase 1: `tools/elk-oracle/elk_oracle.mjs` with its pinned settings
   and the nine generated goldens in `tests/mermaid/golden-elk/` (`1fc3425`).
 - Landed, phase 2: the 267 point difference is explained below as the cycle
   break, and recorded in `1fc3425`. No code change was made from it.
-- Landed, partly, for phase 3: the engine has a greedy Eades-Lin-Smyth cycle
-  breaker (`MakeAcyclic`, `src/mermaid/layout_acyclic.cpp`, `600573e`), but it
-  is not ELK's tie-break, since `02-shapes-edges` still differs by 267 points
-  in the plan's own table. Crossing minimisation is still dagre's DFS init and
-  median/barycenter sweeps (`src/mermaid/layout_order.cpp`), and the
-  coordinate assignment ports dagre's `bk.js`
-  (`src/mermaid/layout_position.cpp`), not ELK's alignment bands.
-- Not landed, phase 3: ELK's ordering tie-breaking. `04-crossing` still shows
-  74 points of max x and `06-siblings` 53 points.
+- Landed, phase 3: `src/mermaid/layout_elk.cpp` carries ELK's crossing
+  minimisation (barycenter sweeps over port ranks, best sweep kept, greedy
+  switch) and ELK's Brandes-Koepf placement (four alignments, port aware
+  inside-block shift, block compaction, smallest of the four). The ELK profile
+  runs it; the dagre port is untouched and its goldens still pass. Node centres
+  now match the ELK goldens exactly on 01, 03, 05, 07, 08 and 09, and on 06 in
+  x. See "Phase 3 result" below for the remaining three fixtures.
 - Not landed, phase 4: routing. `src/mermaid/layout_edges.cpp` draws a
   polyline through dummy centres with a border clip, not ELK's orthogonal
-  routing with separate edge-node and edge-edge spacings.
+  routing with separate edge-node and edge-edge spacings. The layer gap is
+  still the plain node-to-node spacing, so 04 and 06 are 20 and 10 points short
+  in y.
 - Not landed, phase 5: no job anywhere reads `tests/mermaid/golden-elk/`.
   There is no loader and no mention in `.github/workflows/build.yml`, so the
   port is still judged by `tests/mermaid_elk_fixtures_test.cpp` properties
   alone.
 - Not started, phase 6: the dagre goldens in `tests/mermaid/golden/` remain
   the only golden gate.
-- Reason: the phases are ordered and work stopped after phase 2. Nothing was
+- Reason: the phases are ordered and work stopped after phase 3. Nothing was
   dropped.
 
 ## Why
@@ -112,6 +112,68 @@ So the port's first real step is ELK's greedy cycle breaker (Eades-Lin-
 Smyth vertex ordering, then edges that run backwards are reversed), and
 it must sit behind a parameter rather than replace dagre's breaker, or
 the dagre goldens move.
+
+### Phase 3 result
+
+`src/mermaid/layout_elk.cpp` now runs on the ELK profile. Measured against
+the same nine goldens (node centres, points):
+
+| fixture | max Δx | max Δy | note |
+|---|---|---|---|
+| 01-linear | 0.0 | 0.0 | |
+| 02-shapes-edges | 14.8 | 267.0 | cycle break, below |
+| 03-diamond | 0.0 | 0.0 | |
+| 04-crossing | 64.0 | 20.0 | order and layer gap, below |
+| 05-long-edge | 0.0 | 0.0 | |
+| 06-siblings | 0.0 | 10.0 | layer gap, phase 4 |
+| 07-lr | 0.0 | 0.0 | |
+| 08-rl | 0.0 | 0.0 | |
+| 09-bt | 0.0 | 0.0 | |
+
+What the port had to learn, and why:
+
+- ELK's default placement is not the balanced average. With
+  `favorStraightEdges` at its default, `fixedAlignment=NONE` computes the four
+  alignments and keeps the smallest drawing, first one on a tie, and the list
+  starts with rightdown. Probing elkjs with each fixed alignment shows
+  `NONE` equal to `RIGHTDOWN` on all three fixtures that separate them, and
+  `BALANCED` equal to `favorStraightEdges=false`. The port keeps the four and
+  the smallest, in that order.
+- Alignment happens on ports, not on node centres. A node's ports are spread
+  over the side in `count + 1` equal parts, so two bottom ports sit at
+  `width/6` from the centre and three at `width/4`. The inside-block shift
+  moves a block until the two ports of an edge share one coordinate. This is
+  what puts the diamond's A at `B + width/6` (41.33 against 34) where dagre
+  centres it at 66.
+- The engine doubles every rank, so each edge segment has a mid-rank dummy
+  row. That row is exactly where ELK's orthogonal router bends, and the port
+  model carries the alignment across it, which is why 05-long-edge now matches
+  even though its long edge shares a layer with B.
+
+Two fixtures still disagree, and both are findings rather than tuning:
+
+- `02-shapes-edges`, the cycle break. ELK 0.9.3 picks D on the pure six cycle
+  and reverses `C-.->D`; the port's `MakeAcyclic` picks the lowest model order,
+  which is A, and reverses `F--ok-->A`. Both are valid greedy Eades-Lin-Smyth
+  orders. ELK's documented `GreedyModelOrderCycleBreaker` also takes the
+  lowest model order, so the difference is elkjs's default random tie-break.
+  Probing cycles of 3 to 10 nodes gives first picks 0, 2, 0, 3, 4, 5, 6, 5,
+  which no `java.util.Random` seed reproduces for all sizes (seed 1 matches
+  3, 5, 6, 7, 9 and 10 but not 4 and 8), so the transpiled generator is not
+  the Java one. Matching the rotation would mean guessing that generator, and
+  the plan's rules say a fixture that cannot be matched is a row here. The
+  ranks stay rotated until someone reproduces elkjs's generator exactly.
+- `04-crossing`, the layer order. Both layer orders cross once, so a sweep
+  that keeps the first best leaves the model order, D then C. ELK ends with C
+  then D; probing shows the swap survives every greedy switch setting and
+  disappears only when `crossingCounterNodeInfluence` is 1, so it comes from
+  ELK's weighted crossing counter (crossings plus model order violations) and
+  its port level counting, not from the barycenter sweep. The port implements
+  the sweep and counts crossings; the counter is the piece that would decide
+  this fixture and it is not ported.
+
+The 20 point y difference on 04 and the 10 on 06 are the layer gap ELK opens
+for edges that bend in the gap, which is phase 4's spacing model.
 
 ## Phases
 

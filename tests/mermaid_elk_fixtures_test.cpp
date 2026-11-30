@@ -159,3 +159,20 @@ TEST(MermaidElkFixtures, GeometryIsFinite) {
         }
     }
 }
+
+// ELK aligns a node with its neighbour on the edge's ports, not on the node
+// centres, so a node with two outgoing edges is offset by a sixth of its
+// width (the side is split into count + 1 parts) and one with three by a
+// quarter. This is the rule that decides the ELK goldens' x coordinates on
+// the diamond and the siblings chart, and it is a property of the placement
+// rather than a recorded number.
+TEST(MermaidElkFixtures, ElkAlignsEdgesOnTheirPorts) {
+    const mermaid::LaidOutFlowchart diamond = ElkLayout("03-diamond");
+    const float sixth = diamond.nodes[1].width / 6.0f;
+    EXPECT_NEAR(diamond.nodes[0].x, diamond.nodes[1].x + sixth, 0.01f);
+    EXPECT_NEAR(diamond.nodes[3].x, diamond.nodes[0].x, 0.01f);
+
+    const mermaid::LaidOutFlowchart siblings = ElkLayout("06-siblings");
+    const float quarter = siblings.nodes[1].width / 4.0f;
+    EXPECT_NEAR(siblings.nodes[0].x, siblings.nodes[1].x + quarter, 0.01f);
+}

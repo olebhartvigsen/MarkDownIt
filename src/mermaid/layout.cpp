@@ -253,8 +253,13 @@ LaidOutFlowchart FinalizeFlowchartLayout(const Flowchart& flow,
     MakeAcyclic(g);
     AssignRanks(g);
     Normalize(g);
-    Order(g);
-    AssignCoordinates(g, p);
+    if (p.elk) {
+        OrderElk(g);
+        AssignCoordinatesElk(g, p);
+    } else {
+        Order(g);
+        AssignCoordinates(g, p);
+    }
     SeparateLanes(g, flow);
     RouteEdges(g, p);
     Denormalize(g);

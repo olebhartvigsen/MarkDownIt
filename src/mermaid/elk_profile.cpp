@@ -16,7 +16,10 @@ LayoutParams ParamsFor(const ElkSettings& s) {
     p.rank_sep = s.spacing_node_node_between_layers;
     p.node_sep = s.spacing_node_node;
     p.edge_sep = s.spacing_edge_edge;
+    p.edge_node_sep = s.spacing_edge_node;
     p.margin = s.padding;
+    // The ELK profile takes ELK's ordering and placement, not dagre's.
+    p.elk = true;
     return p;
 }
 
