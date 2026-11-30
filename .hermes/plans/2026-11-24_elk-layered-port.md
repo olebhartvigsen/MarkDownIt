@@ -1,8 +1,8 @@
 # ELK layered port: an oracle first
 
 **Status (2026-11-30): partial.**
-The oracle, the explanation, the ELK ordering and placement and the ELK routing
-are in; the CI gate and the goldens' retirement are not.
+The oracle, the explanation, the ELK ordering and placement, the ELK routing
+and the CI gate are in; the goldens' retirement is not.
 
 - Landed, phase 1: `tools/elk-oracle/elk_oracle.mjs` with its pinned settings
   and the nine generated goldens in `tests/mermaid/golden-elk/` (`1fc3425`).
@@ -21,10 +21,13 @@ are in; the CI gate and the goldens' retirement are not.
   itself follows ELK's slot count, with label space added where an edge label
   crosses. Seven of the nine fixtures now match the goldens exactly in node
   centres and edge routes. See "Phase 4 result" below.
-- Not landed, phase 5: no job anywhere reads `tests/mermaid/golden-elk/`.
-  There is no loader and no mention in `.github/workflows/build.yml`, so the
-  port is still judged by `tests/mermaid_elk_fixtures_test.cpp` properties
-  alone.
+- Landed, phase 5: `tests/mermaid_elk_golden_test.cpp` holds the ELK profile
+  to `tests/mermaid/golden-elk/` node by node and point by point, and runs in
+  the existing test jobs on both platforms. The `elk-goldens` job reruns
+  elkjs with the pinned lock file and diffs the regenerated goldens byte for
+  byte, so the reference is still ELK's output and not a frozen copy of it.
+  The two fixtures that do not match carry their allowance and its reason in
+  the suite, tied to the findings above.
 - Not started, phase 6: the dagre goldens in `tests/mermaid/golden/` remain
   the only golden gate.
 - Reason: the phases are ordered and work stopped after phase 3. Nothing was

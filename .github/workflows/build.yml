@@ -132,6 +132,34 @@ jobs:
           MDI_HEAD: ${{ github.sha }}
         run: python3 tools/check_paired_changes.py
 
+  # The ELK goldens are ELK's own output. tests/mermaid_elk_golden_test.cpp
+  # holds the port to them on both platforms; this job keeps the goldens
+  # honest, by rebuilding the graph the app builds, rerunning elkjs with the
+  # pinned settings and failing when a byte moved. Without it the gate would
+  # compare the port against numbers nobody can trace back to ELK.
+  elk-goldens:
+    name: ELK goldens
+    needs: alignment-static
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tools/elk-oracle/package-lock.json
+
+      - name: Install the pinned oracle
+        working-directory: tools/elk-oracle
+        run: npm ci
+
+      - name: Regenerate the goldens and diff them
+        run: bash tools/elk-oracle/check_goldens.sh
+
   build:
     name: Build (x64)
     needs: alignment-static

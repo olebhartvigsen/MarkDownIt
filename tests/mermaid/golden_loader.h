@@ -146,6 +146,23 @@ inline std::vector<std::pair<float, float>> parse_points(Cursor& c) {
     c.expect('[');
     c.skip_ws();
     if (c.peek() == ']') { c.get(); return out; }
+    // The ELK oracle writes a point as [x, y]; the dagre goldens write an
+    // object with named fields. Both are accepted here.
+    if (c.peek() == '[') {
+        while (true) {
+            c.expect('[');
+            const float x = to_float(c.parse_number_or_null());
+            c.expect(',');
+            const float y = to_float(c.parse_number_or_null());
+            c.expect(']');
+            out.emplace_back(x, y);
+            c.skip_ws();
+            if (c.peek() == ',') { c.get(); continue; }
+            break;
+        }
+        c.expect(']');
+        return out;
+    }
     while (true) {
         c.expect('{');
         float x = 0, y = 0;
@@ -245,6 +262,16 @@ inline Golden LoadGolden(const std::string& path) {
         std::string k = c.parse_string();
         c.expect(':');
         if (k == "source") gold.source = c.parse_string();
+        // The ELK oracle writes a flat file: rankdir and the spacings sit at
+        // the top level and the drawing size beside them. The dagre goldens
+        // nest the same values under "config" and "graph".
+        else if (k == "rankdir") gold.rankdir = c.parse_string();
+        else if (k == "nodesep") gold.nodesep = goldendetail::to_float(c.parse_number_or_null());
+        else if (k == "ranksep") gold.ranksep = goldendetail::to_float(c.parse_number_or_null());
+        else if (k == "edgesep") gold.edgesep = goldendetail::to_float(c.parse_number_or_null());
+        else if (k == "padding") gold.padding = goldendetail::to_float(c.parse_number_or_null());
+        else if (k == "width") gold.width = goldendetail::to_float(c.parse_number_or_null());
+        else if (k == "height") gold.height = goldendetail::to_float(c.parse_number_or_null());
         else if (k == "config") {
             c.expect('{');
             while (true) {
