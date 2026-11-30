@@ -261,7 +261,8 @@ LaidOutFlowchart FinalizeFlowchartLayout(const Flowchart& flow,
         AssignCoordinates(g, p);
     }
     SeparateLanes(g, flow);
-    RouteEdges(g, p);
+    if (p.elk) RouteEdgesElk(g, p);
+    else RouteEdges(g, p);
     Denormalize(g);
     ApplyRankdir(g, flow.dir);
 

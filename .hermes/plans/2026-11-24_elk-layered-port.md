@@ -1,8 +1,8 @@
 # ELK layered port: an oracle first
 
 **Status (2026-11-30): partial.**
-The oracle, the explanation and the ELK ordering and placement are in; the ELK
-routing, the CI gate and the goldens' retirement are not.
+The oracle, the explanation, the ELK ordering and placement and the ELK routing
+are in; the CI gate and the goldens' retirement are not.
 
 - Landed, phase 1: `tools/elk-oracle/elk_oracle.mjs` with its pinned settings
   and the nine generated goldens in `tests/mermaid/golden-elk/` (`1fc3425`).
@@ -15,11 +15,12 @@ routing, the CI gate and the goldens' retirement are not.
   runs it; the dagre port is untouched and its goldens still pass. Node centres
   now match the ELK goldens exactly on 01, 03, 05, 07, 08 and 09, and on 06 in
   x. See "Phase 3 result" below for the remaining three fixtures.
-- Not landed, phase 4: routing. `src/mermaid/layout_edges.cpp` draws a
-  polyline through dummy centres with a border clip, not ELK's orthogonal
-  routing with separate edge-node and edge-edge spacings. The layer gap is
-  still the plain node-to-node spacing, so 04 and 06 are 20 and 10 points short
-  in y.
+- Landed, phase 4: `RouteEdgesElk` in `src/mermaid/layout_elk.cpp` routes
+  from port to port orthogonally, bends on the routing slot of each gap
+  (edgeNode from the source layer, edgeEdge between slots), and the layer gap
+  itself follows ELK's slot count, with label space added where an edge label
+  crosses. Seven of the nine fixtures now match the goldens exactly in node
+  centres and edge routes. See "Phase 4 result" below.
 - Not landed, phase 5: no job anywhere reads `tests/mermaid/golden-elk/`.
   There is no loader and no mention in `.github/workflows/build.yml`, so the
   port is still judged by `tests/mermaid_elk_fixtures_test.cpp` properties
@@ -172,8 +173,38 @@ Two fixtures still disagree, and both are findings rather than tuning:
   the sweep and counts crossings; the counter is the piece that would decide
   this fixture and it is not ported.
 
-The 20 point y difference on 04 and the 10 on 06 are the layer gap ELK opens
-for edges that bend in the gap, which is phase 4's spacing model.
+The 20 point y difference on 04 and the 10 on 06 were the layer gap ELK opens
+for edges that bend in the gap; phase 4 supplied that model.
+
+### Phase 4 result
+
+Routing is port to port: the source port leaves the bottom side, each gap
+gets its own horizontal run, and the target port is entered from above. ELK
+does not bend at the middle of a gap: the runs sit `edgeNode` from the source
+layer and `edgeEdge` apart, which is why 06-siblings bends at 71 and 81 rather
+than at the gap's middle. The gap width itself is ELK's routing width:
+`(slots - 1) * edgeEdge + 2 * edgeNode`, at least the node-to-node spacing,
+plus the label space when an edge label crosses the gap (which is the 30 point
+gaps in 02-shapes-edges).
+
+Measured against the goldens:
+
+| fixture | max Δx | max Δy | max edge Δ | point counts |
+|---|---|---|---|---|
+| 01-linear | 0.0 | 0.0 | 0.0 | equal |
+| 02-shapes-edges | 14.8 | 327.0 | 14.8 | 1 edge differs |
+| 03-diamond | 0.0 | 0.0 | 0.0 | equal |
+| 04-crossing | 64.0 | 20.0 | 0.0 | equal |
+| 05-long-edge | 0.0 | 0.0 | 0.0 | equal |
+| 06-siblings | 0.0 | 0.0 | 0.0 | equal |
+| 07-lr | 0.0 | 0.0 | 0.0 | equal |
+| 08-rl | 0.0 | 0.0 | 0.0 | equal |
+| 09-bt | 0.0 | 0.0 | 0.0 | equal |
+
+04-crossing's edges now match ELK's geometry; its node x is still the mirror of
+ELK's because of the layer order finding above, and its 20 point y gap follows
+from the order (the mirrored order leaves fewer edges bending in the gap).
+02-shapes-edges is still the cycle rotation, which moves every rank.
 
 ## Phases
 

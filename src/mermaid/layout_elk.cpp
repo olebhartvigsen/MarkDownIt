@@ -543,27 +543,98 @@ void OrderElk(LayoutGraph& g) {
     WriteOrders(g, best);
 }
 
+// The row gap ELK opens between two real layers. Every edge that bends in
+// the gap needs a routing slot, the slots are edgeEdge apart, and the gap
+// keeps edgeNode from each side; a crossing between two bending edges makes
+// the router split one of them, which costs another slot. A gap that carries
+// an edge label also has to fit the label.
+double GapBetweenLayers(const LayoutGraph& g, const Ports& ports,
+                        const LayoutParams& p, int upper_row) {
+    struct Bend { int edge_index; double from_x, to_x; };
+    std::vector<Bend> bends;
+    std::vector<char> seen(g.original_edges.size(), 0);
+    for (size_t i = 0; i < g.edges.size(); ++i) {
+        const auto& e = g.edges[i];
+        if (e.from < 0 || e.to < 0 || e.original_edge_index < 0) continue;
+        const int ru = g.nodes[static_cast<size_t>(e.from)].rank;
+        const int rv = g.nodes[static_cast<size_t>(e.to)].rank;
+        if (ru < upper_row || rv > upper_row + 2) continue;
+        const double from_x = static_cast<double>(g.nodes[static_cast<size_t>(e.from)].x) -
+                              g.nodes[static_cast<size_t>(e.from)].width * 0.5 +
+                              ports.src_offset[i];
+        const double to_x = static_cast<double>(g.nodes[static_cast<size_t>(e.to)].x) -
+                            g.nodes[static_cast<size_t>(e.to)].width * 0.5 +
+                            ports.dst_offset[i];
+        if (std::fabs(from_x - to_x) < 1e-3) continue;  // float node coordinates
+        const size_t oi = static_cast<size_t>(e.original_edge_index);
+        if (seen[oi]) continue;
+        seen[oi] = 1;
+        bends.push_back({e.original_edge_index, from_x, to_x});
+    }
+    int slots = static_cast<int>(bends.size());
+    for (size_t i = 0; i < bends.size(); ++i) {
+        for (size_t j = i + 1; j < bends.size(); ++j) {
+            if ((bends[i].from_x < bends[j].from_x && bends[i].to_x > bends[j].to_x) ||
+                (bends[i].from_x > bends[j].from_x && bends[i].to_x < bends[j].to_x)) {
+                ++slots;
+                break;
+            }
+        }
+    }
+    double gap = p.rank_sep;
+    if (slots > 0) {
+        gap = std::max(gap, (slots - 1) * p.edge_sep + 2.0 * p.edge_node_sep);
+    }
+    for (const auto& e : g.original_edges) {
+        if (e.label.empty()) continue;
+        const int ru = g.nodes[static_cast<size_t>(e.from)].rank;
+        const int rv = g.nodes[static_cast<size_t>(e.to)].rank;
+        const int lo = std::min(ru, rv);
+        const int hi = std::max(ru, rv);
+        if (lo <= upper_row + 1 && hi >= upper_row + 1) {
+            gap += 10.0 + 2.0 * p.edge_node_sep;
+            break;
+        }
+    }
+    return gap;
+}
+
+// Rows after the x placement: a real layer sits on an even row, the dummy of
+// each edge segment on the odd row between, at the middle of the gap.
+void AssignRowsElk(LayoutGraph& g, const Ports& ports, const LayoutParams& p) {
+    const int rmax = MaxRankOf(g);
+    if (rmax < 0) return;
+    std::vector<double> row_h(static_cast<size_t>(rmax) + 1, 0.0);
+    for (const auto& n : g.nodes) {
+        if (n.rank >= 0) {
+            row_h[static_cast<size_t>(n.rank)] =
+                std::max(row_h[static_cast<size_t>(n.rank)], static_cast<double>(n.height));
+        }
+    }
+    std::vector<double> center(static_cast<size_t>(rmax) + 1, 0.0);
+    center[0] = row_h[0] * 0.5;
+    for (int r = 1; r <= rmax; ++r) {
+        // The gap of the real layer boundary that this step is part of.
+        const int upper_real = (r - 1) / 2 * 2;
+        const double gap = GapBetweenLayers(g, ports, p, upper_real);
+        const double half = gap * 0.5;
+        center[static_cast<size_t>(r)] = center[static_cast<size_t>(r - 1)] +
+                                         row_h[static_cast<size_t>(r - 1)] * 0.5 + half +
+                                         row_h[static_cast<size_t>(r)] * 0.5;
+    }
+    for (const auto& n : g.nodes) {
+        if (n.rank >= 0) {
+            g.nodes[static_cast<size_t>(n.id)].y =
+                static_cast<float>(center[static_cast<size_t>(n.rank)]);
+        }
+    }
+}
+
+
 void AssignCoordinatesElk(LayoutGraph& g, const LayoutParams& p) {
     if (g.nodes.empty()) return;
     Layers L = BuildLayers(g, true);
     if (L.empty()) return;
-
-    // Rows: every rank keeps its tallest node, and the rank gap is half of
-    // ELK's nodeNodeBetweenLayers per doubled rank, which makes two real
-    // ranks 20 apart.
-    std::vector<double> row_h(L.size(), 0.0);
-    for (size_t r = 0; r < L.size(); ++r) {
-        for (int v : L[r]) row_h[r] = std::max(row_h[r], static_cast<double>(g.nodes[static_cast<size_t>(v)].height));
-    }
-    const double half_rank_sep = p.rank_sep * 0.5;
-    std::vector<double> row_center(L.size(), 0.0);
-    row_center[0] = row_h[0] * 0.5;
-    for (size_t r = 1; r < L.size(); ++r) {
-        row_center[r] = row_center[r - 1] + row_h[r - 1] * 0.5 + row_h[r] * 0.5 + half_rank_sep;
-    }
-    for (size_t r = 0; r < L.size(); ++r) {
-        for (int v : L[r]) g.nodes[static_cast<size_t>(v)].y = static_cast<float>(row_center[r]);
-    }
 
     const Ports ports = BuildPorts(g);
     const ConflictSet conflicts = FindConflicts(g, ports, L);
@@ -584,6 +655,153 @@ void AssignCoordinatesElk(LayoutGraph& g, const LayoutParams& p) {
     for (size_t v = 0; v < g.nodes.size(); ++v) {
         g.nodes[v].x = static_cast<float>(chosen.left[v] +
                                           g.nodes[v].width * 0.5);
+    }
+
+    AssignRowsElk(g, ports, p);
+}
+
+namespace {
+
+void AppendPoint(std::vector<Point>& route, double x, double y) {
+    if (!route.empty()) {
+        const Point& last = route.back();
+        if (std::fabs(last.x - x) < 1e-3 && std::fabs(last.y - y) < 1e-3) return;
+    }
+    route.push_back(Point{x, y});
+}
+
+// Drop a point that sits on the straight line between its neighbours.
+void Simplify(std::vector<Point>& route) {
+    if (route.size() < 3) return;
+    std::vector<Point> out;
+    out.push_back(route.front());
+    for (size_t i = 1; i + 1 < route.size(); ++i) {
+        const Point& a = out.back();
+        const Point& b = route[i];
+        const Point& c = route[i + 1];
+        const bool vertical = std::fabs(a.x - b.x) < 1e-3 && std::fabs(b.x - c.x) < 1e-3;
+        const bool horizontal = std::fabs(a.y - b.y) < 1e-3 && std::fabs(b.y - c.y) < 1e-3;
+        if (!vertical && !horizontal) out.push_back(b);
+    }
+    out.push_back(route.back());
+    route.swap(out);
+}
+
+}  // namespace
+
+// The y of the horizontal run of each bending edge in each gap. ELK keeps
+// edgeNode between the upper layer and the first run and edgeEdge between
+// two runs, so the runs sit near the source layer rather than mid-gap.
+struct SlotTable {
+    std::vector<std::vector<double>> by_gap;  // [gap][original edge] or -1
+};
+
+SlotTable BuildSlots(const LayoutGraph& g, const Ports& ports,
+                     const LayoutParams& p) {
+    SlotTable table;
+    const int rmax = MaxRankOf(g);
+    if (rmax < 0) return table;
+    const int gaps = (rmax + 1) / 2;
+    table.by_gap.assign(static_cast<size_t>(gaps),
+                        std::vector<double>(g.original_edges.size(), -1.0));
+    for (int k = 0; k < gaps; ++k) {
+        const int upper = 2 * k;
+        double bottom = -std::numeric_limits<double>::infinity();
+        for (const auto& n : g.nodes) {
+            if (n.rank == upper) bottom = std::max(bottom, static_cast<double>(n.y) + n.height * 0.5);
+        }
+        struct Span { int edge; double span; };
+        std::vector<Span> spans;
+        std::vector<char> seen(g.original_edges.size(), 0);
+        for (size_t i = 0; i < g.edges.size(); ++i) {
+            const auto& e = g.edges[i];
+            if (e.from < 0 || e.to < 0 || e.original_edge_index < 0) continue;
+            const int ru = g.nodes[static_cast<size_t>(e.from)].rank;
+            const int rv = g.nodes[static_cast<size_t>(e.to)].rank;
+            if (ru < upper || rv > upper + 2) continue;
+            const double from_x = static_cast<double>(g.nodes[static_cast<size_t>(e.from)].x) -
+                                  g.nodes[static_cast<size_t>(e.from)].width * 0.5 +
+                                  ports.src_offset[i];
+            const double to_x = static_cast<double>(g.nodes[static_cast<size_t>(e.to)].x) -
+                                g.nodes[static_cast<size_t>(e.to)].width * 0.5 +
+                                ports.dst_offset[i];
+            const double span = std::fabs(from_x - to_x);
+            if (span < 1e-3) continue;
+            const size_t oi = static_cast<size_t>(e.original_edge_index);
+            if (seen[oi]) continue;
+            seen[oi] = 1;
+            spans.push_back({e.original_edge_index, span});
+        }
+        std::stable_sort(spans.begin(), spans.end(),
+                         [](const Span& a, const Span& b) { return a.span > b.span; });
+        for (size_t s = 0; s < spans.size(); ++s) {
+            table.by_gap[static_cast<size_t>(k)][static_cast<size_t>(spans[s].edge)] =
+                bottom + p.edge_node_sep + static_cast<double>(s) * p.edge_sep;
+        }
+    }
+    return table;
+}
+
+// ELK's orthogonal route: leave the source port downwards, bend on the dummy
+// row of each gap, and arrive on the target port from above.
+void RouteEdgesElk(LayoutGraph& g, const LayoutParams& p) {
+    if (g.original_edges.empty()) return;
+    const Ports ports = BuildPorts(g);
+    const SlotTable slots = BuildSlots(g, ports, p);
+
+    std::vector<const DummyChain*> chain_by_edge(g.original_edges.size(), nullptr);
+    for (const auto& c : g.dummy_chains) {
+        if (c.original_edge_index >= 0 &&
+            static_cast<size_t>(c.original_edge_index) < chain_by_edge.size()) {
+            chain_by_edge[static_cast<size_t>(c.original_edge_index)] = &c;
+        }
+    }
+
+    for (size_t i = 0; i < g.original_edges.size(); ++i) {
+        LayoutEdge& oe = g.original_edges[i];
+        const LayoutNode& u = g.nodes[static_cast<size_t>(oe.from)];
+        const LayoutNode& v = g.nodes[static_cast<size_t>(oe.to)];
+        oe.route.clear();
+        // The port of the original edge at each end is the port of its first
+        // and last segment; the offsets are indexed by segment, not by edge.
+        int first_seg = -1, last_seg = -1;
+        for (size_t k = 0; k < g.edges.size(); ++k) {
+            if (g.edges[k].original_edge_index != static_cast<int>(i)) continue;
+            if (g.edges[k].from == oe.from && first_seg < 0) first_seg = static_cast<int>(k);
+            if (g.edges[k].to == oe.to) last_seg = static_cast<int>(k);
+        }
+        const double src_off = first_seg >= 0 ? ports.src_offset[static_cast<size_t>(first_seg)] : 0.0;
+        const double dst_off = last_seg >= 0 ? ports.dst_offset[static_cast<size_t>(last_seg)] : 0.0;
+        const double sx = static_cast<double>(u.x) - u.width * 0.5 + src_off;
+        const double tx = static_cast<double>(v.x) - v.width * 0.5 + dst_off;
+        const double sy = static_cast<double>(u.y) + u.height * 0.5;
+        const double ty = static_cast<double>(v.y) - v.height * 0.5;
+
+        AppendPoint(oe.route, sx, sy);
+        const DummyChain* chain = chain_by_edge[i];
+        double current_x = sx;
+        double last_row = sy;
+        if (chain != nullptr) {
+            for (int did : chain->dummy_nodes) {
+                const LayoutNode& d = g.nodes[static_cast<size_t>(did)];
+                const int gap = (d.rank - 1) / 2;
+                double row = d.y;
+                if (gap >= 0 && static_cast<size_t>(gap) < slots.by_gap.size()) {
+                    const double slot = slots.by_gap[static_cast<size_t>(gap)][i];
+                    if (slot >= 0.0) row = slot;
+                }
+                AppendPoint(oe.route, current_x, row);
+                AppendPoint(oe.route, d.x, row);
+                current_x = d.x;
+                last_row = row;
+            }
+        }
+        if (std::fabs(current_x - tx) > 1e-9) {
+            AppendPoint(oe.route, current_x, last_row);
+            AppendPoint(oe.route, tx, last_row);
+        }
+        AppendPoint(oe.route, tx, ty);
+        Simplify(oe.route);
     }
 }
 

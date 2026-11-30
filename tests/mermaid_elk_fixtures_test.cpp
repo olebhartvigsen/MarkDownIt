@@ -176,3 +176,25 @@ TEST(MermaidElkFixtures, ElkAlignsEdgesOnTheirPorts) {
     const float quarter = siblings.nodes[1].width / 4.0f;
     EXPECT_NEAR(siblings.nodes[0].x, siblings.nodes[1].x + quarter, 0.01f);
 }
+
+// ELK's edgeRouting=ORTHOGONAL means every segment is axis aligned. A
+// diagonal segment is the old border clip, which is what this replaces.
+TEST(MermaidElkFixtures, ElkRoutesAreOrthogonal) {
+    for (const char* name : kFixtures) {
+        const mermaid::LaidOutFlowchart out = ElkLayout(name);
+        for (const mermaid::LayoutEdge& e : out.edges) {
+            ASSERT_GE(e.route.size(), 2u);
+            for (size_t k = 1; k < e.route.size(); ++k) {
+                const bool vertical =
+                    std::fabs(e.route[k].x - e.route[k - 1].x) < 0.01f;
+                const bool horizontal =
+                    std::fabs(e.route[k].y - e.route[k - 1].y) < 0.01f;
+                if (!vertical && !horizontal) {
+                    std::fprintf(stderr, "[%s] edge %d->%d segment %zu is diagonal\n",
+                                 name, e.from, e.to, k);
+                }
+                EXPECT_TRUE(vertical || horizontal);
+            }
+        }
+    }
+}

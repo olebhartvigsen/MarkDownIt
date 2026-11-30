@@ -105,6 +105,7 @@ void AssignCoordinates(LayoutGraph& g, const LayoutParams& p);
 void RouteEdges(LayoutGraph& g, const LayoutParams& p);
 void OrderElk(LayoutGraph& g);
 void AssignCoordinatesElk(LayoutGraph& g, const LayoutParams& p);
+void RouteEdgesElk(LayoutGraph& g, const LayoutParams& p);
 
 // Complete the common flowchart pipeline after node sizes have been selected.
 // Both the deterministic oracle path and the DirectWrite measurement path use
