@@ -90,10 +90,70 @@
 
     </ComponentGroup>
 
+    <!-- File association and document icon.
+
+         MarkDownIt.exe carries two icon groups: resource 1 is the app icon,
+         resource 2 is markdownit-doc.ico. An .md file that is associated with
+         the executable, or with a ProgId that has no DefaultIcon, falls back to
+         the first icon in the file, so every .md file shows the app badge. The
+         IconIndex below is -2 on purpose: a negative number is the icon's
+         resource ID, while a positive number is a zero-based index that would
+         shift if another icon were added ahead of it.
+
+         Everything here is HKCU because the package is per-user. The .md
+         default value is written unconditionally; a per-user choice the user
+         made later (Explorer\FileExts\.md\UserChoice) always outranks it. -->
+    <ComponentGroup Id="AssociationComponents">
+      <Component Id="MarkdownFileAssociation" Directory="INSTALLFOLDER"
+                 Guid="AA0FEF9D-768C-4525-BDFC-893E849D1114">
+
+        <RegistryValue Root="HKCU" Key="Software\Classes\MarkDownIt.Document"
+                       Type="string" Value="Markdown document" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\MarkDownIt.Document"
+                       Name="FriendlyTypeName" Type="string" Value="Markdown document" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\MarkDownIt.Document\DefaultIcon"
+                       Type="string" Value="&quot;[INSTALLFOLDER]MarkDownIt.exe&quot;,-2" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\MarkDownIt.Document\shell\open"
+                       Name="FriendlyAppName" Type="string" Value="MarkDownIt" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\MarkDownIt.Document\shell\open\command"
+                       Type="string" Value="&quot;[INSTALLFOLDER]MarkDownIt.exe&quot; &quot;%1&quot;" />
+
+        <RegistryValue Root="HKCU" Key="Software\Classes\.md"
+                       Type="string" Value="MarkDownIt.Document" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\.md"
+                       Name="Content Type" Type="string" Value="text/markdown" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\.md\OpenWithProgids"
+                       Name="MarkDownIt.Document" Type="string" Value="" />
+
+        <!-- Keeps the app in the Explorer "Open with" list even when .md is
+             pinned to something else. -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\MarkDownIt.exe"
+                       Name="FriendlyAppName" Type="string" Value="MarkDownIt" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\MarkDownIt.exe\DefaultIcon"
+                       Type="string" Value="&quot;[INSTALLFOLDER]MarkDownIt.exe&quot;,-2" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\MarkDownIt.exe\shell\open\command"
+                       Type="string" Value="&quot;[INSTALLFOLDER]MarkDownIt.exe&quot; &quot;%1&quot;" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\MarkDownIt.exe\SupportedTypes"
+                       Name=".md" Type="string" Value="" />
+
+        <!-- Makes MarkDownIt selectable in Settings > Default apps. -->
+        <RegistryValue Root="HKCU" Key="Software\MarkDownIt\Capabilities"
+                       Name="ApplicationName" Type="string" Value="MarkDownIt" />
+        <RegistryValue Root="HKCU" Key="Software\MarkDownIt\Capabilities"
+                       Name="ApplicationDescription" Type="string"
+                       Value="Native Windows markdown viewer and editor" />
+        <RegistryValue Root="HKCU" Key="Software\MarkDownIt\Capabilities\FileAssociations"
+                       Name=".md" Type="string" Value="MarkDownIt.Document" />
+        <RegistryValue Root="HKCU" Key="Software\RegisteredApplications"
+                       Name="MarkDownIt" Type="string" Value="Software\MarkDownIt\Capabilities" />
+      </Component>
+    </ComponentGroup>
+
     <!-- Features -->
     <Feature Id="ProductFeature" Title="MarkDownIt" Level="1">
       <ComponentGroupRef Id="AppComponents" />
       <ComponentGroupRef Id="ShortcutComponents" />
+      <ComponentGroupRef Id="AssociationComponents" />
     </Feature>
 
     <!-- Launch app after install -->
