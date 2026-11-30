@@ -182,7 +182,7 @@
     </Command>
     <Command Name="cmdWrap" Symbol="IDC_CMD_WRAP" Id="10200">
       <Command.LabelTitle>
-        <String>Wrap</String>
+        <String>Wrap Text</String>
       </Command.LabelTitle>
       <Command.LargeImages>
         <Image Source="icons/wrap_32.png" MinDPI="96"/>
@@ -248,7 +248,7 @@
     </Command>
     <Command Name="cmdTheme" Symbol="IDC_CMD_THEME" Id="10607">
       <Command.LabelTitle>
-        <String>Theme</String>
+        <String>Dark Mode</String>
       </Command.LabelTitle>
       <Command.TooltipTitle>
         <String>Dark Mode</String>
@@ -320,7 +320,7 @@
 </Command>
     <Command Name="cmdAddRow" Symbol="IDC_CMD_ADD_ROW" Id="10212">
       <Command.LabelTitle>
-        <String>Add Row</String>
+        <String>Add Row Below</String>
       </Command.LabelTitle>
       <Command.TooltipTitle>
         <String>Add Row Below</String>
@@ -348,7 +348,7 @@
     </Command>
     <Command Name="cmdAddColumn" Symbol="IDC_CMD_ADD_COLUMN" Id="10214">
       <Command.LabelTitle>
-        <String>Add Column</String>
+        <String>Add Column Right</String>
       </Command.LabelTitle>
       <Command.TooltipTitle>
         <String>Add Column Right</String>
@@ -422,13 +422,13 @@
 </Command>
     <Command Name="cmdAlignCenter" Symbol="IDC_CMD_ALIGN_CENTER" Id="10221">
       <Command.LabelTitle>
-        <String>Align Centre</String>
+        <String>Align Center</String>
       </Command.LabelTitle>
       <Command.TooltipTitle>
-        <String>Align Centre</String>
+        <String>Align Center</String>
       </Command.TooltipTitle>
       <Command.TooltipDescription>
-        <String>Centre this column</String>
+        <String>Center this column</String>
       </Command.TooltipDescription>
           <Command.LargeImages>
         <Image Source="icons/align-center_32.png" MinDPI="96"/>
@@ -705,7 +705,7 @@
     </Command>
     <Command Name="cmdClearFormat" Symbol="IDC_CMD_CLEARFORMAT" Id="10305">
       <Command.LabelTitle>
-        <String>Clear Format</String>
+        <String>Clear Formatting</String>
       </Command.LabelTitle>
       <Command.LargeImages>
         <Image Source="icons/clear-format_32.png" MinDPI="96"/>
@@ -813,7 +813,7 @@
     </Command>
     <Command Name="cmdEditToggle" Symbol="IDC_CMD_EDIT" Id="10500">
       <Command.LabelTitle>
-        <String>Edit</String>
+        <String>Edit Mode</String>
       </Command.LabelTitle>
       <Command.LargeImages>
         <Image Source="icons/edit_32.png" MinDPI="96"/>
@@ -851,12 +851,12 @@
     </Command>
     <Command Name="cmdWidthFull" Symbol="IDC_CMD_WIDTH_FULL" Id="10604">
       <Command.LabelTitle>
-        <String>Full width</String>
+        <String>Full Width</String>
       </Command.LabelTitle>
     </Command>
     <Command Name="cmdWidthMenu" Symbol="IDC_CMD_WIDTH_MENU" Id="10605">
       <Command.LabelTitle>
-        <String>Document Width</String>
+        <String>Reading Width</String>
       </Command.LabelTitle>
     </Command>
     <Command Name="cmdUndo" Symbol="IDC_CMD_UNDO" Id="10700">
@@ -885,7 +885,7 @@
     </Command>
     <Command Name="cmdViewSource" Symbol="IDC_CMD_SOURCE" Id="10702">
       <Command.LabelTitle>
-        <String>View Source</String>
+        <String>Source View</String>
       </Command.LabelTitle>
       <Command.LargeImages>
         <Image Source="icons/code_32.png" MinDPI="96"/>
@@ -943,10 +943,10 @@
     </Command>
     <Command Name="cmdImportDocx" Symbol="IDC_CMD_IMPORT_DOCX" Id="10800">
       <Command.LabelTitle>
-        <String>Import Word (.docx)</String>
+        <String>Import from Word</String>
       </Command.LabelTitle>
       <Command.TooltipTitle>
-        <String>Import Word</String>
+        <String>Import from Word</String>
       </Command.TooltipTitle>
       <Command.TooltipDescription>
         <String>Convert a Word .docx document to markdown in the editor</String>
@@ -961,10 +961,10 @@
     </Command>
     <Command Name="cmdExportDocx" Symbol="IDC_CMD_EXPORT_DOCX" Id="10801">
       <Command.LabelTitle>
-        <String>Export Word (.docx)</String>
+        <String>Export as Word</String>
       </Command.LabelTitle>
       <Command.TooltipTitle>
-        <String>Export Word</String>
+        <String>Export as Word</String>
       </Command.TooltipTitle>
       <Command.TooltipDescription>
         <String>Save the current document as a Word .docx file</String>
@@ -979,10 +979,10 @@
     </Command>
     <Command Name="cmdExportPdf" Symbol="IDC_CMD_EXPORT_PDF" Id="10802">
       <Command.LabelTitle>
-        <String>Export PDF</String>
+        <String>Export as PDF</String>
       </Command.LabelTitle>
       <Command.TooltipTitle>
-        <String>Export PDF</String>
+        <String>Export as PDF</String>
       </Command.TooltipTitle>
       <Command.TooltipDescription>
         <String>Save the current document as a PDF file</String>

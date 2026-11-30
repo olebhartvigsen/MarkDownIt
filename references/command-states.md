@@ -80,7 +80,7 @@ commands away.
 | Edit Mode switch, Source View | no | yes | yes | yes |
 | Outline | no | with headings | with headings | with headings |
 | Zoom In, Zoom Out | no | inside the range | inside the range | inside the range |
-| Actual Size, Wrap, Width | no | yes | yes | yes |
+| Actual Size, Wrap Text, Width | no | yes | yes | yes |
 
 Home stays live in both modes because it is the way back to the page with
 no document in it, and that page is where a document gets chosen. It is

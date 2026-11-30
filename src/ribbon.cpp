@@ -496,7 +496,7 @@ STDMETHODIMP CRibbonCommandHandler::UpdateProperty(
             IDC_CMD_WIDTH_1600, IDC_CMD_WIDTH_FULL
         };
         static const wchar_t* const widthLabels4[4] = {
-            L"Standard", L"960 px", L"1600 px", L"Full width"
+            L"Standard", L"960 px", L"1600 px", L"Full Width"
         };
         for (int i = 0; i < 4; ++i) {
             if (nCmdID == widthCmds[i]) {
@@ -545,7 +545,7 @@ STDMETHODIMP CRibbonCommandHandler::UpdateProperty(
                 IDC_CMD_WIDTH_1600, IDC_CMD_WIDTH_FULL
             };
             static const wchar_t* const wLbls[4] = {
-                L"Standard", L"960 px", L"1600 px", L"Full width"
+                L"Standard", L"960 px", L"1600 px", L"Full Width"
             };
             static int pushedWidthMode[4] = { -2, -2, -2, -2 };
             const int mode = m_pApp ? m_pApp->GetContentWidthMode() : 0;
