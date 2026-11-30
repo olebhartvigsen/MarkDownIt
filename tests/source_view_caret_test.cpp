@@ -11,8 +11,9 @@
 // fixed width engine, and ask the questions the arrow keys ask: where a
 // line starts, and where one step up or down lands. The documents are the
 // ones the reader edits as text: a fenced .svg, a fenced .mmd, and a
-// buffer with a short line, an empty line and a line wider than the
-// column.
+// buffer with a short line, an empty line and a line wider than the column.
+// The keys that share the step are pinned here too: Home and End, and the
+// page probe.
 
 #include "gtest_lite.h"
 
@@ -320,4 +321,38 @@ TEST(SourceViewCaret, TheFirstAndLastLinesAreWalls) {
         MoveVertical(view.cache, atLast, 1, &desiredX, 0.0f, 30.0f);
     EXPECT_EQ(DisplayLineOf(view.block, down),
               DisplayLineOf(view.block, atLast));
+}
+
+// Home and End are the drawn line's own edges. The source view draws the
+// break as its line's last byte, so End stops on the break instead of
+// landing on the first byte of the next line, and the page probe names a
+// drawn line below the caret.
+TEST(SourceViewCaret, HomeAndEndKeepToTheDrawnLine) {
+    fake::FakeTextEngine engine;
+    engine.BeginLayout();
+    SourceView view = Build(engine, kSvgFence, 620.0f);
+    const std::vector<uint32_t> starts = SourceLineStarts(view.text);
+
+    const uint32_t inside = starts[2] + 8;
+    EXPECT_EQ(MoveLineStart(view.cache, inside), starts[2]);
+    EXPECT_EQ(MoveLineEnd(view.cache, inside), starts[3] - 1);
+
+    // The first line's edges, and the last line's end.
+    EXPECT_EQ(MoveLineStart(view.cache, starts[1] + 3), starts[1]);
+    EXPECT_EQ(MoveLineEnd(view.cache, starts[1] + 3), starts[2] - 1);
+    EXPECT_EQ(MoveLineStart(view.cache, 5), 0u);
+    const uint32_t last = static_cast<uint32_t>(view.text.size());
+    EXPECT_GT(MoveLineEnd(view.cache, last - 5), last - 5);
+
+    // A page probe below the caret lands on a drawn line, not at the
+    // block's edge: this is the primitive the mac page keys ask for.
+    float x = 0.0f, y = 0.0f, h = 0.0f;
+    ASSERT_TRUE(view.cache.OffsetToCaretRect(2, &x, &y, &h));
+    const uint32_t page =
+        view.cache.PointToOffsetNearestLine(x, y + h * 3.0f);
+    ASSERT_TRUE(page != UINT32_MAX);
+    EXPECT_GT(page, 2u);
+    float py = 0.0f;
+    ASSERT_TRUE(view.cache.OffsetToCaretRect(page, &x, &py, &h));
+    EXPECT_GT(py, y);
 }

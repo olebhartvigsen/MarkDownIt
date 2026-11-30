@@ -2920,3 +2920,83 @@ TEST(DocumentRenderer, SourceViewDownStepsIntoAWrappedLine) {
     EXPECT_NEAR(my, y + lineHeight, 0.01);
 }
 
+// Home and End move inside the drawn line, and never into the next one.
+TEST(DocumentRenderer, SourceViewHomeAndEndStayOnTheDrawnLine) {
+    FakeEngine engine;
+    RecordingTarget target;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(BaseMetrics(), BasePalette());
+    renderer.SetRenderTarget(&target);
+
+    const std::string source = kSourceSvg;
+    renderer.RenderSourceView(source, 800.0f, 0.0f, 0.0f);
+    const std::vector<uint32_t> starts = SourceStarts(source);
+
+    const uint32_t inside = starts[2] + 8;
+    EXPECT_EQ(renderer.LineBoundary(inside, false), starts[2]);
+    // End stops inside the line, on its break.
+    EXPECT_EQ(renderer.LineBoundary(inside, true), starts[3] - 1);
+
+    // On a line that wraps, Home and End stay on the visual line the
+    // caret is drawn on.
+    const std::string wide =
+        "```svg\n"
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 480\" "
+        "preserveAspectRatio=\"xMidYMid meet\" role=\"img\">\n"
+        "```\n";
+    renderer.RenderSourceView(wide, 320.0f, 0.0f, 0.0f);
+    const uint32_t inWide = SourceStarts(wide)[1] + 40;
+    float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;
+    ASSERT_TRUE(renderer.OffsetToRect(inWide, &x, &y, &w, &h));
+    const uint32_t home = renderer.LineBoundary(inWide, false);
+    const uint32_t end = renderer.LineBoundary(inWide, true);
+    EXPECT_GE(home, SourceStarts(wide)[1]);
+    EXPECT_LE(home, inWide);
+    EXPECT_GT(end, inWide);
+    float endX = 0.0f, endY = 0.0f, endW = 0.0f, endH = 0.0f;
+    ASSERT_TRUE(renderer.OffsetToRect(end, &endX, &endY, &endW, &endH));
+    EXPECT_NEAR(endY, y, 0.01);
+}
+
+// The page keys and the document edges reach the drawn lines too: a page
+// distance below the caret names a line, and the document's ends answer a
+// caret rect on the first and last line.
+TEST(DocumentRenderer, SourceViewPageAndDocumentEdgesLand) {
+    FakeEngine engine;
+    RecordingTarget target;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(BaseMetrics(), BasePalette());
+    renderer.SetRenderTarget(&target);
+
+    const std::string source = kSourceSvg;
+    renderer.RenderSourceView(source, 800.0f, 0.0f, 0.0f);
+    const LaidOutBlock& block = renderer.blocks()[0];
+
+    float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;
+    ASSERT_TRUE(renderer.OffsetToRect(2, &x, &y, &w, &h));
+    // Page Down: a point most of a window below, in the page's own
+    // coordinates, which the mac view asks for.
+    const float page = 240.0f;
+    const uint32_t down = renderer.HitTestPoint(x, y + page);
+    ASSERT_TRUE(down != UINT32_MAX);
+    EXPECT_GT(down, 2u);
+    float py = 0.0f;
+    float px = 0.0f;
+    ASSERT_TRUE(renderer.OffsetToRect(down, &px, &py, &w, &h));
+    EXPECT_GT(py, y);
+    // Page Up from there reaches a line above.
+    const uint32_t up = renderer.HitTestPoint(px, py - page);
+    EXPECT_NE(up, UINT32_MAX);
+    EXPECT_LT(up, down);
+
+    // Document edges: the first byte draws on the first line, the last on
+    // the last one.
+    float ex = 0.0f, ey = 0.0f, ew = 0.0f, eh = 0.0f;
+    EXPECT_TRUE(renderer.OffsetToRect(0, &ex, &ey, &ew, &eh));
+    EXPECT_NEAR(ey, block.y, 0.01);
+    EXPECT_TRUE(renderer.OffsetToRect(static_cast<uint32_t>(source.size()),
+                                      &ex, &ey, &ew, &eh));
+    EXPECT_GT(ey, block.y);
+}

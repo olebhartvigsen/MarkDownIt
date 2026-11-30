@@ -618,6 +618,26 @@ uint32_t MoveLineEnd(const LayoutCache& lc, uint32_t offset) {
     const auto& bl = lc.Blocks()[blockIdx];
     uint32_t newOffset = lc.PointToOffset(bl.x + bl.width - 1, y);
     if (newOffset == UINT32_MAX) return offset;
+
+    // The line's own end, from the range the record keeps for the drawn
+    // line at the caret: a source view draws the break as its line's last
+    // byte, so the position past it is the start of the next line, and
+    // End has to stop before it. A soft wrap carries no break on the
+    // line, so its boundary stays where the engine put it.
+    uint32_t lineStart = 0;
+    uint32_t lineEnd = 0;
+    if (bl.layout && lc.GetLineRangeAtY(blockIdx, y, &lineStart, &lineEnd)) {
+        const uint32_t at = lineEnd < bl.u16ToSrc.size()
+                                ? bl.u16ToSrc[lineEnd]
+                                : bl.srcOffset + bl.srcLength;
+        const std::string* source = lc.SourceText();
+        uint32_t end = at;
+        while (end > 0 && source && end <= source->size() &&
+               ((*source)[end - 1] == '\n' || (*source)[end - 1] == '\r')) {
+            --end;
+        }
+        if (end != offset) newOffset = end;
+    }
     return newOffset;
 }
 
