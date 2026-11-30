@@ -152,6 +152,13 @@ caret's heading level, a list, the marker) come from the caret's format
 state, `GetFormatState()` and `SelectionHasMarker()`, the one answer the
 ribbon and the mac format bar already read.
 
+The block the bar names is neither of those: it is `commands::BlockOf`
+over the same `Context`. It answers TextStyle, Code, Table or Json, and
+the mac popup and the pressed `</>` segment read it, so a caret in a
+fence reads Code on both ports and a caret over a CSV grid or a .json
+document never reads Body Text. The same answer decides which of those
+blocks the code toggle can leave (`Context::inCodeText`).
+
 A new toggle therefore needs three things: the field on `Context`, the
 row in `Checked`, and a test in `tests/commandstate_test.cpp` that moves
 the field and watches the mark. The shells fill the field from the value

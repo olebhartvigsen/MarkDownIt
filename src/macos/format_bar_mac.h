@@ -2,6 +2,8 @@
 
 #import <Cocoa/Cocoa.h>
 
+#include "commandstate.h"
+
 struct FormatState;
 
 // The format bar: the row of editing controls that belongs to the
@@ -31,7 +33,14 @@ struct FormatState;
 
 // Reports the caret's state: the paragraph style the popup names and
 // the marks the toggle segments show as pressed. inTable is the caret's
-// table context; the table button inserts wherever the caret is.
-- (void)updateWithFormatState:(const FormatState&)state inTable:(BOOL)inTable;
+// table context; the table button inserts wherever the caret is. block
+// is the shared answer about the block the caret sits in
+// (commands::BlockOf): a code block makes the popup read Code and the
+// `</>` segment draw pressed, and codeToggle says whether that segment
+// is live, which is commands::Enabled(Code) for the same caret.
+- (void)updateWithFormatState:(const FormatState&)state
+                      inTable:(BOOL)inTable
+                     barBlock:(commands::BarBlock)block
+                   codeToggle:(BOOL)codeToggle;
 
 @end

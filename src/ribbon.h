@@ -47,7 +47,7 @@ void UpdateRibbonWrapState(bool wrapped);
 // Sets the pressed/unpressed state of Bold, Italic, Code, Strikethrough,
 // Bullets, Numbering, Quote toggle buttons, and H1/H2/H3 enabled state.
 struct FormatState;
-void UpdateRibbonFormatState(const FormatState& state);
+void UpdateRibbonFormatState(const FormatState& state, bool code_block);
 
 class CRibbonApplication : public IUIApplication
 {

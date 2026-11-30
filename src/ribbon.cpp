@@ -194,12 +194,16 @@ void SetRibbonToggle(UINT cmdId, bool on)
     PropVariantClear(&var);
 }
 
-void UpdateRibbonFormatState(const FormatState& state)
+void UpdateRibbonFormatState(const FormatState& state, bool code_block)
 {
     if (!g_pRibbonFramework) return;
     SetRibbonToggle(IDC_CMD_BOLD, state.bold);
     SetRibbonToggle(IDC_CMD_ITALIC, state.italic);
-    SetRibbonToggle(IDC_CMD_CODE, state.code);
+    // The Code toggle stands for the block the caret sits in as well as
+    // for the inline mark: inside a code block it is that block's own
+    // toggle, so it draws pressed there (the mac format bar asks the same
+    // question through commands::BlockOf).
+    SetRibbonToggle(IDC_CMD_CODE, state.code || code_block);
     SetRibbonToggle(IDC_CMD_STRIKE, state.strike);
     SetRibbonToggle(IDC_CMD_BULLETS, state.inBullets);
     SetRibbonToggle(IDC_CMD_NUMBERING, state.inNumbering);
@@ -578,7 +582,14 @@ STDMETHODIMP CRibbonCommandHandler::UpdateProperty(
                 on = m_pApp && m_pApp->SelectionHasMarker();  break;
             case IDC_CMD_BOLD:     on = fs.bold;      break;
             case IDC_CMD_ITALIC:   on = fs.italic;    break;
-            case IDC_CMD_CODE:     on = fs.code;      break;
+            case IDC_CMD_CODE:
+                // The Code toggle is the block's toggle as well: pressed
+                // while the caret sits in a code block, whichever of the
+                // two marks applies (one answer for both ports).
+                on = fs.code ||
+                     commands::BlockOf(m_pApp->CommandContext()) ==
+                         commands::BarBlock::Code;
+                break;
             case IDC_CMD_STRIKE:   on = fs.strike;    break;
             case IDC_CMD_BULLETS:  on = fs.inBullets;  break;
             case IDC_CMD_NUMBERING:on = fs.inNumbering;break;

@@ -63,6 +63,14 @@ NSImage* BarSymbol(NSString* name, NSString* label) {
                      accessibilityDescription:label];
 }
 
+// The popup's tags. 0 to 6 are the paragraph styles; the three after them
+// name blocks the bar cannot apply, and are display only.
+constexpr NSInteger kBodyTextTag = 0;
+constexpr NSInteger kHeading1Tag = 1;
+constexpr NSInteger kCodeBlockTag = 7;
+constexpr NSInteger kTableBlockTag = 8;
+constexpr NSInteger kJsonBlockTag = 9;
+
 NSButton* BarButton(NSString* symbol, NSString* label, id target, SEL action) {
     MdBarButton* button = [[MdBarButton alloc] initWithFrame:NSZeroRect];
     [button setTranslatesAutoresizingMaskIntoConstraints:NO];
@@ -118,6 +126,9 @@ MdBarSegmented* BarSegments(NSArray<NSString*>* symbols,
     NSButton* link_;
     NSButton* table_;
     NSButton* clear_;
+    // The answer setBarEnabled: gave, so a per-segment update can put the
+    // segments back the way the bar as a whole is.
+    BOOL barEnabled_;
 }
 
 + (CGFloat)barHeight {
@@ -142,6 +153,18 @@ MdBarSegmented* BarSegments(NSArray<NSString*>* symbols,
     for (NSUInteger i = 0; i < styleTitles.count; ++i) {
         [style_ addItemWithTitle:styleTitles[i]];
         [[style_ lastItem] setTag:(NSInteger)i];
+    }
+    // The blocks the bar cannot apply, named the way the caret's place is
+    // named: a code block, a CSV grid, a .json document. They are never
+    // choices, only the popup's answer when the caret sits in one, so a
+    // reader never sees "Body Text" over text that is not prose.
+    NSArray<NSString*>* blockTitles = @[ @"Code", @"Table", @"JSON" ];
+    NSArray<NSNumber*>* blockTags =
+        @[ @(kCodeBlockTag), @(kTableBlockTag), @(kJsonBlockTag) ];
+    for (NSUInteger i = 0; i < blockTitles.count; ++i) {
+        [style_ addItemWithTitle:blockTitles[i]];
+        [[style_ lastItem] setTag:[blockTags[i] integerValue]];
+        [[style_ lastItem] setEnabled:NO];
     }
     [style_ setTarget:self];
     [style_ setAction:@selector(headingStyleChanged:)];
@@ -215,6 +238,7 @@ MdBarSegmented* BarSegments(NSArray<NSString*>* symbols,
 }
 
 - (void)setBarEnabled:(BOOL)enabled {
+    barEnabled_ = enabled;
     [style_ setEnabled:enabled];
     [inline_ setEnabled:enabled];
     [block_ setEnabled:enabled];
@@ -227,18 +251,46 @@ MdBarSegmented* BarSegments(NSArray<NSString*>* symbols,
     [table_ setEnabled:enabled];
 }
 
-- (void)updateWithFormatState:(const FormatState&)state inTable:(BOOL)inTable {
-    const NSInteger level = (NSInteger)state.headingLevel;
+- (void)updateWithFormatState:(const FormatState&)state
+                      inTable:(BOOL)inTable
+                     barBlock:(commands::BarBlock)block
+                   codeToggle:(BOOL)codeToggle {
+    // The popup names the block the caret sits in, not only the block the
+    // bar could apply: inside a code block it reads Code, over a CSV grid
+    // it reads Table and over a .json document it reads JSON. A heading
+    // level is the answer only where the caret is in prose.
+    NSInteger styleTag = (NSInteger)state.headingLevel;
+    if (block == commands::BarBlock::Code) styleTag = kCodeBlockTag;
+    else if (block == commands::BarBlock::Table) styleTag = kTableBlockTag;
+    else if (block == commands::BarBlock::Json) styleTag = kJsonBlockTag;
     for (NSMenuItem* item in [style_ itemArray]) {
-        if ([item tag] == level) {
-            [style_ selectItem:item];
+        if ([item tag] == styleTag) {
+            // selectItemAtIndex: rather than selectItemWithTitle: because
+            // the Code, Table and JSON items are disabled: they name the
+            // caret's block, they are not choices, and a disabled item
+            // can still be the popup's answer.
+            [style_ selectItemAtIndex:[style_ indexOfItem:item]];
             break;
         }
     }
+    const BOOL codeBlock = block == commands::BarBlock::Code ? YES : NO;
     [inline_ setSelected:state.bold ? YES : NO forSegment:0];
     [inline_ setSelected:state.italic ? YES : NO forSegment:1];
     [inline_ setSelected:state.strike ? YES : NO forSegment:2];
-    [inline_ setSelected:state.code ? YES : NO forSegment:3];
+    // The `</>` segment stands for the block as well as for the inline
+    // mark: inside a code block it draws pressed, because the block the
+    // caret sits in is code.
+    [inline_ setSelected:(state.code || codeBlock) ? YES : NO forSegment:3];
+    // A code block greys the whole bar through setBarEnabled:, because the
+    // markdown marks stand down there. The `</>` segment is that block's
+    // own toggle, so it is the one control put back, and the three
+    // segments beside it are greyed one by one rather than by the bar.
+    const BOOL marks = barEnabled_ ? YES : NO;
+    [inline_ setEnabled:(marks || codeToggle) ? YES : NO];
+    [inline_ setEnabled:marks forSegment:0];
+    [inline_ setEnabled:marks forSegment:1];
+    [inline_ setEnabled:marks forSegment:2];
+    [inline_ setEnabled:(marks || codeToggle) forSegment:3];
     [block_ setSelected:state.inBullets ? YES : NO forSegment:0];
     [block_ setSelected:state.inNumbering ? YES : NO forSegment:1];
     [block_ setSelected:state.inQuote ? YES : NO forSegment:2];
@@ -258,13 +310,17 @@ MdBarSegmented* BarSegments(NSArray<NSString*>* symbols,
 - (void)headingStyleChanged:(id)sender {
     (void)sender;
     switch ([style_ selectedTag]) {
-        case 1: [self sendCommand:@selector(setHeading1:)]; break;
+        case kHeading1Tag: [self sendCommand:@selector(setHeading1:)]; break;
         case 2: [self sendCommand:@selector(setHeading2:)]; break;
         case 3: [self sendCommand:@selector(setHeading3:)]; break;
         case 4: [self sendCommand:@selector(setHeading4:)]; break;
         case 5: [self sendCommand:@selector(setHeading5:)]; break;
         case 6: [self sendCommand:@selector(setHeading6:)]; break;
-        default: [self sendCommand:@selector(setBodyText:)]; break;
+        case kBodyTextTag: [self sendCommand:@selector(setBodyText:)]; break;
+        // Code, Table and JSON are the popup's answer about the caret's
+        // place, never a choice: their items are disabled, and a slip
+        // that reached this switch would still apply nothing.
+        default: break;
     }
 }
 

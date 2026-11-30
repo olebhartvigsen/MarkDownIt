@@ -3242,8 +3242,14 @@ static std::string OcrPdfPage(void* data, const std::string& path,
         return app_->FormatButtonOn("~~") ? NSControlStateValueOn
                                           : NSControlStateValueOff;
     case commands::CommandId::Code:
-        return app_->FormatButtonOn("`") ? NSControlStateValueOn
-                                         : NSControlStateValueOff;
+        // The `</>` command stands for the block as well as for the
+        // inline mark: inside a code block it is the block's own toggle,
+        // so its item is checked there the same way the bar's segment is
+        // pressed.
+        return (app_->FormatButtonOn("`") ||
+                commands::BlockOf(context) == commands::BarBlock::Code)
+                   ? NSControlStateValueOn
+                   : NSControlStateValueOff;
     case commands::CommandId::BodyText:
     case commands::CommandId::Heading1:
     case commands::CommandId::Heading2:
@@ -3856,9 +3862,17 @@ static std::string OcrPdfPage(void* data, const std::string& path,
             : NO];
     // The style popup and the pressed marks follow the caret even while
     // the controls cannot act: they describe the document, they do not
-    // decide what a press would do.
+    // decide what a press would do. The block the caret sits in is the
+    // shared answer, so the popup reads Code inside a fence and Table or
+    // JSON over a document the bar cannot format, and the `</>` segment
+    // is live there because the code toggle can leave the block.
     [formatBar_ updateWithFormatState:app_->controller().GetFormatState()
-                              inTable:context.inTable ? YES : NO];
+                              inTable:context.inTable ? YES : NO
+                             barBlock:commands::BlockOf(context)
+                           codeToggle:commands::Enabled(
+                                          commands::CommandId::Code, context)
+                                          ? YES
+                                          : NO];
 }
 
 - (void)OnFind {

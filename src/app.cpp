@@ -5124,7 +5124,12 @@ void AppWindow::InvalidateCommandStates() {
 
 void AppWindow::InvalidateFormatButtons() {
     FormatState fs = GetFormatState();
-    UpdateRibbonFormatState(fs);
+    // The Code toggle is the block's toggle as well, so the ribbon asks
+    // the shared block answer beside the caret's format state, the same
+    // answer the mac format bar reads.
+    const commands::Context ctx = CommandContext();
+    UpdateRibbonFormatState(
+        fs, commands::BlockOf(ctx) == commands::BarBlock::Code);
     // Invalidate Undo/Redo enabled state so the buttons reflect whether
     // there is undo/redo history available.
     if (g_pRibbonFramework) {
