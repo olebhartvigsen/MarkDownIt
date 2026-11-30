@@ -85,6 +85,13 @@ jobs:
       - name: Verify the mac sources
         run: python3 tools/check_mac_sources.py
 
+      # Two @implementation blocks for one class in one file compile and
+      # the later one wins, so a fix in the first looks dead.
+      - name: Verify one implementation per class per file
+        run: |
+          python3 tools/test_check_duplicate_impls.py
+          python3 tools/check_duplicate_impls.py
+
       - name: Verify the screen capture policy
         run: |
           python3 tools/test_check_capture_policy.py

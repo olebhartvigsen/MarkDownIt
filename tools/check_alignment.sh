@@ -25,6 +25,8 @@ run python3 tools/check_command_coverage.py
 run python3 tools/test_check_test_inventory.py
 run python3 tools/check_shared_guards.py
 run python3 tools/check_mac_sources.py
+run python3 tools/test_check_duplicate_impls.py
+run python3 tools/check_duplicate_impls.py
 run python3 tools/test_check_capture_policy.py
 run python3 tools/check_capture_policy.py
 run python3 tools/test_check_no_telemetry.py
