@@ -174,6 +174,12 @@ struct Requirements {
     bool needsHeadings = false;
     // Insert Table acts OUTSIDE a table: a table may not hold a table.
     bool outsideTable = false;
+    // The command rewrites the line's block marker: a heading level, a
+    // list bullet, a quote marker. A markdown table cell is a field
+    // inside the row's line, not a paragraph, so the command has no line
+    // to rewrite there and a rewrite breaks the table. Code is not here:
+    // in a cell it is the inline mark.
+    bool outsideTableCell = false;
     TableNeed table = TableNeed::None;
     // The zoom commands answer from the zoom range, so the button at the
     // end of the range stands down (zoom guide).

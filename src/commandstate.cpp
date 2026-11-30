@@ -86,6 +86,15 @@ constexpr Requirements Table(TableNeed need) {
     return r;
 }
 
+// A block command rewrites the line's block marker, and a table cell is a
+// field inside the row's line rather than a paragraph of its own. The
+// caret's table fact, Context::inTable, is what says so.
+constexpr Requirements Block() {
+    Requirements r = Markdown();
+    r.outsideTableCell = true;
+    return r;
+}
+
 constexpr Requirements Always() { return Requirements{}; }
 
 constexpr Requirements Zoom(bool in) {
@@ -167,6 +176,9 @@ const Requirements& RequirementsOf(CommandId id) {
     static const Requirements kZoomIn = Zoom(true);
     static const Requirements kZoomOut = Zoom(false);
     static const Requirements kBold = Markdown();
+    // The block commands: they rewrite the line's block marker, so they
+    // need a paragraph, not a table cell.
+    static const Requirements kBlock = Block();
     // The code toggle is the one markdown command that still acts inside
     // a code block. It is a markdown command everywhere else (a caret in a
     // paragraph gets the inline backticks), so it keeps the markdown gate
@@ -256,8 +268,12 @@ const Requirements& RequirementsOf(CommandId id) {
     case CommandId::ClearFormat:
         return kClearFormat;
 
-    // Blocks: headings, lists, quote, indent.
-    case CommandId::BodyText:
+    // Blocks: headings, lists, quote. These rewrite the line's block
+    // marker, so they need a paragraph: a caret in a table cell refuses
+    // them through outsideTableCell. Body Text, Indent and Outdent keep
+    // the plain markdown gate: Body Text is the popup's way back to prose
+    // and a cell holds prose, and the two indent commands move the line's
+    // indentation rather than its block marker.
     case CommandId::Heading1:
     case CommandId::Heading2:
     case CommandId::Heading3:
@@ -267,6 +283,8 @@ const Requirements& RequirementsOf(CommandId id) {
     case CommandId::Bullets:
     case CommandId::Numbering:
     case CommandId::Quote:
+        return kBlock;
+    case CommandId::BodyText:
     case CommandId::Indent:
     case CommandId::Outdent:
         return kBold;
@@ -430,6 +448,10 @@ bool Enabled(CommandId id, const Context& ctx) {
     if (req.needsRedo && !ctx.canRedo) return false;
     if (req.needsHeadings && !ctx.hasHeadings) return false;
     if (req.outsideTable && ctx.inTable) return false;
+    // A cell is a field inside the row's line, not a paragraph, so a block
+    // command has no line to rewrite there and a rewrite would break the
+    // table. Code is not one of these: in a cell it is the inline mark.
+    if (req.outsideTableCell && ctx.inTable) return false;
     if (req.zoomIn && !ctx.canZoomIn) return false;
     if (req.zoomOut && !ctx.canZoomOut) return false;
     switch (req.table) {
