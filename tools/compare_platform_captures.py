@@ -182,19 +182,23 @@ def ink_percent(pane):
 
 
 def line_pitch(bands):
-    """The body pitch: the median of the gaps that span a line.
+    """The body pitch: the median of the dense cluster of gaps.
 
-    A band can split without a new line: a descender row, or the number
-    of a blank source line, sits a few pixels off its neighbour. Those
-    short gaps are not line spacing, so the pitch is measured over the
-    gaps at least half the largest one, and a real line-height difference
-    still shows in full.
+    A source view interleaves text lines and lines that hold only a line
+    number, so it has wide and narrow gaps by design, and one sparse text
+    line can fall under the band threshold on one side, which reads as a
+    single double gap. Both outliers sit far from the cluster of gaps a
+    written line leaves, so the pitch is the median of the gaps within
+    1.6 times the overall median. A real line-height difference moves the
+    whole cluster and still shows in full; one missing band cannot
+    hijack the answer the way a median-of-the-largest rule let it.
     """
     gaps = sorted(b[0] - a[1] for a, b in zip(bands, bands[1:]))
     if not gaps:
         return 0.0
-    big = [g for g in gaps if g * 2 >= gaps[-1]]
-    return statistics.median(big)
+    med = statistics.median(gaps)
+    body = [g for g in gaps if g <= 1.6 * med]
+    return statistics.median(body if body else gaps)
 
 
 def compare_state(mac_pane, win_pane, name):
