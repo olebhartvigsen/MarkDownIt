@@ -35,13 +35,16 @@ TEST(MermaidRank, NetworkSimplexTightensLongEdge) {
     EXPECT_EQ(g.nodes[3].rank, 2);
 }
 
-TEST(MermaidGolden, RanksMatchDagre_01Linear) {
-    auto gold = mermaid::LoadGolden("tests/mermaid/golden/01-linear.json");
-    auto ours = mermaid::LayoutFromGolden(gold);
-    mermaid::MakeAcyclic(ours);
-    mermaid::AssignRanks(ours);
-    for (const auto& gn : gold.nodes)
-        EXPECT_EQ(mermaid::RankOf(ours, gn.id), gn.rank);
+TEST(MermaidRank, LinearChainGetsOneRankPerNode) {
+    // The shape of 01-linear: three nodes in a chain, one rank each. The
+    // dagre golden this used to read is retired; the ELK gate holds the
+    // coordinates, and this holds the ranks themselves.
+    auto g = mermaid::BuildFixtureGraph("01-linear");
+    mermaid::MakeAcyclic(g);
+    mermaid::AssignRanks(g);
+    for (size_t i = 0; i < g.nodes.size(); ++i) {
+        EXPECT_EQ(g.nodes[static_cast<size_t>(i)].rank, static_cast<int>(i));
+    }
 }
 
 TEST(MermaidNormalize, SplitsLongEdge) {
@@ -86,18 +89,6 @@ TEST(MermaidPosition, YComesFromRank) {
     EXPECT_LT(g.nodes[1].y, g.nodes[2].y);
 }
 
-TEST(MermaidPosition, GoldenAgreesWith_01Linear) {
-    auto g = mermaid::BuildFixtureGraph("01-linear");
-    mermaid::AssignRanks(g); mermaid::Normalize(g); mermaid::Order(g);
-    mermaid::AssignCoordinates(g, mermaid::LayoutParams{});
-    auto golden = mermaid::LoadGolden("tests/mermaid/golden/01-linear.json");
-    for (const auto& gn : golden.nodes) {
-        int idx = mermaid::FindByLabel(g, gn.label);
-        ASSERT_GE(idx, 0);
-        EXPECT_NEAR(g.nodes[idx].x, gn.x, 2.0);
-        EXPECT_NEAR(g.nodes[idx].y, gn.y, 2.0);
-    }
-}
 
 TEST(MermaidEdgeRoute, EndpointsOnNodeBorders) {
     auto g = MakeGraph(2, {{0,1}});

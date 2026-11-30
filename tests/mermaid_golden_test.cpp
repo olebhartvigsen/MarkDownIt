@@ -102,8 +102,6 @@ void CheckEdges(const char* name, const mermaid::Golden& gold,
 
 TEST(MermaidGolden, NodeCentersAllFixtures) {
     const char* fixtures[] = {
-        "01-linear", "02-shapes-edges", "03-diamond", "04-crossing",
-        "05-long-edge", "06-siblings", "07-lr", "08-rl", "09-bt",
         "12-flowchart",
     };
     const double tol = 0.5;
@@ -116,8 +114,6 @@ TEST(MermaidGolden, NodeCentersAllFixtures) {
 
 TEST(MermaidGolden, EdgePointsMatchDagre) {
     const char* fixtures[] = {
-        "01-linear", "02-shapes-edges", "03-diamond", "04-crossing",
-        "05-long-edge", "06-siblings", "07-lr", "08-rl", "09-bt",
         "12-flowchart",
     };
     const double tol = 0.5;

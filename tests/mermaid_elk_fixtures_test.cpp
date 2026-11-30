@@ -41,6 +41,15 @@ std::string ReadFixture(const char* name) {
     return ss.str();
 }
 
+// 01 to 09 are covered by the ELK goldens now. 12-flowchart has no ELK
+// golden yet, so it keeps the dagre one for its counts and its direction.
+mermaid::Golden Reference(const char* name) {
+    const std::string elk = std::string("tests/mermaid/golden-elk/") + name + ".json";
+    std::ifstream probe(elk);
+    if (probe) return mermaid::LoadGolden(elk);
+    return mermaid::LoadGolden(std::string("tests/mermaid/golden/") + name + ".json");
+}
+
 mermaid::LaidOutFlowchart ElkLayout(const char* name) {
     mermaid::LayoutParams p = mermaid::ElkParams();
     p.margin = 0.0;
@@ -72,8 +81,7 @@ bool InsideOrAt(const mermaid::LayoutNode& n, const mermaid::Point& p) {
 // lost or invented, whatever the spacing says.
 TEST(MermaidElkFixtures, KeepsEveryNodeAndEdge) {
     for (const char* name : kFixtures) {
-        const mermaid::Golden gold = mermaid::LoadGolden(
-            std::string("tests/mermaid/golden/") + name + ".json");
+        const mermaid::Golden gold = Reference(name);
         const mermaid::LaidOutFlowchart out = ElkLayout(name);
         EXPECT_EQ(out.nodes.size(), gold.nodes.size());
         EXPECT_EQ(out.edges.size(), gold.edges.size());
@@ -120,8 +128,7 @@ TEST(MermaidElkFixtures, EveryEdgeConnectsItsEnds) {
 TEST(MermaidElkFixtures, RankFollowsTheDirection) {
     for (const char* name : kFixtures) {
         const mermaid::LaidOutFlowchart out = ElkLayout(name);
-        const mermaid::Golden gold = mermaid::LoadGolden(
-            std::string("tests/mermaid/golden/") + name + ".json");
+        const mermaid::Golden gold = Reference(name);
         const bool sideways = gold.rankdir == "LR" || gold.rankdir == "RL";
         const bool reversed = gold.rankdir == "BT" || gold.rankdir == "RL";
         for (const mermaid::LayoutEdge& e : out.edges) {

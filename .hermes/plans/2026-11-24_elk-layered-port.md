@@ -1,8 +1,9 @@
 # ELK layered port: an oracle first
 
-**Status (2026-11-30): partial.**
-The oracle, the explanation, the ELK ordering and placement, the ELK routing
-and the CI gate are in; the goldens' retirement is not.
+**Status (2026-11-30): landed, with two recorded gaps.**
+All six phases are in. The ELK profile matches ELK's own goldens exactly on
+seven of the nine fixtures; 02-shapes-edges and 04-crossing carry a recorded
+allowance and its reason in the suite.
 
 - Landed, phase 1: `tools/elk-oracle/elk_oracle.mjs` with its pinned settings
   and the nine generated goldens in `tests/mermaid/golden-elk/` (`1fc3425`).
@@ -28,10 +29,14 @@ and the CI gate are in; the goldens' retirement is not.
   byte, so the reference is still ELK's output and not a frozen copy of it.
   The two fixtures that do not match carry their allowance and its reason in
   the suite, tied to the findings above.
-- Not started, phase 6: the dagre goldens in `tests/mermaid/golden/` remain
-  the only golden gate.
-- Reason: the phases are ordered and work stopped after phase 3. Nothing was
-  dropped.
+- Landed, phase 6: the nine dagre flowchart goldens (01 to 09) are retired.
+  Their ground is the ELK goldens now. The dagre gate keeps 12-flowchart, the
+  two swimlane fixtures and the class, state, sequence and pie references,
+  which have no ELK golden and are still the fallback profile's reference.
+  `MermaidGolden.RanksMatchDagre_01Linear` became a rank property and
+  `MermaidPosition.GoldenAgreesWith_01Linear` went away, its ground taken by
+  `tests/mermaid_elk_golden_test.cpp`.
+- Nothing was dropped. The two gaps are findings, not skipped phases.
 
 ## Why
 
