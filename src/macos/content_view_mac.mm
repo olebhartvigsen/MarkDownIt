@@ -2466,7 +2466,7 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
         // two ports cannot probe for it differently and a page that
         // reaches past the last block runs through the nearest drawn line
         // on both.
-        target = content_->PageKeyTarget(caret, &desiredX_, step, up);
+        target = content_->PageTarget(caret, &desiredX_, step, up);
         if (target == caret) return;
     }
 
