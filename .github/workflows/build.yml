@@ -796,6 +796,16 @@ jobs:
         run: |
           for f in /tmp/golden/*.json; do
             name=$(basename "$f")
+            # The nine flowchart fixtures are held by the ELK goldens now
+            # (tests/mermaid/golden-elk/, the elk-goldens job). They are
+            # listed one by one so an unexpected missing golden still fails.
+            case "$name" in
+              01-linear.json|02-shapes-edges.json|03-diamond.json|\
+              04-crossing.json|05-long-edge.json|06-siblings.json|\
+              07-lr.json|08-rl.json|09-bt.json)
+                continue
+                ;;
+            esac
             if ! diff -u "tests/mermaid/golden/$name" "$f"; then
               echo "::error::Golden $name is stale. Commit the regenerated file."
               exit 1
