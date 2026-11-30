@@ -358,6 +358,7 @@ if(BUILD_TESTS AND APPLE)
         tests/csvfilter_test.cpp
         tests/csvdocument_test.cpp
         tests/csvedit_test.cpp
+        tests/caret_rect_test.cpp
         tests/find_table_test.cpp
         tests/linegutter_test.cpp
         tests/settings_test.cpp
@@ -515,6 +516,7 @@ elseif(BUILD_TESTS)
         tests/csvfilter_test.cpp
         tests/csvdocument_test.cpp
         tests/csvedit_test.cpp
+        tests/caret_rect_test.cpp
         tests/find_table_test.cpp
         tests/linegutter_test.cpp
         tests/settings_test.cpp
