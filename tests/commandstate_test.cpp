@@ -414,6 +414,38 @@ TEST(CommandState, BarNamesTheStructureItCannotFormat) {
     EXPECT_TRUE(commands::BlockOf(json) == commands::BarBlock::Json);
 }
 
+TEST(CommandState, ATableOrJsonDocumentIsNamedAsWhatItIs) {
+    // The two kinds that edit as text since the slice that gave them a
+    // caret. Neither is a page with markdown around it, so the bar must
+    // not name either one Body Text, and no markdown mark may be live.
+    DocumentController csv;
+    csv.LoadFile("a,b\n1,2\n", "t.csv");
+    ParseMarkdown(csv.buffer().Text(), csv.document());
+    csv.SetEditing(true);
+    csv.selection().anchor.offset = 2;
+    csv.selection().active.offset = 2;
+    commands::Context ctx = commands::FromDocument(csv);
+    EXPECT_TRUE(ctx.tableDocument);
+    EXPECT_TRUE(commands::BlockOf(ctx) == commands::BarBlock::Table);
+    EXPECT_FALSE(Enabled(commands::CommandId::Code, ctx));
+    EXPECT_FALSE(Enabled(commands::CommandId::Bold, ctx));
+
+    DocumentController json;
+    json.LoadFile("{\"a\": 1}\n", "x.json");
+    ParseMarkdown(json.buffer().Text(), json.document());
+    json.SetEditing(true);
+    json.selection().anchor.offset = 3;
+    json.selection().active.offset = 3;
+    ctx = commands::FromDocument(json);
+    EXPECT_TRUE(ctx.jsonDocument);
+    // The tree's rows are code-like in the parse, and the kind still
+    // wins: the bar names the document, not a block inside it.
+    EXPECT_TRUE(ctx.inCode);
+    EXPECT_TRUE(commands::BlockOf(ctx) == commands::BarBlock::Json);
+    EXPECT_FALSE(Enabled(commands::CommandId::Code, ctx));
+    EXPECT_FALSE(ctx.inCodeText);
+}
+
 TEST(CommandState, TableCommandsFollowTheCaret) {
     commands::Context ctx = Editing();
     // Outside a table only Insert Table acts, and inside one it stops.
@@ -570,6 +602,19 @@ TEST(CommandState, CodeToggleLeavesTheBlockTheCaretSitsIn) {
               controller.buffer().Text());
     ctx = commands::FromDocument(controller);
     EXPECT_FALSE(ctx.inCode);
+
+    // A .json document keeps its bytes behind a fence the app built, so
+    // the toggle must not take it off, whatever the parse called it.
+    controller.LoadFile("{\"a\": 1}\n", "e.json");
+    ParseMarkdown(controller.buffer().Text(), controller.document());
+    place(3);
+    ctx = commands::FromDocument(controller);
+    EXPECT_TRUE(ctx.jsonDocument);
+    EXPECT_FALSE(ctx.inCodeText);
+    EXPECT_FALSE(Enabled(commands::CommandId::Code, ctx));
+    const std::string jsonBefore = controller.buffer().Text();
+    controller.ToggleCode();
+    EXPECT_EQ(jsonBefore, controller.buffer().Text());
 
     // A diagram inside a markdown page is code the toggle must leave
     // alone: the fence is what draws the picture.

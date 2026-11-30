@@ -212,6 +212,22 @@ did not even refuse it: Ctrl+` ran `ToggleCode` with no gate, so a bare
 caret inside a fence typed a backtick pair into the code while the
 ribbon greyed the button.
 
+## A table document and a .json document
+
+Both kinds take a caret now: a CSV cell is one field and a .json is
+edited in the source view. The bar follows them without claiming a page.
+`commands::BlockOf` answers Table for a CSV or TSV document and Json for
+a .json document before it asks about the caret, so the popup reads the
+structure's own name, and every markdown mark is refused beside it, which
+it already was. Before this the popup said Body Text over both.
+
+The toggle answers from the same fact. A .mmd, .svg or .json file keeps
+its bytes behind a fence the app built, so `CaretInCodeTextBlock` is
+false there and the code toggle stands down; the controller body refuses
+the same way, so the Windows Ctrl+` shortcut cannot get past it either.
+A .json row is code-like in the parse, and the document kind still wins,
+because the bar cannot format any part of the file.
+
 ## What stays native
 
 A few things are chrome rather than commands, and the shells keep them:

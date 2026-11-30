@@ -380,10 +380,6 @@ void DocumentController::ToggleStrike() {
 // fenced shape under it rather than a new body.
 void DocumentController::ToggleCode() {
     if (!editing_) return;
-    // A standalone .mmd or .svg is one synthetic fence around the file's
-    // own bytes: its fence is the wrapper, never a block the reader made,
-    // so the toggle stands down there whatever the parse said.
-    if (InDiagramDocument()) return;
     // A caret anywhere in a fenced or indented code block leaves it: the
     // block the caret sits in is what the control stands for there, so the
     // same toggle that opened a block closes the one the caret is in. This
@@ -609,8 +605,11 @@ bool DocumentController::CaretInCodeBlock() const {
 
 // A fenced or indented code block is code the reader wrote as code, and
 // the code toggle can take it away. A diagram and a .json row are code
-// too, but their fence is the file kind's wrapper, so they are not here.
+// too, but their fence is the file kind's wrapper, so they are not here:
+// a .mmd, .svg or .json document keeps its bytes behind a fence the app
+// built, and taking that off would turn the file into a code block.
 bool DocumentController::CaretInCodeTextBlock() const {
+    if (InDiagramDocument() || InJsonDocument()) return false;
     const std::string& text = buffer_.Text();
     uint32_t caret = sel_.active.offset;
     if (caret > text.size()) caret = static_cast<uint32_t>(text.size());
