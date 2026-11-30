@@ -1357,3 +1357,19 @@ source as well. The tree and its fold marks are still built and painted
 choosing them. The `json-edit` walk state that `a4db8cf` fixed covers the
 entry only: it flips edit mode off and on before its own frame, so the sticky
 exit was never in its picture.
+
+
+## The planners after the tree became a view (2026-11-30, owner's decision)
+
+The six structural commands (add member, add element, remove member, remove
+element, rename key, fold) left both surfaces when a `.json` began to edit in
+the source view, so `jsonedit`'s structural planners lost their product
+caller: `ContainerAt`, `AddMember`, `AddElement`, `RemoveMember`,
+`RemoveElement` and `MemberKey`, reached now only by
+`tests/jsonedit_test.cpp` through their `DocumentController` entry points.
+
+The owner chose to keep them as an unused seam rather than delete tested
+code. The reason is written in `src/jsonedit.h` so the next reader meets it
+where the rules are: the day the tree offers a structural edit again, these
+are the rules it must obey. `Validate` stays live, because
+`DocumentController::CanSave` repeats it on every save.

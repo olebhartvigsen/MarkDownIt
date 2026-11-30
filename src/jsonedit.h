@@ -30,6 +30,16 @@
 // Every planned splice is checked once more by parsing the edited body, so
 // the editor never writes bytes that stop the document parsing. The save
 // gate (DocumentController::CanSave) repeats the check for a damaged file.
+//
+// STATUS 2026-11-30, owner's decision: the structural planners below
+// (ContainerAt, AddMember, AddElement, RemoveMember, RemoveElement,
+// MemberKey) have no product caller. A .json is edited in the source view, so
+// the rendered tree is a view and the six commands that used these planners
+// left both surfaces. They are kept as an unused seam, not deleted, and the
+// owner chose that deliberately: the day the tree offers a structural edit
+// again, the rules above are the ones it must obey. They are exercised only
+// by tests/jsonedit_test.cpp, which is why they cannot rot unnoticed. Validate
+// is live: DocumentController::CanSave calls it on every save.
 
 #pragma once
 
