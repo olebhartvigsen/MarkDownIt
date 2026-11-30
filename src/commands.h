@@ -183,7 +183,7 @@ inline constexpr CommandSpec kCommands[] = {
     {CommandId::Italic, "Italic", "cmdItalic", 10301, "toggleItalic:", true,
      Ctrl(0x49 /* I */), Key("i")},
     {CommandId::Strike, "Strikethrough", "cmdStrike", 10302, "toggleStrike:", true,
-     CtrlShift(0x58 /* X */), NoMac},
+     CtrlShift(0x58 /* X */), ShiftKey("x")},
     {CommandId::Code, "Code", "cmdCode", 10303, "toggleCode:", true,
      Ctrl(0xC0 /* VK_OEM_3, backtick */), NoMac},
     {CommandId::Link, "Link", "cmdLink", 10304, "toggleLink:", true,
@@ -203,11 +203,11 @@ inline constexpr CommandSpec kCommands[] = {
     {CommandId::Heading3, "Heading 3", "cmdHeading3", 10402, "setHeading3:", true,
      Ctrl(0x33 /* 3 */), Key("3")},
     {CommandId::Heading4, "Heading 4", nullptr, 0, "setHeading4:", true,
-     Ctrl(0x34 /* 4 */), NoMac},
+     Ctrl(0x34 /* 4 */), Key("4")},
     {CommandId::Heading5, "Heading 5", nullptr, 0, "setHeading5:", true,
-     Ctrl(0x35 /* 5 */), NoMac},
+     Ctrl(0x35 /* 5 */), Key("5")},
     {CommandId::Heading6, "Heading 6", nullptr, 0, "setHeading6:", true,
-     Ctrl(0x36 /* 6 */), NoMac},
+     Ctrl(0x36 /* 6 */), Key("6")},
     // The lists keep the Windows keys with Command in place of Control,
     // so a reader who knows one window knows the other; quote follows
     // the period key its Windows accelerator names.

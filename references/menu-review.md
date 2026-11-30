@@ -56,10 +56,10 @@ The enablement shorthand:
 | Print… | Print | File menu > File group | File > Print… | doc | identical |
 | Share… | Share | none | File > Share… | doc | mac-only, justified (ledger: shareDocument) |
 | Office (submenu) | none | File menu > Office group, no submenu label | File > Office (submenu) | n/a | Windows-only, justified: the ribbon menu holds the four items flat |
-| Import Word (.docx) / Import from Word… | ImportWord | File menu > Office | File > Office > Import from Word… | always | inconsistent wording, see F9 |
+| Import Word (.docx) / Import from Word… | ImportWord | File menu > Office | File > Office > Import from Word… | always | inconsistent wording, see F8 |
 | Import from PDF… | ImportPdf | none | File > Office > Import from PDF… | always | mac-only, justified (ledger: importPdf) |
-| Export Word (.docx) / Export as Word… | ExportWord | File menu > Office | File > Office > Export as Word… | doc | inconsistent wording, see F10 |
-| Export PDF / Export as PDF… | ExportPdf | File menu > Office | File > Office > Export as PDF… | doc | inconsistent wording, see F11 |
+| Export Word (.docx) / Export as Word… | ExportWord | File menu > Office | File > Office > Export as Word… | doc | inconsistent wording, see F9 |
+| Export PDF / Export as PDF… | ExportPdf | File menu > Office | File > Office > Export as PDF… | doc | inconsistent wording, see F10 |
 | Open in JSON Editor Online… | OpenInJsonEditor | File menu > Office | File > Open in JSON Editor Online… | doc, and the document is .json | identical |
 | Document Width / Reading Width (submenu) | WidthMenu | File menu > Document Width | none | doc (the four entries) | Windows-only, justified (ledger: the width cap row); wording disagrees with the table, see F6 |
 | Standard | WidthStandard | File menu > Document Width | none | doc | Windows-only, justified (ledger: cmdWidthStandard) |
@@ -90,13 +90,13 @@ The enablement shorthand:
 |---|---|---|---|---|---|
 | Zoom In | ZoomIn | Home tab > View | View > Zoom In | doc, inside the zoom range | identical |
 | Zoom Out | ZoomOut | Home tab > View | View > Zoom Out | doc, inside the zoom range | identical |
-| Actual Size | ZoomReset | Ctrl+0 only, no visible item | View > Actual Size | doc | Windows-only, justified by the ribbon's width; the key exists in `OnKeyDown` and is missing from the command table, see F22 |
+| Actual Size | ZoomReset | Ctrl+0 only, no visible item | View > Actual Size | doc | Windows-only, justified by the ribbon's width; the key exists in `OnKeyDown` and is missing from the command table, see F19 |
 | Wrap / Wrap Text | Wrap | Home tab > View (toggle) | View > Wrap Text | doc | inconsistent wording, see F4 |
 | Outline | Outline | Home tab > View (toggle) | View > Outline | doc, and the document has headings | identical |
 | Edit / Edit Mode | EditToggle | Edit tab > Editing (toggle) | View > Edit Mode | doc, and the file kind has a second mode (not CSV) | inconsistent wording, see F2 |
 | View Source / Source View | SourceView | Edit tab > Editing (toggle) | View > Source View | doc | inconsistent wording, see F3 |
-| Usage statistics / Usage Statistics | UsageStatistics | Home tab > View (toggle) | View > Usage Statistics, plus the settings window checkbox | always | inconsistent capitalisation, see F15 |
-| Line numbers / Line Numbers | LineNumbers | Home tab > View (toggle) | View > Line Numbers, plus the settings window checkbox | always | inconsistent capitalisation, see F16 |
+| Usage statistics / Usage Statistics | UsageStatistics | Home tab > View (toggle) | View > Usage Statistics, plus the settings window checkbox | always | inconsistent capitalisation, see F14 |
+| Line numbers / Line Numbers | LineNumbers | Home tab > View (toggle) | View > Line Numbers, plus the settings window checkbox | always | inconsistent capitalisation, see F15 |
 | Theme / Dark Mode | Theme | Home tab > View (toggle) | View > Dark Mode | always | inconsistent wording, see F5 |
 | Show Tab Bar | TabBar | none | View > Show Tab Bar | always | mac-only, justified (ledger: toggleTabBar) |
 | Enter Full Screen | none (AppKit) | none | View > Enter Full Screen | always | mac-only, justified: AppKit's own item |
@@ -110,10 +110,10 @@ The enablement shorthand:
 |---|---|---|---|---|---|
 | Table / Insert Table… | InsertTable | Edit tab > Table | Table > Insert Table… | markdown + edit, outside a table | same command, different wording; the ribbon caption is the Word idiom and is kept |
 | Table Tools (dropdown) | none | Edit tab > Table, a DropDownButton holding the 24 table items | none; the mac Table menu is flat | n/a | Windows-only, justified: the ribbon needs one button where the mac has a menu |
-| Add Row / Add Row Below | AddRow | Edit tab > Table > Table Tools | Table > Add Row Below | in table, below allowed | inconsistent wording, see F13 |
+| Add Row / Add Row Below | AddRow | Edit tab > Table > Table Tools | Table > Add Row Below | in table, below allowed | inconsistent wording, see F12 |
 | Add Row Above | AddRowAbove | Edit tab > Table > Table Tools | Table > Add Row Above | in table, above allowed | identical |
 | Remove Row | RemoveRow | Edit tab > Table > Table Tools | Table > Remove Row | in table, removal allowed | identical |
-| Add Column / Add Column Right | AddColumn | Edit tab > Table > Table Tools | Table > Add Column Right | in table, right allowed | inconsistent wording, see F14 |
+| Add Column / Add Column Right | AddColumn | Edit tab > Table > Table Tools | Table > Add Column Right | in table, right allowed | inconsistent wording, see F13 |
 | Add Column Left | AddColumnLeft | Edit tab > Table > Table Tools | Table > Add Column Left | in table, left allowed | identical |
 | Remove Column | RemoveColumn | Edit tab > Table > Table Tools | Table > Remove Column | in table, removal allowed | identical |
 | Split Cell | SplitCell | Edit tab > Table > Table Tools | Table > Split Cell | in table, split allowed | identical |
@@ -130,7 +130,7 @@ The enablement shorthand:
 | Remove JSON Element / Remove Element | JsonRemoveElement | Edit tab > Table > Table Tools | Table > JSON > Remove Element | json array | same command, different wording, kept |
 | Rename JSON Key / Rename Key | JsonRenameKey | Edit tab > Table > Table Tools | Table > JSON > Rename Key | json key (see L3) | same command, different wording, kept |
 | Align Left | AlignLeft | Edit tab > Table > Table Tools | Table > Align Left | in table | identical |
-| Align Centre / Align Center | AlignCenter | Edit tab > Table > Table Tools | Table > Align Center | in table | inconsistent spelling, see F12 |
+| Align Centre / Align Center | AlignCenter | Edit tab > Table > Table Tools | Table > Align Center | in table | inconsistent spelling, see F11 |
 | Align Right | AlignRight | Edit tab > Table > Table Tools | Table > Align Right | in table | identical |
 | Delete Table | RemoveTable | Edit tab > Table > Table Tools | Table > Delete Table | in table | identical |
 
@@ -140,7 +140,7 @@ The enablement shorthand:
 |---|---|---|---|---|---|
 | Bold | Bold | Edit tab > Format (toggle) | Format > Bold | markdown + edit | identical |
 | Italic | Italic | Edit tab > Format (toggle) | Format > Italic | markdown + edit | identical |
-| Strikethrough | Strike | Edit tab > Format (toggle) | Format > Strikethrough | markdown + edit | identical name; the mac has no key, see F17 |
+| Strikethrough | Strike | Edit tab > Format (toggle) | Format > Strikethrough | markdown + edit | identical |
 | Code | Code | Edit tab > Format (toggle) | Format > Code | markdown + edit | identical name; the mac has no key, see F18 |
 | Link | Link | Edit tab > Format | Format > Link | markdown + edit | identical |
 | Clear Format / Clear Formatting | ClearFormat | Edit tab > Format | Format > Clear Formatting | markdown + edit, with a selection | inconsistent wording, see F1 |
@@ -149,9 +149,9 @@ The enablement shorthand:
 | H1 / Heading 1 | Heading1 | Edit tab > Headings | Format > Blocks > Heading 1 | markdown + edit | same command, different wording; the short caption is kept, see kept wordings |
 | H2 / Heading 2 | Heading2 | Edit tab > Headings | Format > Blocks > Heading 2 | markdown + edit | same command, different wording, kept, see kept wordings |
 | H3 / Heading 3 | Heading3 | Edit tab > Headings | Format > Blocks > Heading 3 | markdown + edit | same command, different wording, kept, see kept wordings |
-| Heading 4 | Heading4 | Ctrl+4 only, no visible item | Format > Blocks > Heading 4 | markdown + edit | mac-only visible, justified (ledger: setHeading4); the mac has no key, see F19 |
-| Heading 5 | Heading5 | Ctrl+5 only, no visible item | Format > Blocks > Heading 5 | markdown + edit | mac-only visible, justified (ledger: setHeading5); the mac has no key, see F19 |
-| Heading 6 | Heading6 | Ctrl+6 only, no visible item | Format > Blocks > Heading 6 | markdown + edit | mac-only visible, justified (ledger: setHeading6); the mac has no key, see F19 |
+| Heading 4 | Heading4 | Ctrl+4 only, no visible item | Format > Blocks > Heading 4 | markdown + edit | mac-only visible, justified (ledger: setHeading4) |
+| Heading 5 | Heading5 | Ctrl+5 only, no visible item | Format > Blocks > Heading 5 | markdown + edit | mac-only visible, justified (ledger: setHeading5) |
+| Heading 6 | Heading6 | Ctrl+6 only, no visible item | Format > Blocks > Heading 6 | markdown + edit | mac-only visible, justified (ledger: setHeading6) |
 | Bullets / Bulleted List | Bullets | Edit tab > Paragraph (toggle) | Format > Blocks > Bulleted List | markdown + edit | same command, different wording; the ribbon caption is the Word idiom and is kept, see kept wordings |
 | Numbering / Numbered List | Numbering | Edit tab > Paragraph (toggle) | Format > Blocks > Numbered List | markdown + edit | same command, different wording, kept, see kept wordings |
 | Quote | Quote | Edit tab > Paragraph (toggle) | Format > Blocks > Quote | markdown + edit | identical |
@@ -164,7 +164,7 @@ The enablement shorthand:
 |---|---|---|---|---|---|
 | About / About MarkDownIt | About | File menu (last group) | MarkDownIt menu > About MarkDownIt | always | same command, platform-standard label; kept |
 | Settings… | Settings | none; the ribbon toggles carry the two stored preferences | MarkDownIt menu > Settings… | always | mac-only, justified (ledger: openSettings) |
-| Associate .md files / Set as Default Reader… | AssocMd | File menu (last group) | MarkDownIt menu > Set as Default Reader… | always | inconsistent wording, see F8 |
+| Associate .md files / Set as Default Reader… | AssocMd | File menu (last group) | MarkDownIt menu > Set as Default Reader… | always | same command, different wording; kept, see kept wordings |
 | Services | none (AppKit) | none | MarkDownIt menu > Services | always | mac-only, justified: AppKit's own |
 | Hide MarkDownIt | none (AppKit) | none | MarkDownIt menu > Hide | always | mac-only, justified: AppKit's own |
 | Hide Others | none (AppKit) | none | MarkDownIt menu > Hide Others | always | mac-only, justified: AppKit's own |
@@ -194,12 +194,13 @@ for removal.
 
 ## Findings
 
-Twenty places where the two surfaces disagree in name, shortcut,
-enabled-state or existence, and what happens to each. Eighteen are
-unified in the two commits that follow this review; two are left for
-the owner with the reason written out.
+Nineteen places where the surfaces disagree in name, shortcut or
+documented key, and what happens to each. Seventeen are unified in the
+two commits that follow this review. Two are left for the owner, with
+the reason written out. The differences that are kept on purpose are
+listed after them, so they are not mistaken for leftovers.
 
-### Wording
+### Wording, unified (15)
 
 1. F1 Clear Format (ribbon) against Clear Formatting (mac and the
    command table). Proposal: the ribbon says Clear Formatting.
@@ -213,47 +214,50 @@ the owner with the reason written out.
 5. F5 Theme (ribbon) against Dark Mode (mac and the table). The ribbon
    tooltip already says Dark Mode, so the caption disagrees with its
    own tooltip. Proposal: the ribbon says Dark Mode.
-6. F6 Document Width (ribbon submenu) against Reading Width (table).
-   No mac item exists. Proposal: the ribbon says Reading Width.
-7. F7 Full width (ribbon) against Full Width (table). Proposal: title
-   case, Full Width.
-8. F8 Associate .md files (ribbon) against Set as Default Reader (mac
-   and the table). Two names for one action. Proposal: both say Set as
-   Default Reader.
-9. F9 Import Word (.docx) (ribbon) against Import from Word… (mac and
+6. F6 Document Width (ribbon submenu) against Reading Width (the
+   command table). No mac item exists. Proposal: the ribbon says
+   Reading Width.
+7. F7 Full width (ribbon and the runtime label in `src/ribbon.cpp`)
+   against Full Width (the table). Proposal: title case in both.
+8. F8 Import Word (.docx) (ribbon) against Import from Word… (mac and
    the table). Proposal: the ribbon says Import from Word.
-10. F10 Export Word (.docx) against Export as Word…. Proposal: the
-    ribbon says Export as Word.
-11. F11 Export PDF against Export as PDF…. Proposal: the ribbon says
+9. F9 Export Word (.docx) against Export as Word…. Proposal: the
+   ribbon says Export as Word.
+10. F10 Export PDF against Export as PDF…. Proposal: the ribbon says
     Export as PDF.
-12. F12 Align Centre (ribbon) against Align Center (mac and the
+11. F11 Align Centre (ribbon) against Align Center (mac and the
     table). British against American spelling for one command.
     Proposal: Align Center.
-13. F13 Add Row (ribbon) against Add Row Below (mac and the table).
+12. F12 Add Row (ribbon) against Add Row Below (mac and the table).
     The ribbon label hides which side the row lands on while its own
     tooltip says Below. Proposal: Add Row Below.
-14. F14 Add Column (ribbon) against Add Column Right (mac and the
-    table). The same omission as F13. Proposal: Add Column Right.
-15. F15 Usage statistics (ribbon and table) against Usage Statistics
+13. F13 Add Column (ribbon) against Add Column Right (mac and the
+    table). The same omission as F12. Proposal: Add Column Right.
+14. F14 Usage statistics (ribbon and table) against Usage Statistics
     (mac menu). Proposal: sentence case on both, Usage statistics.
-16. F16 Line numbers against Line Numbers. Proposal: Line numbers.
+15. F15 Line numbers against Line Numbers. Proposal: Line numbers.
 
-### Shortcuts
+### Shortcuts, unified (2)
 
-17. F17 Strikethrough: Ctrl+Shift+X on Windows, no key on the mac,
+16. F16 Strikethrough: Ctrl+Shift+X on Windows, no key on the mac,
     though Cmd+Shift+X is free. Proposal: add the mac key.
-18. F18 Code: Ctrl+` on Windows, no key on the mac. Cmd+` is AppKit's
-    window cycling, so the mac keeps no key. Proposal: keep, and record
-    the difference in the ledger.
-19. F19 Heading 4, 5 and 6: Ctrl+4, Ctrl+5 and Ctrl+6 on Windows, no
+17. F17 Heading 4, 5 and 6: Ctrl+4, Ctrl+5 and Ctrl+6 on Windows, no
     key on the mac, while levels 1 to 3 have Cmd+1 to Cmd+3. Proposal:
     add Cmd+4 to Cmd+6.
-20. F20 Zoom In, Zoom Out, Actual Size, New, Find, Replace, Edit Mode
+
+### Left for the owner (2)
+
+18. F18 Code: Ctrl+` on Windows, no key on the mac. Cmd+` is AppKit's
+    window cycling, so the mac keeps no key. Proposal: keep, and record
+    the difference in the ledger. It is a real gap, not a mistake, and
+    closing it would take a different key, which is the owner's call.
+19. F19 Zoom In, Zoom Out, Actual Size, New, Find, Replace, Edit Mode
     and Outline: Windows answers all eight from the early branches in
     `AppWindow::OnKeyDown`, but their `commands.h` rows say NoWin. The
     table claims no Windows key for commands that have one. Proposal:
     record the keys in the table in a change that can prove the
-    dispatch stays the same; this review does not touch dispatch.
+    dispatch stays the same. This review does not touch dispatch, so
+    the drift is reported here and left.
 
 ### Wording differences kept on purpose
 
@@ -261,6 +265,11 @@ These are not counted as inconsistencies. Each is one command with a
 caption that follows its own surface, and each is recorded in
 `references/platform-parity.md` so a later reader does not "fix" it:
 
+- Associate .md files against Set as Default Reader. The Windows label
+  names the registry act and swaps to Unassociate .md files while the
+  app owns the extensions (`src/ribbon.cpp`), so the word carries the
+  state as well as the action. The mac label names the same act in mac
+  words.
 - Table (ribbon) against Insert Table… (mac). Word's own ribbon labels
   the table button Table; the mac menu needs the verb.
 - H1, H2 and H3 against Heading 1 to 3. The ribbon group is labeled
@@ -273,7 +282,7 @@ caption that follows its own surface, and each is recorded in
   word there would say it twice. Both ports show the same five
   operations in the same order.
 
-### Left for the owner, not unified
+### Structure, left for the owner
 
 - L1 Home sits in the Windows Home tab's Documents group and in the
   mac View menu. Both are the native place for "back to the recent
