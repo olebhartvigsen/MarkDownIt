@@ -639,13 +639,9 @@ LaidBlock LayoutTableBlock(const LayoutCtx& ctx, const Node& node,
             const float innerW = (c < t.colWs.size() ? t.colWs[c]
                                                      : cell.width) -
                                  2.0f * m.cellPadX;
-            float cellTextHeight = 0.0f;
-            for (const platform::TextLine& line : cell.lines) {
-                cellTextHeight += line.height;
-            }
-            float lineY = top + cell.y +
-                          (std::max)(m.cellPadY,
-                                     (t.rowHeights[0] - cellTextHeight) * 0.5f);
+            float lineY = top + CellTextTop(cell.y, t.rowHeights[0],
+                                            m.cellPadY,
+                                            TextHeight(cell.lines));
             size_t li = 0;
             for (const platform::TextLine& line : cell.lines) {
                 float lineX = cell.x + m.cellPadX;
@@ -686,13 +682,8 @@ LaidBlock LayoutTableBlock(const LayoutCtx& ctx, const Node& node,
             const float innerH = rowH - 2.0f * m.cellPadY;
             if (!(innerW > 0.0f) || !(innerH > 0.0f)) continue;
             const ColumnAlign align = CellAlign(node, row, c, m);
-            float cellTextHeight = 0.0f;
-            for (const platform::TextLine& line : cell.lines) {
-                cellTextHeight += line.height;
-            }
-            float lineY = top + cell.y +
-                          (std::max)(m.cellPadY,
-                                     (rowH - cellTextHeight) * 0.5f);
+            float lineY = top + CellTextTop(cell.y, rowH, m.cellPadY,
+                                            TextHeight(cell.lines));
             t.cellsText.items.push_back(
                 display::PushClip{platform::Rect{cell.x + m.cellPadX,
                                                  top + cell.y + m.cellPadY,
@@ -741,14 +732,9 @@ LaidBlock LayoutTableBlock(const LayoutCtx& ctx, const Node& node,
                 // the number shares is the cell's own first-line baseline.
                 if (r < t.cells.size() && !t.cells[r].empty() &&
                     !t.cells[r][0].lines.empty()) {
-                    float textHeight = 0.0f;
-                    for (const platform::TextLine& line :
-                         t.cells[r][0].lines) {
-                        textHeight += line.height;
-                    }
                     const float lead =
-                        (std::max)(m.cellPadY,
-                                   (t.rowHeights[r] - textHeight) * 0.5f);
+                        CellTextTop(0.0f, t.rowHeights[r], m.cellPadY,
+                                    TextHeight(t.cells[r][0].lines));
                     mark.ascent = lead + t.cells[r][0].lines.front().ascent;
                 }
                 marks.push_back(mark);

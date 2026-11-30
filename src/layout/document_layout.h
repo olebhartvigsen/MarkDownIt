@@ -115,6 +115,25 @@ std::vector<float> DistributeTableColumns(
 float TableColumnX(const LaidTable& t, size_t column);
 float TableColumnW(const LaidTable& t, size_t column);
 
+// The height of a cell's own drawn text: the sum of its line boxes.
+inline float TextHeight(const std::vector<platform::TextLine>& lines) {
+    float height = 0.0f;
+    for (const platform::TextLine& line : lines) height += line.height;
+    return height;
+}
+
+// The top of a cell's first line inside its row: the cell's padding, or
+// the centering offset when the row is taller than this cell's own text.
+// The row's painters, the selection rects, the gutter's ascent and the
+// caret record all read this one rule, so a caret in a short cell cannot
+// sit a line above the words it edits.
+inline float CellTextTop(float rowTop, float rowHeight, float padY,
+                         float textHeight) {
+    if (!(textHeight > 0.0f)) return rowTop + padY;
+    const float centered = (rowHeight - textHeight) * 0.5f;
+    return rowTop + (centered > padY ? centered : padY);
+}
+
 // The runs of one table cell, in the faces, sizes, colours and
 // decorations the table's own layout measured it with. A painter that
 // builds a text layout for the cell instead of reading the walk record

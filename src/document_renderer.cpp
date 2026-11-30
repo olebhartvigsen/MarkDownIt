@@ -1489,13 +1489,9 @@ void DocumentRenderer::PaintTableRowHighlights(const LaidOutBlock& block,
         const float innerW =
             TableColumnW(layout, c) - 2.0f * metrics_.cellPadX;
         const float cellX = block.x + TableColumnX(layout, c);
-        float cellTextHeight = 0.0f;
-        for (const TextLine& line : cells[c].lines) {
-            cellTextHeight += line.height;
-        }
         const float lineY =
-            rowTop + (std::max)(metrics_.cellPadY,
-                                (rowHeight - cellTextHeight) * 0.5f);
+            layout::CellTextTop(rowTop, rowHeight, metrics_.cellPadY,
+                                layout::TextHeight(cells[c].lines));
         PaintWashesInRegion(cells[c].lines, cells[c].visToSrc,
                             cellX + metrics_.cellPadX, lineY, cells[c].align,
                             innerW, cells[c].srcCellStart, cells[c].srcCellEnd,
@@ -1597,13 +1593,8 @@ void DocumentRenderer::PaintTableOverlays(const LaidOutBlock& block,
             if (inner.width > 0.0f && inner.height > 0.0f) {
                 target_->PushClip(inner);
             }
-            float cellTextHeight = 0.0f;
-            for (const TextLine& line : cells[c].lines) {
-                cellTextHeight += line.height;
-            }
-            float lineY =
-                y + std::max(metrics_.cellPadY,
-                             (rowH - cellTextHeight) * 0.5f);
+            float lineY = layout::CellTextTop(
+                y, rowH, metrics_.cellPadY, layout::TextHeight(cells[c].lines));
 
             for (const TextLine& line : cells[c].lines) {
                 float lineX = cellX + metrics_.cellPadX;
@@ -1775,9 +1766,19 @@ void DocumentRenderer::AppendCaretRecords(const LaidOutBlock& block) {
                 // belongs to this column, and a click left of the row's
                 // first column (the line-number gutter, the page margin)
                 // belongs to no cell at all.
+                //
+                // The record's y is where the painter puts the cell's first
+                // line, not the row's top padding: a row centers a short
+                // cell against a taller one, so a one-line cell in a
+                // three-line row draws its words on the row's second line.
+                // Reading the padding here put the caret at the row's top
+                // edge, a line above the text it edits (the bug the
+                // selection rects already had fixed).
                 caretRecords_.push_back(caret::Record(
                     cell.lines, cellX + metrics_.cellPadX,
-                    rowTop + metrics_.cellPadY, innerW,
+                    layout::CellTextTop(rowTop, rowH, metrics_.cellPadY,
+                                        layout::TextHeight(cell.lines)),
+                    innerW,
                     caret::LinesHeight(cell.lines, rowH),
                     cell.srcCellStart,
                     cell.srcCellEnd > cell.srcCellStart
@@ -1988,13 +1989,9 @@ std::vector<Rect> DocumentRenderer::RectsForRangeInBlock(const LaidOutBlock& blo
                 ? block.tableLayout.rowHeights[r] : 0.0f;
             for (size_t c = 0; c < cells.size(); ++c) {
                 const LaidOutBlock::TableCellLayout& cell = cells[c];
-                float textH = 0.0f;
-                for (const TextLine& line : cell.lines) {
-                    textH += line.height;
-                }
-                const float lineY = rowTop +
-                    (std::max)(metrics_.cellPadY,
-                               (rowH - textH) * 0.5f);
+                const float lineY =
+                    layout::CellTextTop(rowTop, rowH, metrics_.cellPadY,
+                                        layout::TextHeight(cell.lines));
                 AppendRangeRects(
                     cell.lines, cell.visToSrc,
                     block.x + TableColumnX(block.tableLayout, c) +

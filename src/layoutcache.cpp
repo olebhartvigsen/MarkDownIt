@@ -184,7 +184,17 @@ bool LayoutCache::GetLineRangeAtY(int blockIndex, float y,
 }
 
 int LayoutCache::BlockForOffset(uint32_t offset) const {
+    // The narrowest span wins, because a table cell's extended span sits
+    // inside the row's text and a nested span is the real owner of the
+    // byte. A span of no length is a position with no bytes at all: the
+    // padding a short record is filled out with. Two records then hold
+    // one offset, the last real field's end and the padding's own point,
+    // and the padding is not a place a caret can be (the edit path
+    // refuses it). Drawing there put the caret of a short row's last
+    // field in an empty column to its right, so a drawn span answers
+    // first and a bare point only when nothing else holds the offset.
     int best = -1;
+    int bare = -1;
     uint32_t bestLen = 0xFFFFFFFF;
     for (size_t i = 0; i < blocks_.size(); ++i) {
         const auto& bl = blocks_[i];
@@ -194,13 +204,15 @@ int LayoutCache::BlockForOffset(uint32_t offset) const {
             ? bl.srcCellEnd : bl.srcOffset + bl.srcLength;
         if (offset >= startOff && offset <= endOff) {
             uint32_t len = endOff - startOff;
-            if (len < bestLen) {
+            if (len == 0) {
+                if (bare < 0) bare = static_cast<int>(i);
+            } else if (len < bestLen) {
                 bestLen = len;
                 best = static_cast<int>(i);
             }
         }
     }
-    return best;
+    return best >= 0 ? best : bare;
 }
 
 bool LayoutCache::OffsetIsRendered(uint32_t offset) const {
@@ -561,8 +573,16 @@ bool LayoutCache::OffsetToCaretRectIn(int blockIndex, uint32_t offset,
     // stops at this position: exact when the layout keeps its line
     // records, which the portable block both ports build blocks with,
     // and otherwise the seam's answer stands.
+    //
+    // A table cell has no upper home. Each of its lines is its own box in
+    // the row, drawn at its own top, and the reader reaches a cell's line
+    // by clicking it or by typing in it, never by walking off the end of
+    // the line above. The flag's answer is a prose rule, so a cell record
+    // always follows the line that starts at the offset. Before this, a
+    // caret typed at the start of a wrapped cell's lower line was drawn at
+    // the end of the upper one, a line above the words it edited.
     bool onUpperLine = false;
-    if (!caretOnLowerLine_) {
+    if (!caretOnLowerLine_ && !bl.isTableCell) {
         const std::vector<platform::TextLine>* lines = bl.layout->Lines();
         const float lineWidth = bl.width > 0.0f ? bl.width : bl.layout->Width();
         if (lines) {

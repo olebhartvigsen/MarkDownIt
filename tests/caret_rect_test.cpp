@@ -201,19 +201,9 @@ std::string WideCsv() {
     return csv;
 }
 
-// The two cases below are the known gap of this commit: the record's y is
-// the row's top padding, not the line the painter draws. They report as
-// expected failures until the fix lands, so the suite stays green and the
-// report still names every line that is off.
-struct KnownGap {
-    KnownGap() { testlite::in_xfail() = true; }
-    ~KnownGap() { testlite::in_xfail() = false; }
-};
-
 }  // namespace
 
-TEST_XFAIL(CaretRect, ACsvCellsCaretFollowsTheLineTheOffsetIsOn) {
-    KnownGap gap;
+TEST(CaretRect, ACsvCellsCaretFollowsTheLineTheOffsetIsOn) {
     const std::string source = WideCsv();
     const Document doc = csvdoc::BuildDocument(source, "table.csv");
 
@@ -282,8 +272,7 @@ TEST_XFAIL(CaretRect, ACsvCellsCaretFollowsTheLineTheOffsetIsOn) {
                       source, "the last byte of the note");
 }
 
-TEST_XFAIL(CaretRect, AMarkdownTablesCellCaretFollowsItsLine) {
-    KnownGap gap;
+TEST(CaretRect, AMarkdownTablesCellCaretFollowsItsLine) {
     const std::string source =
         "Intro paragraph.\n\n"
         "| id | note |\n"
