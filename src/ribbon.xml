@@ -51,7 +51,7 @@
         <String>Table</String>
       </Command.LabelTitle>
     </Command>
-    <Command Name="cmdGroupJson" Symbol="IDC_GROUP_JSON" Id="10060">
+    <Command Name="cmdGroupJson" Symbol="IDC_GROUP_JSON" Id="10061">
       <Command.LabelTitle>
         <String>JSON</String>
       </Command.LabelTitle>
