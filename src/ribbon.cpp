@@ -629,7 +629,6 @@ STDMETHODIMP CRibbonCommandHandler::Execute(
     case IDC_CMD_OPEN_JSON_EDITOR: m_pApp->OpenInJsonEditor(); break;
     case IDC_CMD_WRAP:    m_pApp->ToggleWrap();        break;
     case IDC_CMD_OUTLINE: m_pApp->ToggleOutline();     break;
-    case IDC_CMD_USAGE_STATS: m_pApp->ToggleUsageStatistics(); break;
     case IDC_CMD_LINE_NUMBERS: m_pApp->ToggleLineNumbers(); break;
     case IDC_CMD_MARK:
         diag::Trace("MARKEXEC execute");

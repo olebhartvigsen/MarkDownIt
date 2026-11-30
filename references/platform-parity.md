@@ -255,19 +255,24 @@ ribbon command needs a row here or a row in the next section.
 | cmdStrike | toggleStrike |
 | cmdTheme | toggleTheme |
 | cmdUndo | undo |
-| cmdUsageStatistics | toggleUsageStatistics |
 | cmdViewSource | toggleSourceView |
 | cmdWrap | toggleWrap |
 | cmdZoomIn | zoomIn |
 | cmdZoomOut | zoomOut |
 
-`cmdUsageStatistics` and `cmdLineNumbers` are the preference commands the
-mac carries twice:
-Windows has no settings dialog, so it is a ribbon toggle in the View
-group there, while macOS has both the View-menu item and the checkbox in
-the settings window. Both mac surfaces edit the same stored field, so
-they cannot disagree. The same shape carries the line-number switch, and
-the two ports store it as one shared field.
+`cmdLineNumbers` is the preference command the mac carries twice: Windows
+has no settings dialog, so it is a ribbon toggle in the View group there,
+while macOS has both the View-menu item and the checkbox in the settings
+window. Both mac surfaces edit the same stored field, so they cannot
+disagree, and the two ports store it as one shared field.
+
+Usage statistics left the command table on 2026-11-30. The owner removed
+the View item from both surfaces and kept the choice in the settings
+surface; the mac settings window checkbox reads and writes the same stored
+field (`analyticsEnabled`, the `AnalyticsEnabled` REG value and the JSON
+bool). Windows has no settings window, so the value is read at launch and
+there is no in-app surface to change it there; this is a gap the owner's
+instruction assumed away, recorded here rather than invented.
 
 ## Commands without a mac counterpart
 

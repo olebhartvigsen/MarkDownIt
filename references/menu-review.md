@@ -93,8 +93,13 @@ The enablement shorthand:
 | Outline | Outline | Home tab > View (toggle) | View > Outline | doc, and the document has headings | identical |
 | Edit / Edit Mode | EditToggle | Edit tab > Editing (toggle) | View > Edit Mode | doc, and the file kind has a second mode (not CSV) | inconsistent wording, see F2 |
 | View Source / Source View | SourceView | Edit tab > Editing (toggle) | View > Source View | doc | inconsistent wording, see F3 |
-| Usage statistics / Usage Statistics | UsageStatistics | Home tab > View (toggle) | View > Usage Statistics, plus the settings window checkbox | always | inconsistent capitalisation, see F14 |
 | Line numbers / Line Numbers | LineNumbers | Home tab > View (toggle) | View > Line Numbers, plus the settings window checkbox | always | inconsistent capitalisation, see F15 |
+
+The View item for usage statistics is gone from both surfaces since
+2026-11-30. The owner kept the setting in the settings surface only: the
+mac settings window checkbox. Windows has no settings window, so the REG
+value remains but no in-app control changes it there. F14 below records
+the wording finding that the removal made moot.
 | Theme / Dark Mode | Theme | Home tab > View (toggle) | View > Dark Mode | always | inconsistent wording, see F5 |
 | Show Tab Bar | TabBar | none | View > Show Tab Bar | always | mac-only, justified (ledger: toggleTabBar) |
 | Enter Full Screen | none (AppKit) | none | View > Enter Full Screen | always | mac-only, justified: AppKit's own item |
@@ -231,7 +236,9 @@ listed after them, so they are not mistaken for leftovers.
 13. F13 Add Column (ribbon) against Add Column Right (mac and the
     table). The same omission as F12. Proposal: Add Column Right.
 14. F14 Usage statistics (ribbon and table) against Usage Statistics
-    (mac menu). Proposal: sentence case on both, Usage statistics.
+    (mac menu). Proposal: sentence case on both, Usage statistics. The
+    item was removed from both surfaces on 2026-11-30, so the wording
+    finding is moot; the setting lives in the settings surface only.
 15. F15 Line numbers against Line Numbers. Proposal: Line numbers.
 
 ### Shortcuts, unified (2)
@@ -338,6 +345,14 @@ written so the finding and the fix sit side by side.
   remaining duplicate definitions in the mac sources and add a static
   gate that fails when one `@implementation` name appears twice in a
   file, with its own checker test.
+- **Usage statistics out of the View surfaces (2026-11-30):** the owner
+  removed the item from the Windows View group and the mac View menu and
+  kept the choice in the settings surface only. The command id, its
+  requirements row and its `Checked` row left with the surfaces, the
+  ribbon group went from EightButtons to SevenButtons, and the stored
+  field did not change. Windows has no settings window, so the REG value
+  is read at launch and no in-app control writes it there; that gap is
+  recorded in `references/platform-parity.md` rather than papered over.
 
 What each answer changed on the surfaces:
 
@@ -374,7 +389,7 @@ nothing. The evidence, surface by surface:
   controller. `canRunAction` answers YES for a selector with no command
   row, which is exactly the AppKit set.
 - No command is permanently disabled. `RequirementsOf` has a row for
-  all 80 ids, and every row is satisfied by some state the app reaches:
+  all 79 ids, and every row is satisfied by some state the app reaches:
   the two imports and the app commands on the welcome screen, the edit
   commands in edit mode, the table commands with the caret in a table,
   and the CSV commands in a CSV document.
@@ -386,11 +401,13 @@ nothing. The evidence, surface by surface:
 - Every command applies to a document kind the app opens: markdown,
   Mermaid, SVG, CSV and JSON.
 
-Six commands did leave the table on 2026-11-30: JsonAddMember,
+Commands did leave the table on 2026-11-30. JsonAddMember,
 JsonRemoveMember, JsonAddElement, JsonRemoveElement, JsonRenameKey and
-JsonFold. They were not dead; they were removed because the owner made the
-rendered JSON view a view and moved JSON editing to the source view, which
-took away the surfaces that reached them.
+JsonFold went because the owner made the rendered JSON view a view and
+moved JSON editing to the source view, which took away the surfaces that
+reached them. UsageStatistics went because the owner moved the setting to
+the settings surface and removed its View item from both surfaces. None
+was dead before the decision; each lost its surface by decision.
 
 The items a future cleanup might mistake for dead are not dead, and
 each has a surface that runs it: Body Text, Heading 4 to 6 and Actual
@@ -419,7 +436,6 @@ control carried a visible state at all.
 | Edit Mode | mac View menu | checkmark from `app_->Editing()` | on while editing | Right answer, own source. Now `commands::Checked`, one answer with the ribbon. |
 | Outline | mac View menu and toolbar | menu checkmark from `outlineVisible_`, toolbar button had none | on while the pane is up | The menu was right but refreshed only when opened; the toolbar item was a plain symbol button. The menu now reads the shared mark, the toolbar item is a toggle whose state `toolbarSync` sets. |
 | Dark Mode | mac View menu and Windows ribbon | mac checkmark, Windows never pressed | on while the dark appearance is active | The Windows ribbon had no `UI_PKEY_BooleanValue` branch for `IDC_CMD_THEME` and `SetThemeMode` invalidated nothing, so the button looked off in both appearances. Fixed in both places. |
-| Usage statistics | mac View menu, mac settings window, Windows ribbon | both marked, from the stored field | on while the opt-in is on | Right answer, two sources. Now the shared mark; the settings checkbox still reads the same field. |
 | Line numbers | mac View menu, mac settings window, Windows ribbon | both marked, from the stored field | on while the column is on | Same as the statistics switch. |
 | Bold, Italic, Strikethrough, Code | mac Format menu, Windows ribbon | both marked | on while the caret (or the pending typing state) holds the mark | Right answer, own source on each side. Now one `markForAction` path on the mac, the same `FormatState` the ribbon reads. |
 | Highlight | mac Format menu and toolbar, Windows ribbon | both marked | on while the selection touches a marker | Right answer. Unchanged, and the shared `SelectionHasMarker` is the source for all three. |

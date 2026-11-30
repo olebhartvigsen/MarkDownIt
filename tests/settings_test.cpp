@@ -48,3 +48,20 @@ TEST(Settings, AStoredOffBeatsTheDefault) {
     stored.value = false;
     EXPECT_FALSE(ResolveStoredFlag(stored, true));
 }
+
+// The usage-statistics choice: the View item was removed on 2026-11-30 and
+// the setting lives in the settings surface only. The checkbox reads and
+// writes `AppSettings::analyticsEnabled`, whose default is on (the owner's
+// opt-in), and a stored off still beats that default.
+TEST(Settings, TheAnalyticsChoiceIsStoredAndDefaultsOn) {
+    const AppSettings settings;
+    EXPECT_TRUE(settings.analyticsEnabled);
+
+    StoredFlag stored;
+    stored.present = true;
+    stored.value = false;
+    EXPECT_FALSE(ResolveStoredFlag(stored, settings.analyticsEnabled));
+
+    stored.value = true;
+    EXPECT_TRUE(ResolveStoredFlag(stored, settings.analyticsEnabled));
+}

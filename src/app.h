@@ -74,7 +74,6 @@ public:
     // The anonymous usage statistics switch. Windows has no settings
     // dialog, so the ribbon toggle is the opt-out; the handler flips the
     // setting, writes it and repaints the button.
-    void ToggleUsageStatistics();
     bool AnalyticsEnabled() const { return settings_.analyticsEnabled; }
 
     // Line numbers in the normal document view. Off by default; the

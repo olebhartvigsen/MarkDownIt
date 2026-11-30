@@ -260,7 +260,6 @@ bool OpenExternalUrl(const std::string& url) {
 - (void)setZoom:(float)factor quietly:(BOOL)quiet;
 - (void)toggleSourceView:(id)sender;
 - (void)toggleOutline:(id)sender;
-- (void)toggleUsageStatistics:(id)sender;
 - (void)toggleLineNumbers:(id)sender;
 - (void)toggleWrap:(id)sender;
 - (void)toggleTheme:(id)sender;
@@ -2987,11 +2986,6 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     [self OnToggleOutline];
     [self toolbarSync];
 }
-- (void)toggleUsageStatistics:(id)sender {
-    (void)sender;
-    [self OnToggleUsageStatistics];
-    [self toolbarSync];
-}
 - (void)toggleLineNumbers:(id)sender {
     (void)sender;
     [self OnToggleLineNumbers];
@@ -3111,7 +3105,6 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     context.wrap = wrap_;
     context.outlineVisible = outlineVisible_;
     context.darkMode = platform::AppAppearance() == theme::Appearance::Dark;
-    context.analyticsEnabled = settings_.settings().analyticsEnabled;
     context.lineNumbers = settings_.settings().documentLineNumbers;
     context.findHasQuery = app_->findBar().model().state().HasQuery();
     // The zoom stops at both ends of its range, and the button that
@@ -4398,15 +4391,9 @@ static const commands::CommandSpec* ToolbarCommand(NSString* identifier) {
     [self applyOutlineState];
 }
 
-// The analytics opt-out. It is the same stored field the settings window
-// edits, so the window's checkbox follows the menu without extra work.
-// The menu item is validated when it opens, and that is where the check
-// mark is refreshed.
-- (void)OnToggleUsageStatistics {
-    settings_.settings().analyticsEnabled =
-        !settings_.settings().analyticsEnabled;
-    settings_.Save();
-}
+// Usage statistics has no View item since 2026-11-30. The owner keeps the
+// choice in the settings window only: its checkbox reads and writes the
+// same stored field, so the setting did not change, only the surface.
 
 // The line numbers in the rendered document, the same stored field the
 // settings window checkbox edits. The source view has no setting and

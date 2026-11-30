@@ -46,13 +46,9 @@ enum class CommandId : uint8_t {
     Bullets, Numbering, Quote, Indent, Outdent,
     // View.
     EditToggle, SourceView, Wrap, Outline,
-    // The opt-out for the anonymous usage statistics sits next to the
-    // outline toggle: Windows has no settings dialog, so the ribbon is
-    // where a Windows reader turns the statistics off.
-    UsageStatistics,
-    // Line numbers in the normal document view. A preference like the
-    // one above: both surfaces show it, and the source view keeps its
-    // numbers whatever it says.
+    // Line numbers in the normal document view. A preference: both
+    // surfaces show it, and the source view keeps its numbers whatever it
+    // says.
     LineNumbers,
     ZoomIn, ZoomOut, ZoomReset, ViewRecent, Share, TabBar, WidthMenu, Theme,
     WidthStandard, Width960, Width1600, WidthFull,
@@ -227,16 +223,15 @@ inline constexpr CommandSpec kCommands[] = {
      NoWin, NoMac},
     {CommandId::Outline, "Outline", "cmdOutline", 10606, "toggleOutline:", false,
      CtrlShift(0x4F /* O */), Key("O")},
-    // The analytics opt-out. Windows carries it as a ribbon toggle in the
-    // View group; the mac carries the same command in the View menu and
-    // mirrors it as a checkbox in the settings window. Neither needs a
-    // key: nobody turns statistics off often enough to want one.
-    {CommandId::UsageStatistics, "Usage statistics", "cmdUsageStatistics",
-     10608, "toggleUsageStatistics:", false, NoWin, NoMac},
+    // Usage statistics has no command row since 2026-11-30. The owner
+    // removed the View item from both surfaces and kept the setting as the
+    // checkbox in the mac settings window; Windows reads and writes the
+    // same REG value but has no settings surface of its own. The stored
+    // field did not change.
     // Line numbers in the rendered document, a View group toggle on
     // Windows and a View menu item plus a settings window checkbox on
-    // the mac, the same pair the statistics switch carries. No key: a
-    // preference that changes nothing until the reader asks for it.
+    // the mac. No key: a preference that changes nothing until the
+    // reader asks for it.
     {CommandId::LineNumbers, "Line numbers", "cmdLineNumbers", 10609,
      "toggleLineNumbers:", false, NoWin, NoMac},
     // The appearance toggle. A toggle has two states, so it moves between

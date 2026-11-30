@@ -284,9 +284,7 @@ const Requirements& RequirementsOf(CommandId id) {
     case CommandId::TabBar:
         // These are available on every surface: an empty page on the
         // welcome screen is exactly where a glare hurts most, and the
-        // statistics and line-number switches are preferences that never
-        // need a document.
-    case CommandId::UsageStatistics:
+        // line-number switch is a preference that never needs a document.
     case CommandId::LineNumbers:
     case CommandId::Theme:
         return kAlways;
@@ -363,8 +361,6 @@ Mark Checked(CommandId id, const Context& ctx) {
         return ctx.outlineVisible ? Mark::On : Mark::Off;
     case CommandId::Theme:
         return ctx.darkMode ? Mark::On : Mark::Off;
-    case CommandId::UsageStatistics:
-        return ctx.analyticsEnabled ? Mark::On : Mark::Off;
     case CommandId::LineNumbers:
         return ctx.lineNumbers ? Mark::On : Mark::Off;
     default:

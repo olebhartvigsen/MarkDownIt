@@ -631,15 +631,14 @@ TEST(CommandState, EveryToggleShowsTheStateItIsIn) {
     using commands::Mark;
 
     commands::Context ctx = Reading();
-    // The defaults: wrapped, light, statistics and line numbers off, no
-    // pane, no source view.
+    // The defaults: wrapped, light, line numbers off, no pane, no source
+    // view.
     EXPECT_TRUE(ctx.wrap);
     EXPECT_TRUE(Checked(CommandId::Wrap, ctx) == Mark::On);
     EXPECT_TRUE(Checked(CommandId::EditToggle, ctx) == Mark::Off);
     EXPECT_TRUE(Checked(CommandId::SourceView, ctx) == Mark::Off);
     EXPECT_TRUE(Checked(CommandId::Outline, ctx) == Mark::Off);
     EXPECT_TRUE(Checked(CommandId::Theme, ctx) == Mark::Off);
-    EXPECT_TRUE(Checked(CommandId::UsageStatistics, ctx) == Mark::Off);
     EXPECT_TRUE(Checked(CommandId::LineNumbers, ctx) == Mark::Off);
 
     // Each field moves its own mark and no other.
@@ -654,8 +653,6 @@ TEST(CommandState, EveryToggleShowsTheStateItIsIn) {
     EXPECT_TRUE(Checked(CommandId::Outline, ctx) == Mark::On);
     ctx.darkMode = true;
     EXPECT_TRUE(Checked(CommandId::Theme, ctx) == Mark::On);
-    ctx.analyticsEnabled = true;
-    EXPECT_TRUE(Checked(CommandId::UsageStatistics, ctx) == Mark::On);
     ctx.lineNumbers = true;
     EXPECT_TRUE(Checked(CommandId::LineNumbers, ctx) == Mark::On);
 

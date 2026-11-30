@@ -240,7 +240,6 @@ NSMenu* BuildMainMenu() {
              {"Source View", @selector(toggleSourceView:)},
              {"Edit Mode", @selector(editMode:)},
              {"Outline", @selector(toggleOutline:)},
-             {"Usage statistics", @selector(toggleUsageStatistics:)},
              {"Line numbers", @selector(toggleLineNumbers:)},
              {"Dark Mode", @selector(toggleTheme:)},
              {"Home", @selector(showRecents:)},

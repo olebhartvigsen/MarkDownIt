@@ -101,7 +101,6 @@ struct Context {
     bool wrap = true;
     bool outlineVisible = false;
     bool darkMode = false;
-    bool analyticsEnabled = false;
     bool lineNumbers = false;
 };
 

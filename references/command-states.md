@@ -59,7 +59,7 @@ commands away.
 | Command group | Welcome | View mode | Edit, markdown | Edit, code or diagram |
 |----------------|---------|-----------|----------------|------------------------|
 | New, Open, Import Word, Import PDF | yes | yes | yes | yes |
-| Home, Show Tab Bar, About, Settings, Help, Usage statistics | yes | yes | yes | yes |
+| Home, Show Tab Bar, About, Settings, Help | yes | yes | yes | yes |
 
 | Reload, Save As, Print, Close, Share, Export | no | yes | yes | yes |
 | Save | no | no | yes | yes |
@@ -92,6 +92,12 @@ Two rows deserve a note. Save As stays live in view mode because writing
 a copy does not touch the document that is open. The marker is not a
 document edit: it lives in a sidecar file, so it works while reading,
 which is the whole point of marking a page you are reading.
+
+Usage statistics is not a command since 2026-11-30. Its View item left
+both surfaces, and the choice lives in the settings surface: the checkbox
+in the mac settings window reads and writes the stored field, and Windows
+has no settings window of its own. Nothing in the command table reaches it
+any more, so there is no state for the ribbon or menu to show.
 
 ## The JSON document
 
@@ -133,7 +139,7 @@ command gate all read that one function.
 
 Enabled is one question; what a toggle looks like is another. A control
 that stands for a mode (Source View, Wrap Text, Outline, Dark Mode, the
-two stored preferences, Edit Mode) draws its checkmark or its pressed
+stored line-number preference, Edit Mode) draws its checkmark or its pressed
 state from `commands::Checked` over the same `Context`, so the ribbon
 button and the mac menu item cannot disagree and a stale checkmark is
 not possible once the context is rebuilt. A mark is a state, not an
