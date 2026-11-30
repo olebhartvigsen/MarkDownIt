@@ -297,7 +297,7 @@ side.
 | Application menu | About and Set as Default Reader sit in the File menu | About, Settings, Set as Default Reader, Services, Hide, Hide Others, Show All and Quit sit in the MarkDownIt menu | The mac application menu is the platform's own, and its items stay in their standard places. |
 | Shortcut modifier | Control | Command | The platform's own modifier, with the same letters, on every command that has a key on both sides. |
 | Code | Ctrl+backtick | no key | Cmd+backtick is AppKit's window cycling, and taking it would break a system shortcut. The command is in the Format menu on both ports. |
-| Zoom keys | Ctrl and plus, Ctrl and minus, Ctrl+0 for Actual Size | Cmd and plus (also Cmd and equals), Cmd and minus, Cmd+0 | The same three commands under the platform modifier. The Windows keys are the early branches in `AppWindow::OnKeyDown`. |
+| Zoom keys | Ctrl and plus, Ctrl and minus, Ctrl+0 for Actual Size, plus the keypad twins | Cmd and plus (also Cmd and equals), Cmd and minus, Cmd+0 | The same three commands under the platform modifier, each key a row of the command table (`src/commands.h`) and an alias for its keypad twin. No shell spells a zoom key out. |
 | Find Next and Find Previous | buttons in the find bar | Edit > Find menu items with Cmd+G and Cmd+Shift+G | The Windows find bar is where the query is typed, so the steps live there. |
 | Ribbon captions | Table, H1 to H3, Bullets, Numbering | Insert Table…, Heading 1 to 3, Bulleted List, Numbered List | The ribbon group label carries the missing word and the buttons are narrow; the mac menu has no group label above the item. |
 | Home | Home tab > Documents | View > Home | Each window puts the way back to the recent page where its own chrome expects it. |

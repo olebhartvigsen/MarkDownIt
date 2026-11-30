@@ -640,29 +640,13 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
     bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
     bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
 
-    // Zoom shortcuts. Handled before the view-mode suppression below so
-    // they work in both view and edit mode and never touch the editor:
-    //   Ctrl+0 / Ctrl+Numpad0 -> reset to 100%
-    //   Ctrl+Plus / Ctrl+=    -> zoom in (VK_OEM_PLUS is the = key on US
-    //                              and the + key on ISO/Danish layouts)
-    //   Ctrl+Minus / Ctrl+-   -> zoom out
-    // Every branch returns early: no scrolling, no text insertion, and no
-    // selection change from these keys.
-    if (ctrl && (vk == VK_OEM_PLUS || vk == VK_ADD)) {
-        ZoomIn();
-        return;
-    }
-    if (ctrl && (vk == VK_OEM_MINUS || vk == VK_SUBTRACT)) {
-        ZoomOut();
-        return;
-    }
-    // Ctrl+Shift+O toggles the outline pane. Like the zoom keys it is
-    // a view setting, not a text edit: handled in both view and edit
-    // mode and never reaches the editor.
-    if (ctrl && shift && vk == 0x4F) {
-        ToggleOutline();
-        return;
-    }
+    // No shortcut is spelled out here any more: the eight that used to
+    // live above the switch (zoom in, zoom out, Actual Size, New, Find,
+    // Replace, Edit Mode, Outline) are rows of the command table now
+    // (menu review F19), so the key, the modifiers and the action are
+    // one fact and a drift between the ribbon and the keyboard is not
+    // possible. The dispatch below asks the table for the command the
+    // key names.
     // F6 cycles focus between the document and the outline pane, the
     // standard pane-navigation key. Works in both modes; when the pane
     // is hidden or was never created the key does nothing.
@@ -676,17 +660,6 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
         }
         return;
     }
-    if (ctrl && !shift && (vk == 0x30 || vk == VK_NUMPAD0)) {
-        ResetZoom();
-        return;
-    }
-
-    // Toggle edit mode with Ctrl+E
-    if (ctrl && !shift && vk == 0x45) {
-        SetEdit(!editing_);
-        return;
-    }
-
     // Marker shortcut, available in every mode like the clipboard
     // aliases: annotating a document is not editing it (marker guide 17).
     //   Ctrl+Shift+H -> mark the selection, or unmark when it is marked
@@ -760,22 +733,21 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
         return;
     }
 
-    if (ctrl && !shift && vk == 0x46) {
-        ShowFindReplace(false);
-        return;
-    }
-    if (ctrl && !shift && vk == 0x48) {
-        ShowFindReplace(true);
-        return;
-    }
-    if (ctrl && !shift && vk == 0x4E) {
-        NewDocument();
-        return;
-    }
-
     // Any direct keyboard action can move or replace the caret. The find
     // bar asks for the caret offset every time it navigates, so a moved
     // caret needs no bookkeeping here.
+
+    // Whether the key a command row names may act now. The shared state
+    // answers it, except for Replace: its key opens the find bar in read
+    // mode with the replace half down, which is what Ctrl+H has always
+    // done, and the bar chooses what the writing half may do there (find
+    // guide 4). The bar itself stays up in both modes.
+    auto keyCanAct = [this](const commands::CommandSpec* spec) {
+        if (!spec) return false;
+        if (commands::Enabled(spec->id, CommandContext())) return true;
+        return spec->id == commands::CommandId::Replace &&
+               commands::Enabled(commands::CommandId::Find, CommandContext());
+    };
 
     // In view mode, suppress editing keys but allow navigation, selection
     // and copy (Ctrl+A/C). Cut and paste are editing too, so they stay
@@ -798,7 +770,7 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
         bool isCommandKey = false;
         if (const commands::CommandSpec* spec = commands::MatchWinAccelerator(
                 static_cast<uint32_t>(vk), ctrl, shift)) {
-            isCommandKey = commands::Enabled(spec->id, CommandContext());
+            isCommandKey = keyCanAct(spec);
         }
         // Shift extends navigation (selection) but nothing else: Shift with
         // any non-navigation key (Backspace, Tab, letter combos) would
@@ -825,7 +797,7 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
         // keeps its source and a read-only page cannot be written to
         // through a shortcut the menu would have greyed. The key is
         // swallowed here, the way a handled command key is.
-        if (!commands::Enabled(spec->id, CommandContext())) return;
+        if (!keyCanAct(spec)) return;
         switch (spec->id) {
             case commands::CommandId::Reload:
                 // OnReload (not Reload): prompts before discarding unsaved edits.
@@ -942,6 +914,32 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
                 }
                 break;
             }
+            case commands::CommandId::New:
+                NewDocument();
+                break;
+            case commands::CommandId::Find:
+                ShowFindReplace(false);
+                break;
+            case commands::CommandId::Replace:
+                // Read mode lands here too: the bar opens with its
+                // replace half down, the state it has always opened in.
+                ShowFindReplace(true);
+                break;
+            case commands::CommandId::EditToggle:
+                SetEdit(!editing_);
+                break;
+            case commands::CommandId::Outline:
+                ToggleOutline();
+                break;
+            case commands::CommandId::ZoomIn:
+                ZoomIn();
+                break;
+            case commands::CommandId::ZoomOut:
+                ZoomOut();
+                break;
+            case commands::CommandId::ZoomReset:
+                ResetZoom();
+                break;
             case commands::CommandId::Undo:
                 controller_.ClearPendingFormat();
                 ApplyUndo(false);

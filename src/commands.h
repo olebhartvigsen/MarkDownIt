@@ -143,10 +143,11 @@ inline constexpr MacShortcut OptKey(const char* key) {
 // blocks, view, find, table, office, app.
 // ---------------------------------------------------------------------------
 inline constexpr CommandSpec kCommands[] = {
-    // File. New and Open answer from the early accelerators in
-    // OnKeyDown, so their Windows keys stay there this wave (the look
-    // of the mac menu comes from these rows).
-    {CommandId::New, "New", "cmdNew", 10105, "newDocument:", false, NoWin, Key("n")},
+    // File. New and Open answer their keys from these rows: the
+    // Windows handler asks the table for the command a key press names
+    // and no branch in OnKeyDown spells a key out (menu review F19).
+    {CommandId::New, "New", "cmdNew", 10105, "newDocument:", false,
+     Ctrl(0x4E /* N */), Key("n")},
     {CommandId::Open, "Open", "cmdOpen", 10100, "openDocument:", false, NoWin, Key("o")},
     {CommandId::Reload, "Reload", "cmdReload", 10101, "reloadDocument:", false,
      AnyMods(0x74 /* VK_F5 */), Key("r")},
@@ -224,13 +225,13 @@ inline constexpr CommandSpec kCommands[] = {
 
     // View.
     {CommandId::EditToggle, "Edit Mode", "cmdEditToggle", 10500, "editMode:",
-     false, NoWin, NoMac},
+     false, Ctrl(0x45 /* E */), NoMac},
     {CommandId::SourceView, "Source View", "cmdViewSource", 10702,
      "toggleSourceView:", false, NoWin, NoMac},
     {CommandId::Wrap, "Wrap Text", "cmdWrap", 10200, "toggleWrap:", false,
      NoWin, NoMac},
     {CommandId::Outline, "Outline", "cmdOutline", 10606, "toggleOutline:", false,
-     NoWin, Key("O")},
+     CtrlShift(0x4F /* O */), Key("O")},
     // The analytics opt-out. Windows carries it as a ribbon toggle in the
     // View group; the mac carries the same command in the View menu and
     // mirrors it as a checkbox in the settings window. Neither needs a
@@ -248,12 +249,17 @@ inline constexpr CommandSpec kCommands[] = {
     // Windows the ribbon button carries it, on macOS the View menu item.
     {CommandId::Theme, "Dark Mode", "cmdTheme", 10607, "toggleTheme:", false,
      CtrlShift(0x44 /* D */), ShiftKey("D")},
+    // The zoom keys sit on the two punctuation keys a keyboard really
+    // has plus the numeric keypad twins, which are aliases below:
+    // Ctrl+= / Ctrl++ and Ctrl+Numpad+, Ctrl+- and Ctrl+Numpad-,
+    // Ctrl+0 and Ctrl+Numpad 0. VK_OEM_PLUS is the = key on US and the
+    // + key on ISO layouts, so one row answers both.
     {CommandId::ZoomIn, "Zoom In", "cmdZoomIn", 10201, "zoomIn:", false,
-     NoWin, Key("+")},
+     Ctrl(0xBB /* VK_OEM_PLUS */), Key("+")},
     {CommandId::ZoomOut, "Zoom Out", "cmdZoomOut", 10202, "zoomOut:", false,
-     NoWin, Key("-")},
+     Ctrl(0xBD /* VK_OEM_MINUS */), Key("-")},
     {CommandId::ZoomReset, "Actual Size", nullptr, 0, "zoomReset:", false,
-     NoWin, Key("0")},
+     Ctrl(0x30 /* 0 */), Key("0")},
     {CommandId::ViewRecent, "Home", "cmdRecent", 10106,
      "showRecents:",
      false, NoWin, NoMac},
@@ -272,19 +278,19 @@ inline constexpr CommandSpec kCommands[] = {
     {CommandId::WidthFull, "Full Width", "cmdWidthFull", 10604, nullptr, false,
      NoWin, NoMac},
 
-    // Find. Windows answers Ctrl+F and Ctrl+H from the early
-    // accelerators in OnKeyDown; the mac keys come from here. Replace
+    // Find. Both ports take their keys from these rows: Ctrl+F and
+    // Ctrl+H on Windows, Cmd+F and Cmd+Option+F on the mac. Replace
     // opens with Cmd+Option+F, because Cmd+H belongs to Hide (spec
     // AC-11); Find Previous needs the explicit Shift next to its
     // upper case G.
     {CommandId::Find, "Find", "cmdFind", 10703, "findDocument:", false,
-     NoWin, Key("f")},
+     Ctrl(0x46 /* F */), Key("f")},
     {CommandId::FindNext, "Find Next", nullptr, 0, "findNext:", false,
      NoWin, Key("g")},
     {CommandId::FindPrevious, "Find Previous", nullptr, 0, "findPrevious:",
      false, NoWin, ShiftKey("G")},
     {CommandId::Replace, "Replace", "cmdReplace", 10704, "replaceInDocument:",
-     false, NoWin, OptKey("f")},
+     false, Ctrl(0x48 /* H */), OptKey("f")},
     {CommandId::Mark, "Highlight", "cmdMark", 10900, "toggleMark:", false,
      NoWin, ShiftKey("h")},
 
@@ -393,6 +399,12 @@ inline constexpr CommandAlias kAliases[] = {
     // tested Ctrl alone on that key).
     {CommandId::Redo, WinAccelerator{0x59 /* Y */, 1, -1}, NoMac},
     {CommandId::ZoomIn, NoWin, Key("=")},
+    // The numeric keypad twins of the three zoom keys. A keyboard with
+    // NumLock on sends VK_ADD, VK_SUBTRACT and VK_NUMPAD0 where the main
+    // block sends VK_OEM_PLUS, VK_OEM_MINUS and 0.
+    {CommandId::ZoomIn, Ctrl(0x6B /* VK_ADD */), NoMac},
+    {CommandId::ZoomOut, Ctrl(0x6D /* VK_SUBTRACT */), NoMac},
+    {CommandId::ZoomReset, Ctrl(0x60 /* VK_NUMPAD0 */), NoMac},
 };
 
 // ---------------------------------------------------------------------------

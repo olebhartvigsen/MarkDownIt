@@ -692,6 +692,47 @@ TEST(CommandState, JsonFoldNeedsAFoldableRowAtTheCaret) {
     EXPECT_FALSE(Enabled(CommandId::JsonFold, commands::FromDocument(json)));
 }
 
+// The eight Windows keys that used to be spelled out in
+// AppWindow::OnKeyDown (menu review F19) now come from the command
+// table, so the key and the command are one fact.
+TEST(CommandState, WindowsShortcutsAreCommandTableRows) {
+    struct Key {
+        std::uint32_t vk;
+        bool ctrl;
+        bool shift;
+        commands::CommandId id;
+    };
+    const Key keys[] = {
+        {0xBB, true, false, commands::CommandId::ZoomIn},
+        {0x6B, true, false, commands::CommandId::ZoomIn},
+        {0xBD, true, false, commands::CommandId::ZoomOut},
+        {0x6D, true, false, commands::CommandId::ZoomOut},
+        {0x30, true, false, commands::CommandId::ZoomReset},
+        {0x60, true, false, commands::CommandId::ZoomReset},
+        {0x4E, true, false, commands::CommandId::New},
+        {0x46, true, false, commands::CommandId::Find},
+        {0x48, true, false, commands::CommandId::Replace},
+        {0x45, true, false, commands::CommandId::EditToggle},
+        {0x4F, true, true, commands::CommandId::Outline},
+    };
+    for (const Key& key : keys) {
+        const commands::CommandSpec* spec = commands::MatchWinAccelerator(
+            key.vk, key.ctrl, key.shift);
+        ASSERT_TRUE(spec != nullptr);
+        EXPECT_EQ(static_cast<int>(spec->id), static_cast<int>(key.id));
+    }
+    // The modifiers are part of the row: Ctrl+Shift+E is not the mode
+    // switch, and Ctrl+O stays Open rather than the outline toggle.
+    const commands::CommandSpec* shifted =
+        commands::MatchWinAccelerator(0x45, true, true);
+    EXPECT_TRUE(shifted == nullptr ||
+                shifted->id != commands::CommandId::EditToggle);
+    const commands::CommandSpec* plainO =
+        commands::MatchWinAccelerator(0x4F, true, false);
+    EXPECT_TRUE(plainO == nullptr ||
+                plainO->id != commands::CommandId::Outline);
+}
+
 TEST(CommandState, FromDocumentReadsJsonFileKind) {
     DocumentController json;
     json.LoadFile("{\"a\":1}", "e.json");
