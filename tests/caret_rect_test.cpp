@@ -172,6 +172,10 @@ void ExpectCaretOnLine(const DocumentRenderer& renderer, const CellView& view,
                   << "\n";
     }
     ASSERT_TRUE(placed);
+    // The caret's top is the painted line's top, to a hundredth of a point.
+    // A band assertion would let a caret that sits a line above its words
+    // pass whenever the row happens to be tall, which is how the owner's
+    // row-18 case survived a first look.
     EXPECT_NEAR(y, LineTop(view, line), 0.01f);
     EXPECT_NEAR(h, view.cell->lines[line].height, 0.01f);
     EXPECT_GE(x, view.columnLeft - 0.01f);
@@ -253,8 +257,12 @@ TEST(CaretRect, ACsvCellsCaretFollowsTheLineTheOffsetIsOn) {
     ExpectCaretOnLine(renderer, when, static_cast<uint32_t>(whenText.size()),
                       source, "the end of the date cell");
 
-    // The one-line name cell: its own line is the row's middle one.
+    // The one-line name cell: its own line is the row's middle one, not
+    // the row's top padding. This is the assertion the old record failed
+    // by a line and a half on a narrow theme.
     ExpectCaretOnLine(renderer, who, 0, source, "the name's line");
+    EXPECT_GT(LineTop(who, 0), who.rowTop + Metrics().cellPadY + 0.01f);
+    EXPECT_GT(LineTop(who, 0), who.rowTop + 1.0f);
 
     // The three-line note: its first line, the start of its middle line,
     // the start of its last line and its last byte.
@@ -310,4 +318,51 @@ TEST(CaretRect, AMarkdownTablesCellCaretFollowsItsLine) {
                       "the start of the note's last line");
     ExpectCaretOnLine(renderer, note, static_cast<uint32_t>(noteText.size()),
                       source, "the end of the note");
+}
+
+// Row heights change record by record. A row of one line that follows a
+// five-line row starts a whole tall row further down the page, and its
+// caret has to start there too: an accumulation that misses or repeats one
+// row's height is a constant error that a single-row test cannot see.
+TEST(CaretRect, ACellOnARowAfterATallerRowLandsOnItsOwnLine) {
+    const std::string source =
+        "when,who,what\n"
+        "2026-11-01,Ole,short\n"
+        "2026-11-02,Ann,a note that wraps over several lines in this narrow "
+        "table so the row is tall\n"
+        "2026-11-03,Bo,short\n"
+        "2026-11-04,Cy,another note that wraps over several lines here too\n"
+        "2026-11-05,Di,short\n";
+    const Document doc = csvdoc::BuildDocument(source, "steps.csv");
+
+    fake::FakeTextEngine engine;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(Metrics(), BasePalette());
+    renderer.SetSourceText(&source);
+    renderer.Measure(doc, 380.0f);
+
+    const LaidOutBlock* block = TableBlock(renderer);
+    ASSERT_TRUE(block != nullptr);
+    ASSERT_EQ(block->tableLayout.rows.size(), 6u);
+    ASSERT_TRUE(block->tableLayout.rowHeights[2] >
+                block->tableLayout.rowHeights[1] * 3.0f);
+    EXPECT_NEAR(block->tableLayout.rowHeights[3],
+                block->tableLayout.rowHeights[1], 0.01f);
+
+    // Every cell of every row, on its first line and on its last.
+    for (size_t r : {1u, 2u, 3u, 4u, 5u}) {
+        for (size_t c = 0; c < block->tableLayout.rows[r].size(); ++c) {
+            const CellView view = CellAt(*block, r, c);
+            ASSERT_TRUE(view.ok());
+            if (view.cell->lines.empty()) continue;
+            ExpectCaretOnLine(renderer, view, 0, source, "a stepped row's cell");
+            uint32_t last = 0;
+            for (const TextLine& line : view.cell->lines)
+                for (const platform::GlyphRun& run : line.runs)
+                    last += static_cast<uint32_t>(run.text.size());
+            ExpectCaretOnLine(renderer, view, last, source,
+                              "a stepped row's cell end");
+        }
+    }
 }
