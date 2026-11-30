@@ -1899,6 +1899,13 @@ bool DocumentRenderer::OffsetToRect(uint32_t offset, float* outX, float* outY,
     return true;
 }
 
+uint32_t DocumentRenderer::PageKeyTarget(uint32_t offset, float* desiredX,
+                                         float distance, bool up) const {
+    // The one decision both shells run; this renderer only supplies the
+    // cache it laid out.
+    return PageTarget(caretCache_, offset, desiredX, distance, up);
+}
+
 bool DocumentRenderer::VerticalNeighbour(uint32_t offset, float desiredX, int delta,
                                    uint32_t* outOffset) const {
     if (delta == 0 || !outOffset) return false;

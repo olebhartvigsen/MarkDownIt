@@ -1113,21 +1113,24 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
         case VK_NEXT: {  // Page Down
             float page = rt_ ? rt_->GetSize().height : static_cast<float>(clientH_);
             float lineHeight = 20.0f;
-            float caretX = desiredX_;
-            float caretY = scrollY_;
+            float caretX = 0.0f;
+            float caretY = 0.0f;
             float caretH = lineHeight;
             if (layout_cache_.OffsetToCaretRect(sel_.active.offset,
                                                 &caretX, &caretY, &caretH)) {
                 lineHeight = std::max(1.0f, caretH);
-                if (desiredX_ < 0.0f) desiredX_ = caretX;
-                caretX = desiredX_;
             }
             float amount = std::max(lineHeight, page - lineHeight);
             float targetScroll = ClampScroll(scrollY_ + amount);
             if (editing_) {
-                uint32_t newOff = layout_cache_.PointToOffset(
-                    caretX >= 0.0f ? caretX : 100.0f, caretY + amount);
-                if (newOff != UINT32_MAX) {
+                // The page target is the shared answer the mac page keys
+                // already ask: the nearest drawn line to the point one page
+                // away, so a page that reaches past the last block lands on
+                // its last line instead of moving nothing.
+                const uint32_t newOff = PageTarget(
+                    layout_cache_, sel_.active.offset, &desiredX_, amount,
+                    /*up=*/false);
+                if (newOff != sel_.active.offset) {
                     if (shift) sel_.active = {newOff};
                     else sel_.Collapse({newOff});
                 }
@@ -1140,21 +1143,20 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
         case VK_PRIOR: {  // Page Up
             float page = rt_ ? rt_->GetSize().height : static_cast<float>(clientH_);
             float lineHeight = 20.0f;
-            float caretX = desiredX_;
-            float caretY = scrollY_;
+            float caretX = 0.0f;
+            float caretY = 0.0f;
             float caretH = lineHeight;
             if (layout_cache_.OffsetToCaretRect(sel_.active.offset,
                                                 &caretX, &caretY, &caretH)) {
                 lineHeight = std::max(1.0f, caretH);
-                if (desiredX_ < 0.0f) desiredX_ = caretX;
-                caretX = desiredX_;
             }
             float amount = std::max(lineHeight, page - lineHeight);
             float targetScroll = ClampScroll(scrollY_ - amount);
             if (editing_) {
-                uint32_t newOff = layout_cache_.PointToOffset(
-                    caretX >= 0.0f ? caretX : 100.0f, caretY - amount);
-                if (newOff != UINT32_MAX) {
+                const uint32_t newOff = PageTarget(
+                    layout_cache_, sel_.active.offset, &desiredX_, amount,
+                    /*up=*/true);
+                if (newOff != sel_.active.offset) {
                     if (shift) sel_.active = {newOff};
                     else sel_.Collapse({newOff});
                 }

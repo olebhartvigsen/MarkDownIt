@@ -108,6 +108,17 @@ uint32_t MoveVertical(const LayoutCache& lc, uint32_t offset,
                       float scrollY, float lineHeight,
                       bool caretOnLowerLine = false);
 
+// Where a page key lands: the drawn line nearest the point one page away
+// from the caret, in the direction the key moves. The probe answers from
+// the nearest drawn line rather than only from the band the point fell in,
+// so a page that reaches past the last block lands on its last drawn line
+// and one above the first block lands on the first, instead of moving
+// nothing. A probe that lands back on the caret's own line (a page shorter
+// than a line, or a gap) is retried further out. Returns offset unchanged
+// when no line is near.
+uint32_t PageTarget(const LayoutCache& lc, uint32_t offset, float* desiredX,
+                    float distance, bool up);
+
 // Move to the start of the visual line containing offset.
 uint32_t MoveLineStart(const LayoutCache& lc, uint32_t offset);
 

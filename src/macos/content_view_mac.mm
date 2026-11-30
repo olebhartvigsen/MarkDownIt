@@ -2456,23 +2456,13 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
             return;
         }
     } else {
-        // A page is a distance, not a line: probe the point, and retry a
-        // little further out when a block gap swallows the first probe.
-        const float stride = step * 0.5f;
-        for (float travelled = stride; travelled <= step * 1.5f;
-             travelled += stride) {
-            // The point comes back in document coordinates, the space
-            // the hit tester works in.
-            const uint32_t candidate =
-                content_->HitTestPoint(desiredX_,
-                                       y + (up ? -travelled : travelled));
-            if (candidate == UINT32_MAX) break;
-            if (candidate != caret) {
-                target = candidate;
-                break;
-            }
-        }
-        if (target == UINT32_MAX) return;
+        // A page is a distance, not a line. The target is the shared page
+        // decision the Windows shell asks of the cache it holds, so the
+        // two ports cannot probe for it differently and a page that
+        // reaches past the last block runs through the nearest drawn line
+        // on both.
+        target = content_->PageKeyTarget(caret, &desiredX_, step, up);
+        if (target == caret) return;
     }
 
     [self setCaret:target extend:extend];

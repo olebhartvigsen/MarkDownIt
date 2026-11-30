@@ -452,3 +452,100 @@ TEST(Navigation, ARenderedStepCrossesTheHiddenMarkers) {
     // At the drawn text's own end there is nothing further right.
     EXPECT_EQ(lc.StepRendered(9, false), 9u);
 }
+
+// ---------------------------------------------------------------------------
+// The page step. Windows probed with the strict layout hit test, which
+// answered nothing for a point below the last block, so Page Down and Page
+// Up did nothing there; the mac asked the nearest-line answer and worked.
+// Both shells now ask PageTarget, so the page lands on a drawn line whatever
+// the point falls between, including past the last block and above the
+// first.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// A source column of `lines` numbered lines, one block: the shape the source
+// view lays the whole buffer out in. Each line is "line NN\n", eight bytes.
+std::string NumberedLines(int first, int lines) {
+    std::string text;
+    for (int i = 0; i < lines; ++i) {
+        const int n = first + i;
+        text += "line ";
+        text += static_cast<char>('0' + n / 10);
+        text += static_cast<char>('0' + n % 10);
+        text += '\n';
+    }
+    return text;
+}
+
+}  // namespace
+
+TEST(Navigation, PageStepLandsOnADrawnLinePastTheLastBlockAndAboveTheFirst) {
+    fake::FakeTextEngine engine;
+    engine.BeginLayout();
+    LayoutCache lc;
+
+    // Three blocks of ten lines each, the way a long rendered page stacks
+    // them: the page step has to cross block gaps, not just lines.
+    const std::string a = NumberedLines(0, 10);
+    const std::string b = NumberedLines(10, 10);
+    const std::string c = NumberedLines(20, 10);
+    const std::string source = a + b + c;
+    lc.SetSourceText(&source);
+    lc.Add(LaidBlockFor(engine, a, 0.0f, 0.0f, 400.0f, 0));
+    lc.Add(LaidBlockFor(engine, b, 0.0f, 300.0f, 400.0f,
+                        static_cast<uint32_t>(a.size())));
+    lc.Add(LaidBlockFor(engine, c, 0.0f, 600.0f, 400.0f,
+                        static_cast<uint32_t>(a.size() + b.size())));
+
+    // A caret in the middle of the page: block B, its fifth line, third
+    // byte in. Each line is eight bytes and thirty points tall.
+    const uint32_t caret = static_cast<uint32_t>(a.size()) + 4 * 8 + 3;
+    float cx = 0.0f, cy = 0.0f, ch = 0.0f;
+    ASSERT_TRUE(lc.OffsetToCaretRect(caret, &cx, &cy, &ch));
+    EXPECT_NEAR(cy, 420.0f, 0.01f);
+
+    auto drawnLineTop = [&lc](uint32_t offset) {
+        float x = 0.0f, y = 0.0f, h = 0.0f;
+        if (!lc.OffsetToCaretRect(offset, &x, &y, &h)) return -1.0f;
+        return y;
+    };
+
+    // One page down lands on a drawn line below the caret, not in a gap.
+    float desiredX = -1.0f;
+    const uint32_t down = PageTarget(lc, caret, &desiredX, 90.0f,
+                                     /*up=*/false);
+    EXPECT_NE(down, caret);
+    EXPECT_NEAR(drawnLineTop(down), 510.0f, 0.01f);
+    EXPECT_GT(drawnLineTop(down), cy);
+
+    // A page that reaches past the last block still lands on a drawn line:
+    // the last block's last line, which the strict probe could not answer.
+    desiredX = -1.0f;
+    const uint32_t pastEnd = PageTarget(lc, caret, &desiredX, 10000.0f,
+                                        /*up=*/false);
+    EXPECT_NE(pastEnd, caret);
+    EXPECT_NEAR(drawnLineTop(pastEnd), 870.0f, 0.01f);
+    // The last drawn line's own range, 600 + 9 * 30 points down.
+    EXPECT_GE(pastEnd, static_cast<uint32_t>(a.size() + b.size()) + 9 * 8);
+    EXPECT_LT(pastEnd, static_cast<uint32_t>(source.size()));
+
+    // A page above the start lands on the first drawn line.
+    desiredX = -1.0f;
+    const uint32_t aboveStart = PageTarget(lc, caret, &desiredX, 10000.0f,
+                                           /*up=*/true);
+    EXPECT_NE(aboveStart, caret);
+    EXPECT_NEAR(drawnLineTop(aboveStart), 0.0f, 0.01f);
+    EXPECT_LT(aboveStart, static_cast<uint32_t>(a.size()));
+
+    // From the very top there is nothing above: the caret stays put rather
+    // than wandering to a neighbour.
+    desiredX = -1.0f;
+    EXPECT_EQ(PageTarget(lc, 0, &desiredX, 10000.0f, /*up=*/true), 0u);
+    // And one page down from the top still lands on a drawn line.
+    desiredX = -1.0f;
+    const uint32_t fromTop = PageTarget(lc, 0, &desiredX, 10000.0f,
+                                        /*up=*/false);
+    EXPECT_NE(fromTop, 0u);
+    EXPECT_NEAR(drawnLineTop(fromTop), 870.0f, 0.01f);
+}

@@ -598,6 +598,35 @@ uint32_t MoveVertical(const LayoutCache& lc, uint32_t offset,
     return last.srcOffset + last.srcLength;
 }
 
+uint32_t PageTarget(const LayoutCache& lc, uint32_t offset, float* desiredX,
+                    float distance, bool up) {
+    if (!desiredX || distance <= 0.0f) return offset;
+
+    float x = 0.0f;
+    float y = 0.0f;
+    float h = 0.0f;
+    if (!lc.OffsetToCaretRect(offset, &x, &y, &h)) return offset;
+    if (*desiredX < 0) *desiredX = x;
+
+    // The probe is the nearest-line answer, the one the mac page keys have
+    // always asked: a point below the last block is nearest its last drawn
+    // line and one above the first block is nearest the first, where the
+    // strict hit test answered nothing and the page keys did nothing. The
+    // candidates step out from the page itself when the first probe lands
+    // back on the caret's own line, so a block gap cannot swallow the step.
+    const float direction = up ? -1.0f : 1.0f;
+    const float stride = distance * 0.5f;
+    for (float travelled = distance; travelled <= distance + stride;
+         travelled += stride) {
+        const uint32_t probe = lc.PointToOffsetNearestLine(
+            *desiredX, y + direction * travelled);
+        if (probe == UINT32_MAX) break;
+        const uint32_t candidate = lc.NormalizeToRenderedCaret(probe);
+        if (candidate != offset) return candidate;
+    }
+    return offset;
+}
+
 uint32_t MoveLineStart(const LayoutCache& lc, uint32_t offset) {
     float x, y, h;
     if (!lc.OffsetToCaretRect(offset, &x, &y, &h)) return offset;

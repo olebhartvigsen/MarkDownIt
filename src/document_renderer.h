@@ -329,6 +329,14 @@ public:
     bool VerticalNeighbour(uint32_t offset, float desiredX, int delta,
                            uint32_t* outOffset) const;
 
+    // Where a page key lands: the drawn line nearest the point one page
+    // away from the caret, in the direction the key moves. Shared with the
+    // Windows shell, which asks the same function of the cache it holds, so
+    // a page that reaches past the last block lands on its last line on
+    // both ports.
+    uint32_t PageKeyTarget(uint32_t offset, float* desiredX, float distance,
+                           bool up) const;
+
     // Where a point lands, as a source offset, under the caret rules
     // the two platforms share.
     //

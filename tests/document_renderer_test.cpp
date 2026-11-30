@@ -3000,3 +3000,50 @@ TEST(DocumentRenderer, SourceViewPageAndDocumentEdgesLand) {
                                       &ex, &ey, &ew, &eh));
     EXPECT_GT(ey, block.y);
 }
+
+// The page keys ask the one shared page decision (PageTarget) of this
+// renderer's cache, the same function the Windows shell asks of its own.
+// A page that reaches past the last block lands on the last drawn line, and
+// one above the first block lands on the first, in the source view the mac
+// page keys have always worked in.
+TEST(DocumentRenderer, SourceViewPageTargetLandsOnADrawnLine) {
+    FakeEngine engine;
+    RecordingTarget target;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(BaseMetrics(), BasePalette());
+    renderer.SetRenderTarget(&target);
+
+    const std::string source = kSourceSvg;
+    renderer.RenderSourceView(source, 800.0f, 0.0f, 0.0f);
+    const LaidOutBlock& block = renderer.blocks()[0];
+    ASSERT_GE(block.lines.size(), 3u);
+
+    float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;
+    ASSERT_TRUE(renderer.OffsetToRect(2, &x, &y, &w, &h));
+
+    // One page down from a caret in the middle of the document.
+    float desiredX = -1.0f;
+    const uint32_t down = renderer.PageKeyTarget(2, &desiredX, 240.0f, false);
+    ASSERT_TRUE(down != 2u);
+    float dx = 0.0f, dy = 0.0f, dw = 0.0f, dh = 0.0f;
+    ASSERT_TRUE(renderer.OffsetToRect(down, &dx, &dy, &dw, &dh));
+    EXPECT_GT(dy, y);
+
+    // A page that reaches past the last block lands on its last drawn line.
+    float lastTop = block.y;
+    for (size_t i = 0; i + 1 < block.lines.size(); ++i)
+        lastTop += block.lines[i].height;
+    desiredX = -1.0f;
+    const uint32_t past = renderer.PageKeyTarget(2, &desiredX, 10000.0f, false);
+    float px = 0.0f, py = 0.0f, pw = 0.0f, ph = 0.0f;
+    ASSERT_TRUE(renderer.OffsetToRect(past, &px, &py, &pw, &ph));
+    EXPECT_NEAR(py, lastTop, 0.01f);
+
+    // And one above the start lands on the first drawn line.
+    desiredX = -1.0f;
+    const uint32_t top = renderer.PageKeyTarget(2, &desiredX, 10000.0f, true);
+    float tx = 0.0f, ty = 0.0f, tw = 0.0f, th = 0.0f;
+    ASSERT_TRUE(renderer.OffsetToRect(top, &tx, &ty, &tw, &th));
+    EXPECT_NEAR(ty, block.y, 0.01f);
+}
