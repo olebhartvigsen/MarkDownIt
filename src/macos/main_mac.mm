@@ -291,11 +291,6 @@ bool OpenExternalUrl(const std::string& url) {
 - (void)csvAddColumnLeft:(id)sender;
 - (void)csvAddColumnRight:(id)sender;
 - (void)csvRemoveColumn:(id)sender;
-- (void)jsonAddMember:(id)sender;
-- (void)jsonRemoveMember:(id)sender;
-- (void)jsonAddElement:(id)sender;
-- (void)jsonRemoveElement:(id)sender;
-- (void)jsonRenameKey:(id)sender;
 - (void)addColumnLeft:(id)sender;
 - (void)addColumnRight:(id)sender;
 - (void)removeColumn:(id)sender;
@@ -1754,38 +1749,21 @@ static std::string OcrPdfPage(void* data, const std::string& path,
         [window_ makeFirstResponder:view_];
         if (!app_->Editing()) [self OnToggleEditMode];
         if ([state isEqualToString:@"json-edit"]) {
-            // One node folded before the edit, so the frame proves the tree
-            // kept its folds across it. The caret sits just inside the root
-            // object's brace, not inside the synthetic fence.
-            app_->SetJsonNodeCollapsed("/service", true);
+            // The edit happens in the source view (owner decision,
+            // 2026-11-30): entering edit mode put the .json here, and the
+            // typed characters are plain bytes into the file. The frame
+            // photographs that view, and the logged growth is the buffer's,
+            // so a state whose edit stopped happening logs a zero delta.
             const std::string& body = app_->buffer().Text();
-            const size_t open = body.find('{');
-            const uint32_t rootCaret = static_cast<uint32_t>(
-                open == std::string::npos ? 0 : open + 1);
-            // The member count is measured, not written down: a state whose
-            // add stopped happening logs zero and fails the smoke.
-            jsonedit::Container container;
-            size_t membersBefore = 0;
-            if (jsonedit::ContainerAt(body, rootCaret, &container)) {
-                membersBefore = container.children.size();
-            }
+            const size_t at = body.find("\"Odense\"");
+            const uint32_t caret = static_cast<uint32_t>(
+                at == std::string::npos ? 1 : at + 7);
             const size_t bytesBefore = app_->buffer().Length();
-            app_->SetCaret(rootCaret);
-            size_t membersAfter = membersBefore;
-            if (app_->controller().AddJsonMember()) {
-                // The new member's key is empty and the caret is in it, so
-                // one token edit names it. The root's brace has not moved.
-                app_->controller().InsertJsonValueText("build");
-                if (jsonedit::ContainerAt(app_->buffer().Text(), rootCaret,
-                                          &container)) {
-                    membersAfter = container.children.size();
-                }
-            }
-            const size_t added = membersAfter > membersBefore
-                                     ? membersAfter - membersBefore
-                                     : 0;
-            platform::TraceMac("qa json-edit: members=%zu rows=%zu bytes=%zu->%zu",
-                               added, app_->GetDocument().nodes.size(),
+            app_->SetCaret(caret);
+            app_->controller().InsertSourceText("zz");
+            platform::TraceMac("qa json-edit: chars=%zu rows=%zu bytes=%zu->%zu",
+                               app_->buffer().Length() - bytesBefore,
+                               app_->GetDocument().nodes.size(),
                                bytesBefore, app_->buffer().Length());
         } else {
             // The caret goes to the end of a named cell's text: row 2 (the
@@ -3313,12 +3291,6 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 - (void)csvAddColumnLeft:(id)sender { (void)sender; [self OnCsvAddColumn:NO]; }
 - (void)csvAddColumnRight:(id)sender { (void)sender; [self OnCsvAddColumn:YES]; }
 - (void)csvRemoveColumn:(id)sender { (void)sender; [self OnCsvRemoveColumn]; }
-- (void)jsonAddMember:(id)sender { (void)sender; [self OnJsonAddMember]; }
-- (void)jsonRemoveMember:(id)sender { (void)sender; [self OnJsonRemoveMember]; }
-- (void)jsonAddElement:(id)sender { (void)sender; [self OnJsonAddElement]; }
-- (void)jsonRemoveElement:(id)sender { (void)sender; [self OnJsonRemoveElement]; }
-- (void)jsonRenameKey:(id)sender { (void)sender; [self OnJsonRenameKey]; }
-- (void)jsonFold:(id)sender { (void)sender; [self OnJsonFold]; }
 - (void)addColumnLeft:(id)sender { (void)sender; [self OnAddTableColumn:NO]; }
 - (void)addColumnRight:(id)sender { (void)sender; [self OnAddTableColumn:YES]; }
 - (void)removeColumn:(id)sender { (void)sender; [self OnRemoveTableColumn]; }
@@ -3951,6 +3923,13 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 }
 
 - (void)OnToggleSourceView {
+    const BOOL leaving = sourceView_;
+    // A .json tree is a view, so leaving its source view means leaving edit
+    // mode and going back to the read-only tree (owner decision,
+    // 2026-11-30). SetEditing does not touch this flag, so this cannot loop.
+    if (leaving && app_->Editing() && app_->controller().EditsInSourceView()) {
+        app_->SetEditing(false);
+    }
     sourceView_ = !sourceView_;
     // The app needs the flag too: it decides what a copy carries
     // (spec C2) and which bytes the find scope accepts.
@@ -4450,6 +4429,15 @@ static const commands::CommandSpec* ToolbarCommand(NSString* identifier) {
 
 - (void)OnToggleEditMode {
     app_->ToggleEditing();
+    // A .json document is edited in the source view, never in the rendered
+    // tree (owner decision, 2026-11-30). The controller owns the decision;
+    // the view belongs to this delegate, so entering edit mode enters the
+    // bytes here, through the one path that also syncs the app's flag, the
+    // menu mark and the drawing.
+    if (app_->Editing() && app_->controller().EditsInSourceView() &&
+        !sourceView_) {
+        [self OnToggleSourceView];
+    }
     // Entering edit mode has to leave the reader able to type. The
     // command can arrive from a control that holds the keyboard (the
     // toolbar switch, a menu item, an open find field), and then every
@@ -4549,38 +4537,9 @@ static const commands::CommandSpec* ToolbarCommand(NSString* identifier) {
     [view_ setNeedsDisplay:YES];
 }
 
-// JSON members and elements: one planned splice into the pretty body, and
-// the controller's document-changed handler reparses and redraws. Rename
-// only moves the caret into a key, so the typing path does the rest.
-- (void)OnJsonAddMember {
-    app_->JsonAddMember();
-    [view_ setNeedsDisplay:YES];
-}
-
-- (void)OnJsonRemoveMember {
-    app_->JsonRemoveMember();
-    [view_ setNeedsDisplay:YES];
-}
-
-- (void)OnJsonAddElement {
-    app_->JsonAddElement();
-    [view_ setNeedsDisplay:YES];
-}
-
-- (void)OnJsonRemoveElement {
-    app_->JsonRemoveElement();
-    [view_ setNeedsDisplay:YES];
-}
-
-- (void)OnJsonRenameKey {
-    app_->JsonRenameKey();
-    [view_ setNeedsDisplay:YES];
-}
-
-- (void)OnJsonFold {
-    app_->JsonFold();
-    [view_ setNeedsDisplay:YES];
-}
+// The JSON member, element and rename handlers left on 2026-11-30 with
+// the JSON menu: the rendered tree is a view, and a .json is edited in the
+// source view, where the shared byte bodies run.
 
 - (void)OnRemoveTableRow {
     app_->RemoveTableRow();

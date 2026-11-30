@@ -62,29 +62,18 @@ struct Context {
     // edited: the writing commands, the markdown formatting, the table
     // edits and the mode switch all stand down.
     bool tableDocument = false;
-    // The document came from a standalone .json file: a pretty-printed,
-    // read-only view the same way a table document is, plus it is the
-    // only document kind the "Open in JSON Editor Online" command acts
-    // on.
+    // The document came from a standalone .json file: a pretty-printed
+    // tree view, read only. Editing a .json happens in the source view
+    // (owner decision, 2026-11-30), and it is the only document kind the
+    // "Open in JSON Editor Online" command acts on.
     bool jsonDocument = false;
     // The source view has replaced the rendered page: the same document,
-    // shown as its bytes. Only the Windows shell has one today; the mac
-    // shell leaves it false.
+    // shown as its bytes. Both shells have one now, and a .json is edited
+    // there.
     bool sourceView = false;
     // The caret sits in a code-like block: a fence, an indented block or
     // a diagram inside a markdown document.
     bool inCode = false;
-    // The caret's JSON context (plan 2026-11-29, slice 6): the innermost
-    // container it is in, and whether a key rename resolves there. A member
-    // command needs an object, an element command needs an array, and a
-    // rename needs an object member, which is the member the handler
-    // clears: the caret anywhere from the key's quotes through the value.
-    bool jsonInObject = false;
-    bool jsonInArray = false;
-    bool jsonRenameTarget = false;
-    // A container the reader can fold sits on the caret's row, so Fold
-    // has a node to act on. A view fact like the fold marks themselves.
-    bool jsonFoldTarget = false;
     bool hasSelection = false;
     bool canUndo = false;
     bool canRedo = false;
@@ -146,13 +135,6 @@ struct Requirements {
     // and the caret is in the grid. The row commands of a markdown table are
     // a different thing and are gated by their TableNeed.
     bool needsCellRecord = false;
-    // Acts inside a .json container of one kind: a member needs an object,
-    // an element needs an array, and a rename needs the caret in key text.
-    // All three also need the .json kind and the mode.
-    bool needsJsonMember = false;
-    bool needsJsonElement = false;
-    bool needsJsonRename = false;
-    bool needsJsonFold = false;
     bool needsSelection = false;
     bool needsQuery = false;
     bool needsUndo = false;

@@ -956,9 +956,14 @@ bool DocumentController::InsertReturn(bool sourceView, bool softBreak) {
 // cannot disagree about which body runs.
 DocumentController::TextRoute DocumentController::RouteForTextInput(
     bool sourceView) const {
+    // A .json document has one editable surface, the source view (owner
+    // decision, 2026-11-30). The rendered tree is a view, so while it is on
+    // screen the answer is no body at all: a keystroke cannot reach a node,
+    // whatever a stale view flag says.
+    if (fileFormat_.isJson) return sourceView ? TextRoute::kSource
+                                              : TextRoute::kNone;
     if (sourceView) return TextRoute::kSource;
     if (fileFormat_.isTable) return TextRoute::kCell;
-    if (fileFormat_.isJson) return TextRoute::kJsonValue;
     return TextRoute::kMarkdown;
 }
 

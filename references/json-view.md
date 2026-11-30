@@ -1,9 +1,10 @@
 # JSON file viewing
 
-A standalone `.json` file opens as a pretty-printed, syntax coloured tree,
-and since plan 2026-11-29 it is editable where it is read: one token or one
-container at a time, each as a byte splice into the same buffer
-(`references/csv-view.md` takes the same stance for CSV).
+A standalone `.json` file opens as a pretty-printed, syntax coloured tree.
+The tree is a view. If the reader chooses to edit the file, the editing
+happens in the source view, where the shared byte editor handles typing,
+deletion and Return (owner decision, 2026-11-30). The tree itself takes no
+caret and no keystroke; its fold marks remain its own affordance.
 
 ## Reading
 
@@ -78,38 +79,37 @@ untouched.
 
 ## Editing
 
-A `.json` document is gated by `commandstate.h`'s `jsonDocument` context
-flag, the same way a CSV is gated by `tableDocument`. It allows the edit
-switch, Save, Undo, Redo, and the commands its kind owns: the scalar token
-edit, the two member commands, the two element commands and the rename. The
-markdown writing commands, the markdown table edits and Replace all stand
-down. There is no second mode, and every write is a splice into the pretty
-body inside the fence.
+A `.json` document is edited in the source view. Entering edit mode puts
+the document there (`DocumentController::EditsInSourceView`, asked by both
+shells); the source view shows the buffer's bytes, fence included, and the
+shared byte editor takes typing, Backspace, Delete and Return through
+`DocumentController::InsertSourceText`, `DeleteSourceText` and
+`InsertReturn`. Nothing in that path escapes, quotes or validates a token:
+the reader repairs the file as text, which is what a JSON repair needs.
 
-- **A scalar.** `jsonedit::Insert` / `DeleteBefore` / `DeleteAfter` replace
-  bytes of one string, number or literal. A string keeps its quotes and its
-  escapes; a number and a literal are validated as typed, so `12a` is
-  refused, and a typed value at the token's first byte retypes it in one
-  splice.
-- **A key.** A key is a token like a value: a caret inside its quotes takes a
-  typed character and a backspace, one undo entry each, and the saved file
-  carries the new name. The two rules that make the scalar safe apply here
-  too: the planned body is re-parsed before it is returned, and a rename that
-  would give two members of one object the same name is refused, because the
-  tree would draw two rows with one path. `JsonRenameKey` starts a rename by
-  emptying the key in one splice, so the new name is typed in one run.
-- **A member or an element.** Added after the last one of the container the
-  caret is in, or the only child of an empty container, which opens onto two
-  lines. The new value starts as `null`; a new member puts the caret in its
-  empty key, so one keystroke names it, and a new element puts the caret on
-  the value, where a typed number or keyword names it. Removal takes the line
-  and the comma that keeps the remaining list valid, and the only child
-  leaves an empty container on one line. `jsonedit::ContainerAt` is the
-  addressing: it walks the tokens and answers the innermost object or array,
-  children before their parent.
-- **Folds.** A fold is a path in `jsontree::ViewState`, so a scalar edit
-  keeps every one of them. A removed member's path is pruned, and a renamed
-  key's path dies with the old name, which leaves the new one open.
+The rendered tree is read only:
+
+- **No caret in a row, no typing into a node.** `RouteForTextInput`
+  answers `kNone` while the tree is the page on screen, so a keystroke or a
+  delete there reaches no body at all. The rule is the controller's, not a
+  shell's, so a stale view flag cannot open a second path.
+- **Leaving the source view leaves edit mode.** The rendered tree and edit
+  mode are mutually exclusive for a `.json`; the Source View toggle in edit
+  mode goes back to the read-only tree.
+- **Folds stay the tree's own.** A press on a disclosure mark is a view
+  act, `DocumentController::ToggleJsonNode`, and it keeps working while
+  reading. There is no Fold command since 2026-11-30: the gutter mark is
+  the only fold affordance, which is what the tree draws anyway.
+
+The markdown writing commands, the markdown table edits and Replace all
+stand down in a `.json`. The mode switch, Save, Undo and Redo are what a
+byte edit needs, and they are the commands a `.json` allows.
+
+The one thing that stays validated is the save: `DocumentController::CanSave`
+runs `jsonedit::Validate` and refuses a body that does not parse (decision
+D4). Every other `jsonedit` planner lost its last caller when the tree
+became read only; they are kept, tested and unreachable, and the plan
+records them by name for the owner to approve deleting.
 
 Two saves are refused, and both answer with the reason the shared controller
 produces:
@@ -141,7 +141,8 @@ thought.
 |------|--------|--------|
 | Parsing, pretty-print, compact | `src/json.*` | none |
 | Fence wrap/unwrap, round-trip on save | `src/documentfile.*` | none |
-| Read-only gate | `commandstate.h`/`.cpp` (`jsonDocument`, `needsJson`) | none |
+| Reading gate | `commandstate.h`/`.cpp` (`jsonDocument`, `needsJson`) | none |
+| Editing | `DocumentController::EditsInSourceView`, `RouteForTextInput`, `InsertSourceText`/`DeleteSourceText`/`InsertReturn` | the view switch (`src/app.cpp`, `src/macos/main_mac.mm`) |
 | Command table row | `src/commands.h` | ribbon entry (`ribbon.xml`, `ribbon.cpp`), mac menu item (`menu_mac.mm`, `main_mac.mm`) |
 | Clipboard write, browser open | `json::ShouldWarnBeforeJsonEditorCopy` | `ClipboardCopy`/`ShellExecuteW` (Windows), `platform::Clipboard`/`platform::OpenExternalUrl` (macOS) |
 

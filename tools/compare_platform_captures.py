@@ -42,9 +42,10 @@ from PIL import Image
 # scroll the same fixture past its header, so the band they draw at the
 # pane's edge is compared instead of taken on trust.
 # csv-edit and json-edit photograph an edit in progress: the same cell with
-# two typed characters in it, and the same tree with one member added and one
-# node still folded. Their counts are asserted by the smoke scripts, so the
-# frame only has to show that the edit is drawn where the reader left it.
+# two typed characters in it, and the same JSON value with two typed
+# characters in the source view (a .json is edited there since 2026-11-30).
+# Their counts are asserted by the smoke scripts, so the frame only has to
+# show that the edit is drawn where the reader left it.
 # The six diagram states open one page each,
 # tests/fixtures/diagram-sequence.md and its three siblings, so the frame
 # below the page's heading holds that one diagram and nothing else. A

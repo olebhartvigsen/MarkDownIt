@@ -344,23 +344,10 @@ NSMenu* BuildMainMenu() {
         AddTopLevel(mainMenu, "Table", tableMenu);
     }
 
-    // JSON. A JSON member is not a table row, so the commands that act on
-    // one get their own section, the twin of the JSON group on the Format
-    // tab (menu review L4, owner decision). Add Member and Add Element
-    // name the container each writes into, the two Remove items name what
-    // they take out, Rename Key starts a rename, and Fold closes or opens
-    // the container on the caret's row.
-    {
-        NSMenu* jsonMenu = BuildSubmenu(
-            "JSON",
-            {{"Add Member", @selector(jsonAddMember:)},
-             {"Add Element", @selector(jsonAddElement:)},
-             {"Remove Member", @selector(jsonRemoveMember:)},
-             {"Remove Element", @selector(jsonRemoveElement:)},
-             {"Rename Key", @selector(jsonRenameKey:)},
-             {"Fold", @selector(jsonFold:)}});
-        AddTopLevel(mainMenu, "JSON", jsonMenu);
-    }
+    // There is no JSON menu since 2026-11-30. The owner made the rendered
+    // tree a view: a .json is edited in the source view, so no command adds,
+    // removes or renames a member, and the fold marks the tree draws are
+    // its own affordance.
 
     // Window. NSApp gets the menu as well, so the system can append
     // the window list the way it does in every app.

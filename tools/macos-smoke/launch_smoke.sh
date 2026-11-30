@@ -256,9 +256,10 @@ if [ -f "$DOC" ] && [ "${SMOKE_QA:-1}" = "1" ]; then
         exit 1
     fi
     # The states of an edit in progress (plan 2026-11-29): csv-edit typed two
-    # characters into a named cell and json-edit added one member. Each
-    # logs the count on either side of its edit, so a state whose edit
-    # stopped happening fails here instead of passing as a quiet frame.
+    # characters into a named cell and json-edit typed two into a value in
+    # the JSON source view (owner decision, 2026-11-30). Each logs the count
+    # on either side of its edit, so a state whose edit stopped happening
+    # fails here instead of passing as a quiet frame.
     CSV_EDIT=""
     for _ in 1 2 3 4 5 6 7 8; do
         CSV_EDIT=$(grep "qa csv-edit:" "$LOG" 2>/dev/null | head -1)
@@ -294,21 +295,22 @@ if [ -f "$DOC" ] && [ "${SMOKE_QA:-1}" = "1" ]; then
         echo "launch smoke FAILED: the json-edit state reported nothing"
         exit 1
     fi
-    EDIT_MEMBERS=$(printf '%s' "$JSON_EDIT" \
-        | sed -n 's/.*members=\([0-9]*\).*/\1/p')
-    if [ "$EDIT_MEMBERS" != "1" ]; then
-        echo "launch smoke FAILED: the json-edit state added no member"
+    EDIT_CHARS_JSON=$(printf '%s' "$JSON_EDIT" \
+        | sed -n 's/.*chars=\([0-9]*\).*/\1/p')
+    if [ "$EDIT_CHARS_JSON" != "2" ]; then
+        echo "launch smoke FAILED: the json-edit state did not type two characters"
         echo "  $JSON_EDIT"
         exit 1
     fi
     BYTES_IN=$(printf '%s' "$JSON_EDIT" | sed -n 's/.*bytes=\([0-9]*\)->.*/\1/p')
     BYTES_OUT=$(printf '%s' "$JSON_EDIT" | sed -n 's/.*bytes=[0-9]*->\([0-9]*\).*/\1/p')
-    if [ -z "$BYTES_IN" ] || [ -z "$BYTES_OUT" ] || [ "$BYTES_OUT" -le "$BYTES_IN" ]; then
-        echo "launch smoke FAILED: the json-edit member is not in the buffer"
+    if [ -z "$BYTES_IN" ] || [ -z "$BYTES_OUT" ] ||
+       [ "$BYTES_OUT" -ne "$((BYTES_IN + 2))" ]; then
+        echo "launch smoke FAILED: the json-edit characters are not in the buffer"
         echo "  $JSON_EDIT"
         exit 1
     fi
-    echo "launch smoke: an edit in progress holds its count (csv $EDIT_CHARS chars, json $EDIT_MEMBERS member)"
+    echo "launch smoke: an edit in progress holds its count (csv $EDIT_CHARS chars, json $EDIT_CHARS_JSON chars)"
 
     # The gutter counts: the source view always numbers its lines, and a
     # CSV table numbers the source lines its rows came from. The walk logs

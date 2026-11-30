@@ -185,12 +185,11 @@ Lessons from the File menu's width marker. They hold for any state shown inside 
   aligned to the button. It must not follow the document caret.
 - The picker accepts keyboard input as well as mouse: arrows size the
   grid, Enter commits, Escape cancels.
-- JSON has its own group at the right of the Format tab, after Table:
-  Add Member, Add Element, Remove Member, Remove Element, Rename Key and
-  Fold, in that order. A JSON member is not a table row, so it does not
-  ride in the Table Tools dropdown, and the mac menu has the matching
-  JSON menu. Fold is the keyboard and button twin of the fold mark the
-  tree draws.
+- There is no JSON group and no mac JSON menu since 2026-11-30. The owner
+  made the rendered JSON tree a view and moved JSON editing to the source
+  view, so the six member, element, rename and Fold commands left both
+  surfaces. The fold mark the tree draws is the only fold affordance, and
+  a .json opens in the source view when the reader enters Edit Mode.
 - Use the button's current screen bounds after a resize or DPI change.
   Keep the picker inside the monitor's work area if there is not enough room.
 - The second tab is labeled Format but its markup identifier is

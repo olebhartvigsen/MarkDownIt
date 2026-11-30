@@ -67,11 +67,6 @@ enum class CommandId : uint8_t {
     // The CSV column commands sit beside them for the same reason.
     CsvAddRow, CsvAddRowAbove, CsvRemoveRow,
     CsvAddColumn, CsvAddColumnLeft, CsvRemoveColumn,
-    // JSON structure: a member or an element is one value in the pretty
-    // body, so these are their own ids too. Rename moves the caret into a
-    // key and changes no text.
-    JsonAddMember, JsonRemoveMember, JsonAddElement, JsonRemoveElement,
-    JsonRenameKey, JsonFold,
     // Office.
     ImportWord, ImportPdf, ExportWord, ExportPdf,
     // App menu.
@@ -329,26 +324,9 @@ inline constexpr CommandSpec kCommands[] = {
      10234, "csvAddColumnLeft:", true, NoWin, NoMac},
     {CommandId::CsvRemoveColumn, "Remove CSV Column", "cmdCsvRemoveColumn",
      10235, "csvRemoveColumn:", true, NoWin, NoMac},
-    // JSON members and elements (plan 2026-11-29, slice 6). Adding starts
-    // the new value as null with the caret in an empty key, so the reader
-    // names it and types the value. Rename clears the key's text in one
-    // splice and leaves the caret between its quotes, so the new name is
-    // typed in one run.
-    {CommandId::JsonAddMember, "Add JSON Member", "cmdJsonAddMember", 10236,
-     "jsonAddMember:", true, NoWin, NoMac},
-    {CommandId::JsonRemoveMember, "Remove JSON Member", "cmdJsonRemoveMember",
-     10237, "jsonRemoveMember:", true, NoWin, NoMac},
-    {CommandId::JsonAddElement, "Add JSON Element", "cmdJsonAddElement", 10238,
-     "jsonAddElement:", true, NoWin, NoMac},
-    {CommandId::JsonRemoveElement, "Remove JSON Element", "cmdJsonRemoveElement",
-     10239, "jsonRemoveElement:", true, NoWin, NoMac},
-    {CommandId::JsonRenameKey, "Rename JSON Key", "cmdJsonRenameKey", 10240,
-     "jsonRenameKey:", true, NoWin, NoMac},
-    // Fold is a view command: it closes or opens the container whose row
-    // the caret is on, and the file on disk never changes. It is the
-    // keyboard, ribbon and menu twin of the fold mark the tree draws.
-    {CommandId::JsonFold, "Fold", "cmdJsonFold", 10241, "jsonFold:", false,
-     NoWin, NoMac},
+    // JSON members and elements had their own ids until 2026-11-30. They
+    // are gone with their ribbon group and mac menu: a .json is edited in
+    // the source view, so no command writes a member or a key.
     {CommandId::AlignLeft, "Align Left", "cmdAlignLeft", 10220, "alignLeft:",
      true, NoWin, NoMac},
     {CommandId::AlignCenter, "Align Center", "cmdAlignCenter", 10221,

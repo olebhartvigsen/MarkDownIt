@@ -51,8 +51,10 @@ TEST(SourceViewTyping, TheRouteIsOneAnswerForEveryDocumentKindAndView) {
 
     DocumentController json;
     json.LoadFile("{\n  \"a\": 1\n}\n", "sample.json");
+    // The rendered tree is a view (owner decision, 2026-11-30): it has no
+    // text body at all, and the source view is where a .json is edited.
     EXPECT_TRUE(json.RouteForTextInput(false) ==
-                DocumentController::TextRoute::kJsonValue);
+                DocumentController::TextRoute::kNone);
     EXPECT_TRUE(json.RouteForTextInput(true) ==
                 DocumentController::TextRoute::kSource);
 }

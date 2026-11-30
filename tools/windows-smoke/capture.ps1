@@ -213,7 +213,8 @@ if (Test-Path $log) {
 }
 
 # The state of an edit in progress (plan 2026-11-29): csv-edit typed two
-# characters into a named cell, and json-edit added one member. Each state
+# characters into a named cell, and json-edit typed two characters into a
+# value in the JSON source view (owner decision, 2026-11-30). Each state
 # logs the count on either side of its edit, so a state whose edit silently
 # stopped happening fails on the numbers instead of passing as a quiet
 # frame.
@@ -242,19 +243,19 @@ if (Test-Path $log) {
         Write-Host "windows smoke FAILED: the json-edit state reported nothing"
         exit 1
     }
-    $editMembers = ([regex]'members=(\d+)').Match($jsonEdit).Groups[1].Value
-    if ($editMembers -ne '1') {
-        Write-Host "windows smoke FAILED: the json-edit state added no member ($jsonEdit)"
+    $editChars = ([regex]'chars=(\d+)').Match($jsonEdit).Groups[1].Value
+    if ($editChars -ne '2') {
+        Write-Host "windows smoke FAILED: the json-edit state did not type two characters ($jsonEdit)"
         exit 1
     }
     $byteSpan = [regex]'bytes=(\d+)->(\d+)'
     $byteMatch = $byteSpan.Match($jsonEdit)
     if (-not $byteMatch.Success -or
-        [int]$byteMatch.Groups[2].Value -le [int]$byteMatch.Groups[1].Value) {
-        Write-Host "windows smoke FAILED: the json-edit member is not in the buffer ($jsonEdit)"
+        [int]$byteMatch.Groups[2].Value -ne ([int]$byteMatch.Groups[1].Value + 2)) {
+        Write-Host "windows smoke FAILED: the json-edit characters are not in the buffer ($jsonEdit)"
         exit 1
     }
-    Write-Host "windows smoke: csv-edit typed $editChars characters ($cellMatch), json-edit added $editMembers member ($byteMatch)"
+    Write-Host "windows smoke: csv-edit typed two characters ($cellMatch), json-edit typed two ($byteMatch)"
 }
 
 # The gutter counts: the source view always numbers its lines, a CSV

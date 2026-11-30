@@ -39,8 +39,6 @@ The enablement shorthand:
   operation.
 - `csv grid`: a CSV table document in edit mode with the caret in the
   grid.
-- `json object`, `json array`, `json key`: a .json document in edit
-  mode with the caret in that container.
 
 ## File
 
@@ -104,7 +102,7 @@ The enablement shorthand:
 | Zoom (window) | none (AppKit) | title bar | Window > Zoom | always | mac-only, justified; not the document zoom |
 | Bring All to Front | none (AppKit) | none | Window > Bring All to Front | always | mac-only, justified |
 
-## Insert, tables and JSON
+## Insert and tables
 
 | Item as seen | Command id | Windows location | mac location | Enablement | Verdict |
 |---|---|---|---|---|---|
@@ -123,16 +121,15 @@ The enablement shorthand:
 | Add CSV Column Right | CsvAddColumn | Edit tab > Table > Table Tools | Table > Add CSV Column Right | csv grid | identical |
 | Add CSV Column Left | CsvAddColumnLeft | Edit tab > Table > Table Tools | Table > Add CSV Column Left | csv grid | identical |
 | Remove CSV Column | CsvRemoveColumn | Edit tab > Table > Table Tools | Table > Remove CSV Column | csv grid | identical |
-| JSON (submenu) | none | no submenu; the five items sit in Table Tools | Table > JSON (submenu) | n/a | different structure; the placement under Table is the same on both ports |
-| Add JSON Member / Add Member | JsonAddMember | Edit tab > Table > Table Tools | Table > JSON > Add Member | json object | same command, different wording; the submenu supplies the word JSON, kept |
-| Remove JSON Member / Remove Member | JsonRemoveMember | Edit tab > Table > Table Tools | Table > JSON > Remove Member | json object | same command, different wording, kept |
-| Add JSON Element / Add Element | JsonAddElement | Edit tab > Table > Table Tools | Table > JSON > Add Element | json array | same command, different wording, kept |
-| Remove JSON Element / Remove Element | JsonRemoveElement | Edit tab > Table > Table Tools | Table > JSON > Remove Element | json array | same command, different wording, kept |
-| Rename JSON Key / Rename Key | JsonRenameKey | Edit tab > Table > Table Tools | Table > JSON > Rename Key | json key (see L3) | same command, different wording, kept |
 | Align Left | AlignLeft | Edit tab > Table > Table Tools | Table > Align Left | in table | identical |
 | Align Centre / Align Center | AlignCenter | Edit tab > Table > Table Tools | Table > Align Center | in table | inconsistent spelling, see F11 |
 | Align Right | AlignRight | Edit tab > Table > Table Tools | Table > Align Right | in table | identical |
 | Delete Table | RemoveTable | Edit tab > Table > Table Tools | Table > Delete Table | in table | identical |
+
+The JSON items this table recorded until 2026-11-30 (Add and Remove Member,
+Add and Remove Element, Rename Key, and the Fold command) are gone from both
+surfaces. The owner made the rendered tree a view and moved JSON editing to
+the source view; see L4 and "Owner decisions, 30 November 2026".
 
 ## Format
 
@@ -277,10 +274,6 @@ caption that follows its own surface, and each is recorded in
   characters; the mac menu has no group label above the item.
 - Bullets and Numbering against Bulleted List and Numbered List. These
   are the words Word's ribbon uses and the words Pages' menus use.
-- Add JSON Member and the other four against Add Member and the other
-  four. The mac items sit under a submenu titled JSON, so repeating the
-  word there would say it twice. Both ports show the same five
-  operations in the same order.
 
 ### Structure, left for the owner
 
@@ -292,18 +285,21 @@ caption that follows its own surface, and each is recorded in
   predates the rename (ribbon-menu-guidelines section 12). Renaming the
   tab is a structure change, not a wording fix, and it would collide
   with the Format group inside it.
-- L3 Rename JSON Key is enabled only while the caret is already inside
-  a key string, because its requirement is `needsJsonKey`. The handler
-  `DocumentController::BeginJsonRename` resolves the member from a
-  caret anywhere in it (`jsonedit::MemberKey`), so the gate is narrower
-  than the command. The item is therefore greyed where a reader would
-  use it. This is a shared gate defect on both surfaces, not a platform
-  difference, and it is not a dead item: the command still acts with
-  the caret in the key. It needs its own command-state change with a
-  test, so it is left here.
-- L4 The JSON commands sit under Table on both ports. A JSON member is
-  not a table row, but both ports agree, so changing it is a structure
-  decision rather than a parity fix.
+- L3 Rename JSON Key was enabled only while the caret was already inside
+  a key string, because its requirement was `needsJsonKey`. The handler
+  `DocumentController::BeginJsonRename` resolved the member from a
+  caret anywhere in it (`jsonedit::MemberKey`), so the gate was narrower
+  than the command. The gate defect was fixed in 3e20fa7, and the command
+  itself was removed on 2026-11-30 with the JSON menu (L4 below): a JSON
+  key is now renamed in the source view, as text. The finding is kept as
+  the record of a fix whose command no longer exists.
+- L4 The JSON commands sat under Table on both ports. A JSON member is
+  not a table row, so JSON was given its own ribbon group and its own mac
+  menu section. **Reversed by the owner on 2026-11-30:** the JSON rendered
+  view stays a view, editing a JSON file takes place in the JSON source
+  view, and the JSON menu is removed. The group, the top-level mac menu
+  and the six commands behind them are gone; see "Owner decisions,
+  30 November 2026".
 
 ### Owner decisions, 30 November 2026
 
@@ -317,18 +313,21 @@ written so the finding and the fix sit side by side.
   gate now reads `DocumentController::JsonRenameTarget`, which calls the
   same `jsonedit::MemberKey` the handler calls, so an object member
   (key text or value) is live and an array value or a caret outside the
-  document is down. Pinned by
-  `CommandState.RenameJsonKeyIsLiveWhereTheRenameResolves` in
-  `tests/commandstate_test.cpp`.
+  document is down. It was pinned by
+  `CommandState.RenameJsonKeyIsLiveWhereTheRenameResolves`, which was
+  removed with the command on 2026-11-30. The command and its gate are
+  now history; a key is renamed in the source view, as text.
 - **L2 (applied in f6168bd):** rename the Windows tab to Format, and
   move the edit/view mode switch into the View group. The identifier
   `cmdTabInsert` stays; no user-visible text may say Edit for a tab that
   formats.
-- **L4 (applied in 6eb3a21, repaired by 4e5ae64):** JSON gets its own
-  ribbon group and its own mac menu section, holding add member, add
-  element, remove, rename key and fold. The commands leave Table on both
-  surfaces. The repair gave the group an unused command id after UICC
-  refused a duplicate Id.
+- **L4 (applied in 6eb3a21, repaired by 4e5ae64, reversed 2026-11-30):**
+  JSON got its own ribbon group and its own mac menu section, holding add
+  member, add element, remove, rename key and fold. The commands left
+  Table on both surfaces. The repair gave the group an unused command id
+  after UICC refused a duplicate Id. **Reversed:** the owner made the
+  rendered JSON view a view and moved JSON editing to the source view,
+  and the JSON group, the JSON menu and the six commands were removed.
 - **F19 (applied in 4664263):** the eight shortcuts anchored in
   `AppWindow::OnKeyDown` (zoom in, zoom out, Actual Size, New, Find,
   Replace, Edit Mode, Outline) move into the command table as normal
@@ -345,7 +344,7 @@ What each answer changed on the surfaces:
 | Answer | Windows | macOS |
 |---|---|---|
 | L2 | the second tab reads Format; the mode toggle leaves its Editing group and joins Home > View (SevenButtons to EightButtons) | nothing |
-| L4 | a JSON group on the Format tab with the five JSON commands and Fold; the JSON menu group leaves the Table Tools dropdown | a JSON menu between Table and Window with the same six items; the JSON submenu leaves Table |
+| L4 | a JSON group on the Format tab with the five JSON commands and Fold; the JSON menu group leaves the Table Tools dropdown. Removed again on 2026-11-30 | a JSON menu between Table and Window with the same six items; the JSON submenu leaves Table. Removed again on 2026-11-30 |
 | F19 | eight branches in OnKeyDown gone, their keys and aliases in the command table | nothing |
 | L3 | Rename JSON Key live at a member, not just in its key | the same, from the shared gate |
 | duplicate gate | nothing | a static gate and its test; no duplicate was left to remove |
@@ -353,10 +352,12 @@ What each answer changed on the surfaces:
 The two commits that move pixels or menu items name the change in their
 own message: L2 moves the ribbon tab caption and two buttons, and L4
 adds a ribbon group and a menu section; neither relaxes capture parity.
-The mac menu walk counts 81 command items after L4 instead of 80,
-because Fold is a new command and the other five moved rather than
-multiplied. The L4 commit message says 82 against 81: that number was
-written before the walk was run, and the walk is the one to trust.
+The mac menu walk counted 81 command items after L4 instead of 80,
+because Fold was a new command and the other five moved rather than
+multiplied. The L4 commit message said 82 against 81: that number was
+written before the walk was run, and the walk is the one to trust. The
+2026-11-30 reversal takes the six items away again; by the same count the
+walk now holds 75, and the next walk is the one to trust.
 
 
 ## The dead list
@@ -373,11 +374,10 @@ nothing. The evidence, surface by surface:
   controller. `canRunAction` answers YES for a selector with no command
   row, which is exactly the AppKit set.
 - No command is permanently disabled. `RequirementsOf` has a row for
-  all 86 ids, and every row is satisfied by some state the app reaches:
+  all 80 ids, and every row is satisfied by some state the app reaches:
   the two imports and the app commands on the welcome screen, the edit
   commands in edit mode, the table commands with the caret in a table,
-  the CSV commands in a CSV document and the JSON commands in a .json
-  document.
+  and the CSV commands in a CSV document.
 - No item duplicates another on its own surface. The only repeated
   selector in the mac bar is the hidden `zoomIn:` item that carries
   Cmd+= as an alias, which is deliberate (zoom guide, keyboard safety).
@@ -385,6 +385,12 @@ nothing. The evidence, surface by surface:
   requires.
 - Every command applies to a document kind the app opens: markdown,
   Mermaid, SVG, CSV and JSON.
+
+Six commands did leave the table on 2026-11-30: JsonAddMember,
+JsonRemoveMember, JsonAddElement, JsonRemoveElement, JsonRenameKey and
+JsonFold. They were not dead; they were removed because the owner made the
+rendered JSON view a view and moved JSON editing to the source view, which
+took away the surfaces that reached them.
 
 The items a future cleanup might mistake for dead are not dead, and
 each has a surface that runs it: Body Text, Heading 4 to 6 and Actual

@@ -285,14 +285,23 @@ public:
     bool PasteCsvText(const std::string& text);
 
     // The document came from a standalone .json file: a pretty-printed
-    // fence shown as a tree, and since plan 2026-11-29 slice 2 edited one
-    // scalar at a time (see references/json-view.md).
+    // fence shown as a tree (see references/json-view.md).
     bool InJsonDocument() const { return fileFormat_.isJson; }
 
-    // One JSON scalar is one token of the buffer. These plan the splice with
-    // jsonedit, record one undo entry and move the caret. They refuse in read
-    // mode, outside a scalar token, and whenever the planned bytes would
-    // leave the body unparsable.
+    // A .json document is edited in the source view, never in the rendered
+    // tree (owner decision, 2026-11-30). The tree stays a view: no caret in
+    // a row, no typing into a node, and the fold marks remain its own
+    // affordance. The mode switch on both shells asks this before it sets
+    // the view, and RouteForTextInput answers kNone while the tree is the
+    // thing on screen, so a stale view flag cannot route a keystroke into a
+    // node either.
+    bool EditsInSourceView() const { return fileFormat_.isJson; }
+
+    // One JSON scalar was one token of the buffer with jsonedit planning
+    // the splice. Since 2026-11-30 no surface reaches these: a .json is
+    // edited in the source view as bytes, and the rendered tree takes no
+    // caret. They stay for the tests and as the record of the token editor,
+    // and the plan lists them for the owner to approve deleting.
     bool InsertJsonValueText(const std::string& typed);
     bool DeleteJsonValueText(bool forward);
 
@@ -311,13 +320,15 @@ public:
     // The source view is a byte editor on both shells: the reader sees the
     // file's bytes and edits them, so no markdown escaping, no CSV field
     // planner and no JSON token planner runs. The rendered view keeps each
-    // kind's own body, which is what makes an edit a field or a token edit
-    // rather than a byte splice.
+    // kind's own body, which is what makes an edit a field edit rather than
+    // a byte splice. A .json has no rendered text body at all: the owner
+    // made the tree a view on 2026-11-30, and editing happens in the source
+    // view.
     enum class TextRoute {
         kCell,       // a CSV field, through InsertTableCellText
-        kJsonValue,  // a JSON scalar, through InsertJsonValueText
         kSource,     // the source view's plain byte edit
         kMarkdown,   // the shell's own markdown body
+        kNone,       // the rendered .json tree: no text body at all
     };
     TextRoute RouteForTextInput(bool sourceView) const;
 

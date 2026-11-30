@@ -59,24 +59,11 @@ bool CsvEditCommand(CommandId id) {
     }
 }
 
-// The commands that act on a .json document in edit mode (plan
-// 2026-11-29, slice 6): add, remove and rename a member, element or key,
-// plus the fold of the row under the caret. They are narrowed by the
-// caret's own container, and the markdown and CSV structure commands
-// stay down there.
-bool JsonStructureCommand(CommandId id) {
-    switch (id) {
-    case CommandId::JsonAddMember:
-    case CommandId::JsonRemoveMember:
-    case CommandId::JsonAddElement:
-    case CommandId::JsonRemoveElement:
-    case CommandId::JsonRenameKey:
-    case CommandId::JsonFold:
-        return true;
-    default:
-        return false;
-    }
-}
+// The commands that act on a .json document in edit mode are the ones a
+// byte edit needs: the mode switch, save, undo and redo. The JSON member,
+// element, rename and fold commands left the table on 2026-11-30, when the
+// owner made the rendered tree a view and moved JSON editing to the source
+// view; the fold marks the tree draws are the tree's own, not a command.
 
 // A row helper keeps the table below one line per command.
 constexpr Requirements Doc(bool editing = false) {
@@ -192,29 +179,6 @@ const Requirements& RequirementsOf(CommandId id) {
     static const Requirements kCsvRecord = [] {
         Requirements r = Doc(true);
         r.needsCellRecord = true;
-        return r;
-    }();
-    // One JSON member, element or key. The kind, the mode and the caret's
-    // container are checked by the three flags in Enabled, so a CSV or a
-    // markdown document can never borrow one of them.
-    static const Requirements kJsonMember = [] {
-        Requirements r = Doc(true);
-        r.needsJsonMember = true;
-        return r;
-    }();
-    static const Requirements kJsonElement = [] {
-        Requirements r = Doc(true);
-        r.needsJsonElement = true;
-        return r;
-    }();
-    static const Requirements kJsonRename = [] {
-        Requirements r = Doc(true);
-        r.needsJsonRename = true;
-        return r;
-    }();
-    static const Requirements kJsonFold = [] {
-        Requirements r = Doc(true);
-        r.needsJsonFold = true;
         return r;
     }();
     // One entry per TableNeed, in declaration order, so the table rows
@@ -371,17 +335,6 @@ const Requirements& RequirementsOf(CommandId id) {
     case CommandId::CsvAddColumnLeft:
     case CommandId::CsvRemoveColumn:
         return kCsvRecord;
-    // JSON members, elements and keys, gated by the caret's container.
-    case CommandId::JsonAddMember:
-    case CommandId::JsonRemoveMember:
-        return kJsonMember;
-    case CommandId::JsonAddElement:
-    case CommandId::JsonRemoveElement:
-        return kJsonElement;
-    case CommandId::JsonRenameKey:
-        return kJsonRename;
-    case CommandId::JsonFold:
-        return kJsonFold;
     case CommandId::AlignLeft:
     case CommandId::AlignCenter:
     case CommandId::AlignRight:
@@ -433,42 +386,15 @@ bool Enabled(CommandId id, const Context& ctx) {
         !(ctx.tableDocument && ctx.editing && ctx.inTable)) {
         return false;
     }
-    // The JSON structure flags read like the CSV record one: the kind, the
-    // mode and the caret's own place. They run before the kind blocks, so a
-    // CSV table can never borrow a JSON member command or the other way.
-    if (req.needsJsonMember &&
-        !(ctx.jsonDocument && ctx.editing && ctx.jsonInObject)) {
-        return false;
-    }
-    if (req.needsJsonElement &&
-        !(ctx.jsonDocument && ctx.editing && ctx.jsonInArray)) {
-        return false;
-    }
-    // The rename gate is the handler's own question: `MemberKey` resolves
-    // the member from a caret anywhere in it, so the item is live there
-    // and down in an array value or outside any container. The old gate
-    // asked for the key's text alone and greyed the item where the
-    // command would have acted (menu review, L3).
-    if (req.needsJsonRename &&
-        !(ctx.jsonDocument && ctx.editing && ctx.jsonRenameTarget)) {
-        return false;
-    }
-    // Fold closes the row the caret is on, so the gate wants a foldable
-    // row there: a leaf, an array's scalar or the prose around a .json
-    // document has nothing to fold.
-    if (req.needsJsonFold &&
-        !(ctx.jsonDocument && ctx.editing && ctx.jsonFoldTarget)) {
-        return false;
-    }
     if (ctx.jsonDocument) {
-        // A .json file is edited one scalar at a time (plan 2026-11-29,
-        // slice 2). Markdown and the table commands stay down, and of the
-        // commands that write the text as a whole only the ones a scalar
+        // A .json file is edited in the source view (owner decision,
+        // 2026-11-30). Markdown and the table commands stay down, and of
+        // the commands that write the text as a whole only the ones a byte
         // edit needs are live.
         if (req.needsMarkdown) return false;
         if (req.table != TableNeed::None) return false;
         if ((req.needsEditing || req.needsWritable) &&
-            !CellDocumentCommand(id) && !JsonStructureCommand(id)) {
+            !CellDocumentCommand(id)) {
             return false;
         }
     }
@@ -557,15 +483,6 @@ Context FromDocument(DocumentController& controller) {
         }
     }
     ctx.inTable = controller.CaretInTable();
-    if (ctx.jsonDocument) {
-        bool inObject = false;
-        bool inArray = false;
-        controller.JsonCaretFacts(&inObject, &inArray, nullptr);
-        ctx.jsonInObject = inObject;
-        ctx.jsonInArray = inArray;
-        ctx.jsonRenameTarget = controller.JsonRenameTarget();
-        ctx.jsonFoldTarget = controller.JsonFoldAtCaret(nullptr);
-    }
     if (ctx.inTable) {
         const TableCapabilities caps = controller.CaretTableCapabilities();
         ctx.tableAddRowBelow = caps.addRowBelow;

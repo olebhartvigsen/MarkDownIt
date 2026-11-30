@@ -407,36 +407,10 @@ void App::CsvRemoveColumn() {
     controller_.RemoveCsvColumn();
 }
 
-// JSON members and elements: one splice into the pretty body, recorded by
-// the controller, and the shared document-changed handler reparses.
-void App::JsonAddMember() {
-    controller_.AddJsonMember();
-}
-
-void App::JsonRemoveMember() {
-    controller_.RemoveJsonMember();
-}
-
-void App::JsonAddElement() {
-    controller_.AddJsonElement();
-}
-
-void App::JsonRemoveElement() {
-    controller_.RemoveJsonElement();
-}
-
-// The caret into the key of the member it is in; typing does the rename.
-void App::JsonFold() {
-    if (!controller_.InJsonDocument()) return;
-    std::string path;
-    if (!controller_.JsonFoldAtCaret(&path)) return;
-    controller_.ToggleJsonNode(path);
-    Reparse();
-}
-
-void App::JsonRenameKey() {
-    controller_.BeginJsonRename();
-}
+// The JSON member, element and rename bodies have no shell caller since
+// 2026-11-30: the rendered tree is a view and a .json is edited in the
+// source view. The controller and jsonedit bodies stay for the tests; the
+// plan records them as unreachable from either surface.
 
 // Adds a column to the left or the right of the caret's column.
 void App::AddTableColumn(bool right) {
@@ -1243,18 +1217,18 @@ void App::InsertText(const std::string& text) {
     if (filtered.empty()) return;
 
     // The shared route decides the body (decision D6). A CSV cell takes the
-    // keystroke through the shared field planner, a JSON scalar through the
-    // shared token planner, and the source view edits the file's own bytes as
-    // typed: no escaping there, because the reader is looking at the file.
+    // keystroke through the shared field planner, and the source view edits
+    // the file's own bytes as typed: no escaping there, because the reader is
+    // looking at the file. A .json tree is a view and answers kNone, so a
+    // keystroke in it is not a text input (owner decision, 2026-11-30).
     switch (controller_.RouteForTextInput(sourceView_)) {
         case DocumentController::TextRoute::kCell:
             controller_.InsertTableCellText(filtered);
             return;
-        case DocumentController::TextRoute::kJsonValue:
-            controller_.InsertJsonValueText(filtered);
-            return;
         case DocumentController::TextRoute::kSource:
             controller_.InsertSourceText(filtered);
+            return;
+        case DocumentController::TextRoute::kNone:
             return;
         case DocumentController::TextRoute::kMarkdown:
             break;
@@ -1293,18 +1267,16 @@ void App::DeleteBackward() {
     pendingRunSuffixBytes_ = 0;
     // The shared route decides the body (decision D6). A CSV cell is edited
     // one field at a time, so a selection that crosses a delimiter is refused
-    // and never deleted across cells; a JSON scalar deletes one character of
-    // its own value, never a quote, a comma or half an escape sequence; and
-    // the source view deletes the file's own bytes.
+    // and never deleted across cells; the source view deletes the file's own
+    // bytes. A .json tree is a view and has no delete body (2026-11-30).
     switch (controller_.RouteForTextInput(sourceView_)) {
         case DocumentController::TextRoute::kCell:
             controller_.DeleteTableCellText(false);
             return;
-        case DocumentController::TextRoute::kJsonValue:
-            controller_.DeleteJsonValueText(false);
-            return;
         case DocumentController::TextRoute::kSource:
             controller_.DeleteSourceText(false);
+            return;
+        case DocumentController::TextRoute::kNone:
             return;
         case DocumentController::TextRoute::kMarkdown:
             break;
@@ -1337,11 +1309,10 @@ void App::DeleteForward() {
         case DocumentController::TextRoute::kCell:
             controller_.DeleteTableCellText(true);
             return;
-        case DocumentController::TextRoute::kJsonValue:
-            controller_.DeleteJsonValueText(true);
-            return;
         case DocumentController::TextRoute::kSource:
             controller_.DeleteSourceText(true);
+            return;
+        case DocumentController::TextRoute::kNone:
             return;
         case DocumentController::TextRoute::kMarkdown:
             break;

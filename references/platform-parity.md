@@ -131,7 +131,30 @@ they are recorded here beside the code they govern.
 | D9 A new JSON member's place | "a new JSON member is placed AFTER THE LAST member, which is what the code does today; record it as decided rather than assumed." | `jsonedit::AddToList`'s append, built in slice 6. Placement is a decision, so a later change to sorted order is a decision to reopen, not a cleanup. |
 | D11 A bare key's saved spelling | "keep what the code does, the file is written as valid JSON with quoted keys." A bare key is accepted on the way in (D10) and canonicalised on the way out. | `json::Parse`'s bare-key tolerance plus the pretty body; a save writes quoted keys on both ports. |
 | D12 A line break in a CSV cell | Paste and the source view remain the only ways in; no Ctrl+Enter and no cell editor. | `DocumentController::InsertReturn` refuses Return; `csvedit::PasteLines` and the source view are the two entry points, both shared. |
-| D13 A JSON value kind picker | Decided against: typing already covers the seven kinds and a picker would add a surface to maintain. | No picker. The add commands write `null` and the caret names the value; a container starts from the source view. |
+| D13 A JSON value kind picker | Decided against: typing already covers the seven kinds and a picker would add a surface to maintain. | No picker. When the add commands existed they wrote `null` and the caret named the value. Both the picker and the add commands are gone since 2026-11-30, when JSON editing moved to the source view. |
+
+## Decision that reverses L4, 2026-11-30
+
+The owner reversed the JSON menu decision in one sentence: "the JSON rendered
+view stays a view; if the reader chooses to edit a JSON file, the editing
+takes place in the JSON SOURCE VIEW, not in the rendered tree. And therefore
+the JSON menu is removed."
+
+The shared answer is one predicate and one route, both in
+`src/documentcontroller.*`:
+
+- `DocumentController::EditsInSourceView` is true for a `.json` kind; both
+  mode switches (`AppWindow::SetEdit`, `mdAppDelegate -OnToggleEditMode`)
+  ask it and put the document in the source view.
+- `DocumentController::RouteForTextInput` answers `kNone` for a `.json`
+  while the rendered tree is on screen, so the tree has no text body at all.
+  `kSource` is the answer in the source view.
+
+The ribbon group and the mac menu are gone, with `JsonAddMember`,
+`JsonRemoveMember`, `JsonAddElement`, `JsonRemoveElement`, `JsonRenameKey`
+and `JsonFold`. The fold marks on the tree are the tree's own click target,
+not a command. There is no standing platform difference left in this area,
+so this section is a decision record, not a ledger row.
 
 The file watch needs no parity row for the new kinds: the policy in
 `src/filewatch_model.h` reads the buffer's dirty flag and not the file kind, so a
@@ -209,12 +232,6 @@ ribbon command needs a row here or a row in the next section.
 | cmdIndent | indentBlock |
 | cmdInsertTable | insertTable |
 | cmdItalic | toggleItalic |
-| cmdJsonAddElement | jsonAddElement |
-| cmdJsonAddMember | jsonAddMember |
-| cmdJsonRemoveElement | jsonRemoveElement |
-| cmdJsonRemoveMember | jsonRemoveMember |
-| cmdJsonFold | jsonFold |
-| cmdJsonRenameKey | jsonRenameKey |
 | cmdLink | toggleLink |
 | cmdLineNumbers | toggleLineNumbers |
 | cmdMark | toggleMark |
@@ -303,7 +320,6 @@ side.
 | Home | Home tab > Documents | View > Home | Each window puts the way back to the recent page where its own chrome expects it. |
 | Quick Access Toolbar | Save, Undo and Redo repeat on the QAT | the toolbar carries its own buttons | The ribbon guideline pairs a QAT with the ribbon; the mac toolbar is the equivalent surface. |
 | Office submenu | four items flat in the File menu | File > Office submenu | The ribbon menu has the room; the mac File menu groups them by source. |
-| JSON commands | the JSON group on the Format tab | the JSON menu | Both ports give the JSON structure commands, plus Fold, their own group and their own menu section, outside Table: a JSON member is not a table row (menu review L4, owner decision). The group and the menu are the same six commands in the same order. |
 
 ## The mac format bar
 

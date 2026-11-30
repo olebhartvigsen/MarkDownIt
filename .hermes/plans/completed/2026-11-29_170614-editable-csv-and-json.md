@@ -18,6 +18,17 @@ both kinds on every change. What has to be built is the small layer that turns
 splice, plus the gates that currently refuse the mode.
 
 **Status (2026-11-29): complete.**
+
+**Superseded in part (2026-11-30).** The owner reversed the JSON half of the
+editing decision: "the JSON rendered view stays a view; if the reader chooses
+to edit a JSON file, the editing takes place in the JSON SOURCE VIEW, not in
+the rendered tree. And therefore the JSON menu is removed." Sections 1.3,
+3.1, 4.2, 4.3 and 4.4 below describe the token editor and its commands as
+they were built. They are history now; the section "Reversal, 2026-11-30" at
+the end of this plan records what replaced them, the commands that were
+removed and the `jsonedit` planners that lost their last caller. The CSV half
+is unaffected.
+
 All seven slices are in `main`. The modules are `src/csvedit.*` (`f53a5b2`)
 and `src/jsonedit.*` (`d0f7f1d`), the controller bodies are
 `InsertTableCellText`, `DeleteTableCellText`, `InsertJsonValueText`,
@@ -569,28 +580,29 @@ lay it out; see the slice 2 note.
 
 ### 4.2 JSON: entering and leaving
 
-- **Enter.** The same toggle, now enabled for a .json document. A click places
-  the caret in the row under the pointer; the row is a `BlockKind::JsonRow` and
-  already carries a source map (`AppendJsonRowMapping` in
-  `src/layout/selection_rects.h`), so a caret inside a value token is a buffer
-  offset.
-- **Leave.** The same toggle. Folding still works in either mode and is not an
-  edit.
-- **Caret behaviour in a row.** Left and right step inside the row's drawn text
-  and stop at its edges (the punctuation of the row is drawn, so a caret can
-  sit next to a comma; a typed character there is refused because it is not
-  inside a value token). Up and down move between rows. A selection is confined
-  to one row in slice 2.
-- **Typing.** `InsertJsonValueText` plans the token edit: replace the value
-  token's bytes with the edited token, escaped per kind. Typing is refused when
-  the caret is not inside a scalar token. A keystroke that makes the body
-  invalid is refused at the keystroke (the planner validates), not accepted and
-  then refused at save; that keeps the "save refused" case for structural damage
-  and for text pasted from outside.
-- **Tab and Shift+Tab.** Move to the next or previous row's start in a .json
-  document, with no indentation (a JSON row has no Markdown meaning).
+> **Superseded 2026-11-30.** The token caret described below was removed from
+> the product: a .json is edited in the source view, and the rendered tree is
+> read only. The text is kept as the record of what was built and tested, not
+> as today's behavior. See "Reversal, 2026-11-30".
+
+- **Enter (as built).** The same toggle, enabled for a .json document. A click
+  placed the caret in the row under the pointer; the row was a
+  `BlockKind::JsonRow` and carried a source map (`AppendJsonRowMapping` in
+  `src/layout/selection_rects.h`), so a caret inside a value token was a
+  buffer offset.
+- **Leave (as built).** The same toggle. Folding worked in either mode and is
+  not an edit.
+- **Caret behaviour in a row (as built).** Left and right stepped inside the
+  row's drawn text and stopped at its edges; up and down moved between rows.
+- **Typing (as built).** `InsertJsonValueText` planned the token edit.
+- **Tab and Shift+Tab (as built).** Moved to the next or previous row's start
+  in a .json document.
 
 ### 4.3 The command state: the fields and the rows
+
+> **Superseded in part, 2026-11-30.** The `jsonEditing`/`jsonValueCaret` fields
+> and the three JSON requirement flags left with the JSON commands. The CSV
+> half below is current.
 
 `commands::Context` gains four fields. They are facts, filled by
 `commands::FromDocument`, not by the shells:
@@ -1226,3 +1238,103 @@ Deliberately left standing:
   proves the route and the bodies on both runners.
 - **Sorted member placement** (D9) is decided against: a new member goes after
   the last one.
+
+---
+
+## Reversal, 2026-11-30: JSON edits in the source view, no JSON menu
+
+**The decision, verbatim:** "the JSON rendered view stays a view; if the
+reader chooses to edit a JSON file, the editing takes place in the JSON
+SOURCE VIEW, not in the rendered tree. And therefore the JSON menu is
+removed."
+
+### What the rule is now
+
+- **The rendered tree is a view.** No caret in a row, no typing into a node,
+  no token planner on the rendered path. The fold marks stay: a press on a
+  disclosure mark is the tree's own affordance
+  (`DocumentController::ToggleJsonNode`), not a command.
+- **Edit Mode on a .json enters the source view.** The decision is shared:
+  `DocumentController::EditsInSourceView()` answers true for the `.json`
+  kind, and both mode switches ask it before they set the view:
+  `AppWindow::SetEdit` (`src/app.cpp`) and `mdAppDelegate
+  -OnToggleEditMode` (`src/macos/main_mac.mm`). Leaving the source view in a
+  `.json` leaves edit mode.
+- **The byte editor is the one that already existed.** Typing, Backspace,
+  Delete and Return go through `RouteForTextInput` -> `kSource` and
+  `InsertSourceText` / `DeleteSourceText` / `InsertReturn`. `kJsonValue` was
+  removed from the route enum, so there is no second JSON body.
+- **The rendered tree refuses text at the shared decision point.**
+  `RouteForTextInput(false)` answers `TextRoute::kNone` for a `.json`, and
+  `TextRoute::kNone` is handled as "no body" in both shells. Pinned by
+  `CommandState.JsonEditModeIsTheSourceViewAndTheTreeTakesNoText` in
+  `tests/commandstate_test.cpp` (23 command-state tests, 476 checks, all
+  green on the portable build).
+- **Save still refuses a body that does not parse** (D4), through
+  `DocumentController::CanSave` and `jsonedit::Validate`.
+
+### Surfaces removed
+
+| Surface | What went |
+|---|---|
+| Windows ribbon | the `cmdGroupJson` group on the Format tab (group id 10061) and its six buttons, the six `<Command>` definitions, and the six `Execute` cases in `src/ribbon.cpp` |
+| mac menu | the top-level `JSON` menu in `src/macos/menu_mac.mm`, the `jsonAddMember:`/`jsonAddElement:`/`jsonRemoveMember:`/`jsonRemoveElement:`/`jsonRenameKey:`/`jsonFold:` selector wrappers and the `OnJson*` methods, and the `App::Json*` helpers in `src/macos/app_mac.cpp` |
+| command table | `JsonAddMember`, `JsonRemoveMember`, `JsonAddElement`, `JsonRemoveElement`, `JsonRenameKey`, `JsonFold`, with ribbon ids 10236 to 10241 freed |
+| command state | the five `RequirementsOf` rows, the four JSON requirement flags, the four `Context` fields, the `Enabled` JSON blocks and `JsonStructureCommand` |
+| tests | `JsonStructureCommandsFollowTheCaretContainer`, `RenameJsonKeyIsLiveWhereTheRenameResolves` (the L3 pin) and `JsonFoldNeedsAFoldableRowAtTheCaret`, replaced by the mode-switch test |
+
+Fold all and expand all never existed as commands; the only Fold was "fold
+the container on the caret's row", which has no caret in a tree that takes
+none, so it went with the rest. The gutter mark remains the fold.
+
+### The jsonedit planners that lost their last caller
+
+Deleting tested code is the owner's decision, so nothing below was deleted.
+`jsonedit::Validate` stays because `CanSave` uses it for D4. Everything else
+lost its last production caller: the only remaining callers are the
+`DocumentController` methods listed, and those methods now have no caller
+outside the tests.
+
+Grep evidence, run from the repo root at this commit
+(`grep -rn "jsonedit::<name>" src --include=*.cpp --include=*.h --include=*.mm`):
+
+| Function | Remaining production caller | That caller's callers |
+|---|---|---|
+| `jsonedit::Insert` | `DocumentController::InsertJsonValueText` | none (declaration only) |
+| `jsonedit::DeleteBefore` | `DocumentController::DeleteJsonValueText` | none |
+| `jsonedit::DeleteAfter` | `DocumentController::DeleteJsonValueText` | none |
+| `jsonedit::ValueTokenAt` | `InsertJsonValueText`, `JsonRenameTarget` | none |
+| `jsonedit::AddMember` | `DocumentController::AddJsonMember` | none |
+| `jsonedit::RemoveMember` | `DocumentController::RemoveJsonMember` | none |
+| `jsonedit::AddElement` | `DocumentController::AddJsonElement` | none |
+| `jsonedit::RemoveElement` | `DocumentController::RemoveJsonElement` | none |
+| `jsonedit::MemberKey` | `BeginJsonRename`, `JsonRenameTarget` | none |
+| `jsonedit::ContainerAt` | `AddJsonMember`, `RemoveJsonMember`, `AddJsonElement`, `RemoveJsonElement`, `JsonCaretFacts` | none |
+| `jsonedit::Validate` | `DocumentController::CanSave` | **live, keep** |
+
+The same grep for the controller bodies (`grep -rn "<name>" src`) returns
+only their declarations and comments for `InsertJsonValueText`,
+`DeleteJsonValueText`, `AddJsonMember`, `RemoveJsonMember`, `AddJsonElement`,
+`RemoveJsonElement`, `BeginJsonRename`, `JsonCaretFacts`, `JsonRenameTarget`
+and `JsonFoldAtCaret`. `tests/jsonedit_test.cpp` still exercises the
+planners (34 tests, 244 checks green on the portable build), which is why
+they are worth keeping until the owner decides.
+
+### Capture consequence
+
+`json-edit` is the one capture that photographed the JSON tree with an edit
+in it. It now photographs the same edit in the source view: the state opens
+`json-tree.json`, enters edit mode (which enters the source view), places the
+caret inside `"Odense"` and types `zz` through `InsertSourceText`. The trace
+line changed from `members=...` to `chars=... rows=... bytes=...`, and both
+smoke scripts (Windows `capture.ps1`, mac `launch_smoke.sh`) now assert two
+typed characters and a two-byte buffer growth. `json-tree` and `json-find`
+are unchanged. No other capture opens a .json.
+
+### Docs updated in the same change
+
+`references/json-view.md` (Editing rewritten), `references/command-states.md`
+(the JSON section rewritten), `references/platform-parity.md` (the six
+command mapping rows and the L4 difference row removed, the reversal recorded
+as a decision), `references/menu-review.md` (the six item rows, the kept
+wording bullet, L3 and L4 rewritten as reversed/removed, the counts adjusted).

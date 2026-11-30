@@ -95,25 +95,24 @@ which is the whole point of marking a page you are reading.
 
 ## The JSON document
 
-A `.json` file is edited one value at a time, like a table cell, and its
-six JSON commands are gated by the caret's own row rather than by the
-file kind alone. They sit in their own group on the Format tab and in
-their own mac menu section (menu review L4), because a JSON member is
-not a table row.
+A `.json` file opens as a pretty-printed tree, and the tree is a view. The
+Edit Mode switch is live for the kind and puts the document in the source
+view; the source view's byte bodies (`InsertSourceText`,
+`DeleteSourceText`, `InsertReturn`) are what the reader edits with. The
+rendered tree itself takes no caret and no keystroke:
+`DocumentController::RouteForTextInput` answers `kNone` while the tree is on
+screen. Leaving the source view in edit mode leaves edit mode.
 
-| Command | Needs | Where the caret must be |
-|---------|-------|--------------------------|
-| Add Member, Remove Member | a `.json` document in edit mode | inside an object |
-| Add Element, Remove Element | a `.json` document in edit mode | inside an array |
-| Rename Key | a `.json` document in edit mode | inside an object member: the key's text or its value, since the handler clears the key from either |
-| Fold | a `.json` document in edit mode | on the row of a container that holds children |
+A `.json` allows Edit Mode, Save (with the D4 refusal of a body that does
+not parse), Undo and Redo, plus the read commands (Find, Copy, the zoom,
+Source View, Print, Open in JSON Editor Online). The markdown commands, the
+markdown table commands and Replace stand down.
 
-The rename row is the one that changed. It used to ask for key text
-alone, while `DocumentController::BeginJsonRename` resolves the member
-from a caret anywhere in it, so the item was greyed where the command
-would have acted. The gate now asks `JsonRenameTarget`, the handler's
-own question. Fold is view state: it closes or opens a row, creates no
-undo entry and writes nothing to disk.
+The JSON member, element, rename and Fold commands were removed on
+2026-11-30 together with the JSON ribbon group and the mac JSON menu: the
+owner made the rendered tree a view and moved JSON editing to the source
+view. A fold is now only the disclosure mark the tree draws, which is view
+state and writes nothing.
 
 ## Why a fence and a diagram file are one case
 

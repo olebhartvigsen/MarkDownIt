@@ -474,9 +474,9 @@ TEST(CommandState, FromDocumentReadsTheController) {
     EXPECT_FALSE(Enabled(commands::CommandId::Bullets, sctx));
 }
 
-// A .json file is read-only like a table document, and
-// OpenInJsonEditor is the one command that needs it.
-TEST(CommandState, AJsonDocumentCarriesOnlyTheScalarEditCommands) {
+// A .json document allows the byte edit commands: the mode switch, save,
+// undo and redo. OpenInJsonEditor is the one command that needs the kind.
+TEST(CommandState, AJsonDocumentCarriesOnlyTheByteEditCommands) {
     using commands::CommandId;
     commands::Context ctx = Reading();
     ctx.jsonDocument = true;
@@ -519,177 +519,35 @@ TEST(CommandState, AJsonDocumentCarriesOnlyTheScalarEditCommands) {
     EXPECT_FALSE(Enabled(CommandId::OpenInJsonEditor, welcome));
 }
 
-// The JSON structure commands (plan 2026-11-29, slice 6) follow the caret's
-// container: a member needs an object, an element needs an array, and a
-// rename needs key text. Each of the three is a fact in the context, so a
-// shell never decides by file kind.
-TEST(CommandState, JsonStructureCommandsFollowTheCaretContainer) {
-    using commands::CommandId;
-    commands::Context editing = Editing();
-    editing.jsonDocument = true;
-
-    // In edit mode but with no container fact, all five stand down.
-    EXPECT_FALSE(Enabled(CommandId::JsonAddMember, editing));
-    EXPECT_FALSE(Enabled(CommandId::JsonRemoveMember, editing));
-    EXPECT_FALSE(Enabled(CommandId::JsonAddElement, editing));
-    EXPECT_FALSE(Enabled(CommandId::JsonRemoveElement, editing));
-    EXPECT_FALSE(Enabled(CommandId::JsonRenameKey, editing));
-
-    // In an object: the two member commands only.
-    editing.jsonInObject = true;
-    EXPECT_TRUE(Enabled(CommandId::JsonAddMember, editing));
-    EXPECT_TRUE(Enabled(CommandId::JsonRemoveMember, editing));
-    EXPECT_FALSE(Enabled(CommandId::JsonAddElement, editing));
-    EXPECT_FALSE(Enabled(CommandId::JsonRemoveElement, editing));
-    EXPECT_FALSE(Enabled(CommandId::JsonRenameKey, editing));
-
-    // In an array: the two element commands only.
-    editing.jsonInObject = false;
-    editing.jsonInArray = true;
-    EXPECT_FALSE(Enabled(CommandId::JsonAddMember, editing));
-    EXPECT_TRUE(Enabled(CommandId::JsonAddElement, editing));
-    EXPECT_TRUE(Enabled(CommandId::JsonRemoveElement, editing));
-    EXPECT_FALSE(Enabled(CommandId::JsonRenameKey, editing));
-
-    // At a member a rename resolves: the rename only. The flag is the
-    // answer `DocumentController::JsonRenameTarget` gives, so its own
-    // test below pins the caret positions behind it.
-    editing.jsonInArray = false;
-    editing.jsonRenameTarget = true;
-    EXPECT_TRUE(Enabled(CommandId::JsonRenameKey, editing));
-    EXPECT_FALSE(Enabled(CommandId::JsonAddMember, editing));
-    EXPECT_FALSE(Enabled(CommandId::JsonAddElement, editing));
-
-    // Read mode stands the five down even with a container fact.
-    commands::Context reading = Reading();
-    reading.jsonDocument = true;
-    reading.jsonInObject = true;
-    reading.jsonInArray = true;
-    reading.jsonRenameTarget = true;
-    EXPECT_FALSE(Enabled(CommandId::JsonAddMember, reading));
-    EXPECT_FALSE(Enabled(CommandId::JsonRemoveMember, reading));
-    EXPECT_FALSE(Enabled(CommandId::JsonAddElement, reading));
-    EXPECT_FALSE(Enabled(CommandId::JsonRemoveElement, reading));
-    EXPECT_FALSE(Enabled(CommandId::JsonRenameKey, reading));
-
-    // A CSV table cannot borrow any of them, and a .json document cannot
-    // borrow the CSV record commands.
-    commands::Context table = Editing();
-    table.tableDocument = true;
-    table.inTable = true;
-    table.jsonInObject = true;
-    table.jsonInArray = true;
-    table.jsonRenameTarget = true;
-    EXPECT_FALSE(Enabled(CommandId::JsonAddMember, table));
-    EXPECT_FALSE(Enabled(CommandId::JsonAddElement, table));
-    EXPECT_FALSE(Enabled(CommandId::JsonRenameKey, table));
-    EXPECT_TRUE(Enabled(CommandId::CsvAddRow, table));
-    EXPECT_FALSE(Enabled(CommandId::CsvAddRow, editing));
-    // The markdown table commands stay down in both kinds.
-    EXPECT_FALSE(Enabled(CommandId::AddRowAbove, editing));
-}
-
-// The Rename JSON Key gate (menu review L3): the item must be live
-// wherever `BeginJsonRename` resolves a member, because that is what the
-// command acts on. The carets below are the ones the handler walks:
-// inside the key, at the value, and beside them a caret the handler
-// refuses, plus a caret outside the document.
-TEST(CommandState, RenameJsonKeyIsLiveWhereTheRenameResolves) {
-    using commands::CommandId;
-
-    // The flag alone is the answer: a member, the .json kind and edit
-    // mode. Without the member fact the item is down, and outside the
-    // document it is down whatever else says otherwise.
-    commands::Context ctx = Editing();
-    ctx.jsonDocument = true;
-    EXPECT_FALSE(Enabled(CommandId::JsonRenameKey, ctx));
-    ctx.jsonRenameTarget = true;
-    EXPECT_TRUE(Enabled(CommandId::JsonRenameKey, ctx));
-    ctx.editing = false;
-    EXPECT_FALSE(Enabled(CommandId::JsonRenameKey, ctx));
-    ctx.editing = true;
-    ctx.jsonDocument = false;
-    EXPECT_FALSE(Enabled(CommandId::JsonRenameKey, ctx));
-
+// The owner's decision of 2026-11-30: a .json document is edited in the
+// source view, and the rendered tree is a view. This is the shared decision
+// point both shells ask: the controller says the kind edits in the source
+// view, and the route refuses a text body while the tree is on screen. The
+// mode switch is pinned here, not by a screenshot.
+TEST(CommandState, JsonEditModeIsTheSourceViewAndTheTreeTakesNoText) {
     DocumentController json;
     json.LoadFile("{\"a\": 1}", "e.json");
+    EXPECT_TRUE(json.EditsInSourceView());
+    // The tree is the page: no caret, no keystroke, no delete.
+    EXPECT_TRUE(json.RouteForTextInput(false) ==
+                DocumentController::TextRoute::kNone);
+    // The source view is the byte editor.
+    EXPECT_TRUE(json.RouteForTextInput(true) ==
+                DocumentController::TextRoute::kSource);
+    // Entering edit mode is entering the source view. A stale view flag
+    // still cannot route a keystroke into a node.
     json.SetEditing(true);
-    const std::string text = json.buffer().Text();
-    const std::uint32_t keyAt =
-        static_cast<std::uint32_t>(text.find("\"a\""));
-    const std::uint32_t valueAt = static_cast<std::uint32_t>(
-        text.find('1', keyAt));
-
-    // Inside the key's text: live.
-    json.selection().Collapse(CaretPos{keyAt + 1});
-    commands::Context inKey = commands::FromDocument(json);
-    EXPECT_TRUE(inKey.jsonRenameTarget);
-    EXPECT_TRUE(Enabled(CommandId::JsonRenameKey, inKey));
-
-    // In the member's value: also live. The handler resolves the member
-    // from a caret anywhere in it, so the old key-only gate greyed the
-    // item where the command would have acted.
-    json.selection().Collapse(CaretPos{valueAt});
-    commands::Context inValue = commands::FromDocument(json);
-    EXPECT_TRUE(inValue.jsonRenameTarget);
-    EXPECT_TRUE(Enabled(CommandId::JsonRenameKey, inValue));
-
-    // In an array's value there is no key to rename, so the item is
-    // down: the same answer `MemberKey` gives.
-    DocumentController array;
-    array.LoadFile("[1, 2]", "e.json");
-    array.SetEditing(true);
-    array.selection().Collapse(
-        CaretPos{static_cast<std::uint32_t>(array.buffer().Text().find('1'))});
-    commands::Context inArray = commands::FromDocument(array);
-    EXPECT_FALSE(inArray.jsonRenameTarget);
-    EXPECT_FALSE(Enabled(CommandId::JsonRenameKey, inArray));
-
-    // Outside the document, before the synthetic fence: down.
-    json.selection().Collapse(CaretPos{0});
-    commands::Context outside = commands::FromDocument(json);
-    EXPECT_FALSE(outside.jsonRenameTarget);
-    EXPECT_FALSE(Enabled(CommandId::JsonRenameKey, outside));
-}
-
-// Fold (menu review L4) closes the container whose row the caret is on,
-// so its gate wants a foldable row there and nothing else will do.
-TEST(CommandState, JsonFoldNeedsAFoldableRowAtTheCaret) {
-    using commands::CommandId;
-    commands::Context ctx = Editing();
-    ctx.jsonDocument = true;
-    EXPECT_FALSE(Enabled(CommandId::JsonFold, ctx));
-    ctx.jsonFoldTarget = true;
-    EXPECT_TRUE(Enabled(CommandId::JsonFold, ctx));
-    ctx.jsonDocument = false;
-    EXPECT_FALSE(Enabled(CommandId::JsonFold, ctx));
-
-    DocumentController json;
-    json.LoadFile("{\"a\": {\"b\": 1}}", "e.json");
-    json.SetEditing(true);
-    const std::string text = json.buffer().Text();
-    const std::uint32_t innerBrace = static_cast<std::uint32_t>(
-        text.find('{', text.find('{') + 1));
-    json.selection().Collapse(CaretPos{innerBrace});
-    const commands::Context onContainer = commands::FromDocument(json);
-    EXPECT_TRUE(onContainer.jsonFoldTarget);
-    EXPECT_TRUE(Enabled(CommandId::JsonFold, onContainer));
-
-    // The row the caret resolves is the inner member, not the root.
-    std::string path;
-    EXPECT_TRUE(json.JsonFoldAtCaret(&path));
-    EXPECT_EQ(path, std::string("/a"));
-
-    // A leaf row has nothing to fold, and neither has prose outside a
-    // container.
-    const std::uint32_t leaf = static_cast<std::uint32_t>(
-        text.find('1', text.find('b')));
-    json.selection().Collapse(CaretPos{leaf});
-    EXPECT_FALSE(commands::FromDocument(json).jsonFoldTarget);
-    EXPECT_FALSE(Enabled(CommandId::JsonFold, commands::FromDocument(json)));
-
-    json.selection().Collapse(CaretPos{0});
-    EXPECT_FALSE(Enabled(CommandId::JsonFold, commands::FromDocument(json)));
+    EXPECT_TRUE(json.EditsInSourceView());
+    EXPECT_TRUE(json.RouteForTextInput(false) ==
+                DocumentController::TextRoute::kNone);
+    EXPECT_TRUE(json.RouteForTextInput(true) ==
+                DocumentController::TextRoute::kSource);
+    // A markdown document is not affected by the rule.
+    DocumentController markdown;
+    markdown.LoadFile("# Title\n", "a.md");
+    EXPECT_FALSE(markdown.EditsInSourceView());
+    EXPECT_TRUE(markdown.RouteForTextInput(false) ==
+                DocumentController::TextRoute::kMarkdown);
 }
 
 // The eight Windows keys that used to be spelled out in
@@ -741,33 +599,9 @@ TEST(CommandState, FromDocumentReadsJsonFileKind) {
     EXPECT_TRUE(jctx.jsonDocument);
     EXPECT_TRUE(Enabled(commands::CommandId::OpenInJsonEditor, jctx));
     EXPECT_FALSE(Enabled(commands::CommandId::Bold, jctx));
-
-    // The caret facts come from the controller's own walk of the body, so a
-    // shell never guesses them: read mode reports none, a caret in the
-    // object reports the object, and a caret in key text reports the key.
-    EXPECT_FALSE(jctx.jsonInObject);
-    json.SetEditing(true);
-    json.selection().Collapse(
-        CaretPos{static_cast<std::uint32_t>(json.buffer().Text().find("\"a\""))});
-    const commands::Context inObject = commands::FromDocument(json);
-    EXPECT_TRUE(inObject.jsonInObject);
-    EXPECT_TRUE(Enabled(commands::CommandId::JsonAddMember, inObject));
-    json.selection().Collapse(CaretPos{
-        static_cast<std::uint32_t>(json.buffer().Text().find("\"a\"")) + 1});
-    const commands::Context inKey = commands::FromDocument(json);
-    EXPECT_TRUE(inKey.jsonRenameTarget);
-    EXPECT_TRUE(Enabled(commands::CommandId::JsonRenameKey, inKey));
-
-    DocumentController array;
-    array.LoadFile("[1, 2]", "e.json");
-    array.SetEditing(true);
-    array.selection().Collapse(
-        CaretPos{static_cast<std::uint32_t>(array.buffer().Text().find("1"))});
-    const commands::Context inArray = commands::FromDocument(array);
-    EXPECT_TRUE(inArray.jsonInArray);
-    EXPECT_FALSE(inArray.jsonInObject);
-    EXPECT_TRUE(Enabled(commands::CommandId::JsonAddElement, inArray));
-    EXPECT_FALSE(Enabled(commands::CommandId::JsonAddMember, inArray));
+    // The mode switch is live on the kind, and save waits for the mode.
+    EXPECT_TRUE(Enabled(commands::CommandId::EditToggle, jctx));
+    EXPECT_FALSE(Enabled(commands::CommandId::Save, jctx));
 }
 
 // The line-number switch is a preference, like the statistics switch: it

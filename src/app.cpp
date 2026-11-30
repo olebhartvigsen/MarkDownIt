@@ -1241,20 +1241,19 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
             // The shared route decides the body (decision D6). A CSV cell
             // deletes through its field planner, never a delimiter and never
             // half of a doubled quote, and Ctrl+Backspace is refused with it:
-            // a word step would run across the delimiters. A JSON scalar
-            // deletes one character of its value, never a quote, a comma or
-            // half an escape sequence. The source view deletes the file's
-            // own bytes, where a word step is still a byte step.
+            // a word step would run across the delimiters. The source view
+            // deletes the file's own bytes, where a word step is still a
+            // byte step. A .json tree is a view and has no delete body.
             const DocumentController::TextRoute route =
                 controller_.RouteForTextInput(source_view_);
             if (route == DocumentController::TextRoute::kCell) {
                 if (!ctrl) controller_.DeleteTableCellText(false);
                 break;
             }
-            if (route == DocumentController::TextRoute::kJsonValue) {
-                if (!ctrl) controller_.DeleteJsonValueText(false);
-                break;
-            }
+            // The rendered .json tree takes no caret and no delete: its
+            // only editable surface is the source view (owner decision,
+            // 2026-11-30).
+            if (route == DocumentController::TextRoute::kNone) break;
             if (route == DocumentController::TextRoute::kSource) {
                 if (ctrl) {
                     editor_.DeleteWordBackward();
@@ -1292,10 +1291,8 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
                 if (!ctrl) controller_.DeleteTableCellText(true);
                 break;
             }
-            if (route == DocumentController::TextRoute::kJsonValue) {
-                if (!ctrl) controller_.DeleteJsonValueText(true);
-                break;
-            }
+            // The forward twin of the tree refusal above.
+            if (route == DocumentController::TextRoute::kNone) break;
             if (route == DocumentController::TextRoute::kSource) {
                 if (ctrl) {
                     editor_.DeleteWordForward();
@@ -1430,8 +1427,13 @@ void AppWindow::ScheduleReparse() {
 }
 
 void AppWindow::ToggleSourceView() {
+    const bool leaving = source_view_;
     source_view_ = !source_view_;
-    // Keep the current edit state; source view does not force edit mode.
+    // The source view does not force edit mode, except in a .json document,
+    // where it is the only editable surface: leaving it there means leaving
+    // edit mode and going back to the read-only tree (owner decision,
+    // 2026-11-30). SetEdit does not touch this flag, so this cannot loop.
+    if (leaving && controller_.EditsInSourceView()) SetEdit(false);
     // Invalidate the ribbon toggle state.
     if (g_pRibbonFramework) {
         g_pRibbonFramework->InvalidateUICommand(IDC_CMD_SOURCE,
@@ -2638,16 +2640,9 @@ void AppWindow::OnImeComposition(LPARAM lp) {
         ImmReleaseContext(hwnd_content_, context);
         return;
     }
-    // A JSON scalar takes the committed string the same way: the planner
-    // escapes it and refuses it when it cannot sit in the token. The marked
-    // text has no token state, so it is not drawn there.
-    if (!source_view_ && controller_.InJsonDocument()) {
-        if (hasResult && !result.empty()) {
-            controller_.InsertJsonValueText(result);
-        }
-        ImmReleaseContext(hwnd_content_, context);
-        return;
-    }
+    // A .json document has no IME body of its own: its only editable
+    // surface is the source view, where a committed string is plain bytes
+    // through the normal composition path (owner decision, 2026-11-30).
 
     if (!ime_composing_) {
         ime_selection_before_ = sel_;
@@ -2777,21 +2772,22 @@ void AppWindow::OnChar(HWND hwnd, wchar_t ch) {
     TypeTypedCharacter(std::string(utf8), /*autoformat=*/true);
 }
 
-// One typed character, by the shared route (decision D6). A CSV field and a
-// JSON scalar go through their own shared planners, the source view edits the
-// file's bytes as typed, and a markdown document keeps its escaping. The
-// route is the controller's, so the two ports cannot disagree about which
-// body runs.
+// One typed character, by the shared route (decision D6). A CSV field goes
+// through its shared field planner, the source view edits the file's bytes
+// as typed, and a markdown document keeps its escaping. A .json document is
+// edited only in the source view; its rendered tree answers kNone, so a
+// keystroke there is not a text input at all (owner decision, 2026-11-30).
+// The route is the controller's, so the two ports cannot disagree about
+// which body runs.
 void AppWindow::TypeTypedCharacter(const std::string& text, bool autoformat) {
     switch (controller_.RouteForTextInput(source_view_)) {
         case DocumentController::TextRoute::kCell:
             controller_.InsertTableCellText(text);
             return;
-        case DocumentController::TextRoute::kJsonValue:
-            controller_.InsertJsonValueText(text);
-            return;
         case DocumentController::TextRoute::kSource:
             controller_.InsertSourceText(text);
+            return;
+        case DocumentController::TextRoute::kNone:
             return;
         case DocumentController::TextRoute::kMarkdown:
             break;
@@ -4376,45 +4372,26 @@ void AppWindow::QAAdvance() {
             UpdateScrollInfo();
         }
         if (isJson) {
-            // One node folded before the edit, so the frame proves the tree
-            // kept its folds across it. The caret sits just inside the root
-            // object's brace: offset 1 would be inside the synthetic fence,
-            // where no container holds the caret and the add would refuse.
-            controller_.SetJsonNodeCollapsed("/service", true);
-            OnReparseTimer();
+            // The edit happens in the source view (owner decision,
+            // 2026-11-30): entering edit mode put the .json here, and the
+            // typed characters are plain bytes into the file. The frame
+            // photographs that view, and the logged growth is the buffer's,
+            // so a state whose edit stopped happening logs a zero delta.
             const std::string& text = buffer_.Text();
-            const size_t open = text.find('{');
-            const uint32_t rootCaret = static_cast<uint32_t>(
-                open == std::string::npos ? 0 : open + 1);
-            // The member count is measured, not written down: a state whose
-            // add stopped happening must log zero and fail the smoke.
-            jsonedit::Container container;
-            size_t membersBefore = 0;
-            if (jsonedit::ContainerAt(text, rootCaret, &container)) {
-                membersBefore = container.children.size();
-            }
+            const size_t at = text.find("\"Odense\"");
+            const uint32_t caret = static_cast<uint32_t>(
+                at == std::string::npos ? 1 : at + 7);
             const size_t bytesBefore = buffer_.Length();
-            sel_.Collapse({rootCaret});
-            size_t membersAfter = membersBefore;
-            if (controller_.AddJsonMember()) {
-                // The new member's key is empty and the caret is in it, so
-                // one token edit names it.
-                controller_.InsertJsonValueText("build");
-                if (jsonedit::ContainerAt(buffer_.Text(),
-                                          sel_.active.offset, &container)) {
-                    membersAfter = container.children.size();
-                }
-            }
+            sel_.Collapse({caret});
+            controller_.InsertSourceText("zz");
             OnReparseTimer();
             UpdateCaretPosition();
             Repaint();
-            const size_t added = membersAfter > membersBefore
-                                     ? membersAfter - membersBefore
-                                     : 0;
             char line[192];
             snprintf(line, sizeof(line),
-                     "qa json-edit: members=%zu rows=%zu bytes=%zu->%zu", added,
-                     doc_.nodes.size(), bytesBefore, buffer_.Length());
+                     "qa json-edit: chars=%zu rows=%zu bytes=%zu->%zu",
+                     buffer_.Length() - bytesBefore, doc_.nodes.size(),
+                     bytesBefore, buffer_.Length());
             QALogLine(line);
         } else {
             // The caret goes to the end of a named cell's text: row 2 (the
@@ -5043,6 +5020,13 @@ void AppWindow::SetEdit(bool on) {
     // edit flag in step, so a family command in read mode is a no-op
     // there too.
     controller_.SetEditing(on);
+    // A .json document is edited in the source view, never in the rendered
+    // tree (owner decision, 2026-11-30). The controller owns the decision;
+    // the view is the shell's, so the switch is made here once. Entering
+    // edit mode is entering the bytes.
+    if (on && controller_.EditsInSourceView() && !source_view_) {
+        ToggleSourceView();
+    }
     // The layout follows the mode: reading draws the blank line next
     // to a list as a thin strip, editing keeps its full line. The next
     // paint re-measures and picks the new height up.
@@ -6093,39 +6077,10 @@ void AppWindow::CsvRemoveColumn() {
     controller_.RemoveCsvColumn();
 }
 
-// JSON members and elements: the controller plans one splice into the pretty
-// body, records it, and the document-changed handler reparses and redraws.
-// Rename only moves the caret into a key, so typing does the rest.
-void AppWindow::JsonAddMember() {
-    controller_.AddJsonMember();
-}
-
-void AppWindow::JsonRemoveMember() {
-    controller_.RemoveJsonMember();
-}
-
-void AppWindow::JsonAddElement() {
-    controller_.AddJsonElement();
-}
-
-void AppWindow::JsonRemoveElement() {
-    controller_.RemoveJsonElement();
-}
-
-void AppWindow::JsonRenameKey() {
-    controller_.BeginJsonRename();
-}
-
-// Fold is the keyboard and ribbon twin of the fold mark: it closes or
-// opens the container on the caret's row, and the page is parsed again
-// so Find and the drawn tree see the same rows. The fold state is view
-// state, so no undo entry and nothing written to disk.
-void AppWindow::JsonFold() {
-    std::string path;
-    if (!controller_.JsonFoldAtCaret(&path)) return;
-    controller_.ToggleJsonNode(path);
-    OnReparseTimer();
-}
+// JSON members and elements have no shell command since 2026-11-30: the
+// rendered tree is a view, and a .json is edited in the source view. The
+// controller bodies and the jsonedit planners behind them are kept for the
+// tests; the plan records them as unreachable from either surface.
 
 bool AppWindow::AddTableColumn(bool right) {
     return controller_.AddTableColumn(right);

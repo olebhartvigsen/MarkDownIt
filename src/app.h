@@ -198,19 +198,10 @@ public:
     // A CSV column added to or removed from every record.
     void CsvAddColumn(bool right);
     void CsvRemoveColumn();
-    // A JSON member or element added to or removed from the container the
-    // caret is in, and the caret put in a key so the reader can rename it
-    // (plan 2026-11-29, slice 6). The controller answers for the kind, the
-    // mode and the caret's container.
-    void JsonAddMember();
-    void JsonRemoveMember();
-    void JsonAddElement();
-    void JsonRemoveElement();
-    void JsonRenameKey();
-    void JsonFold();
-    // One typed character, by the shared route (decision D6): a CSV field and
-    // a JSON scalar go through their shared planners, the source view edits
-    // the file's bytes as typed, and markdown keeps its escaping.
+    // One typed character, by the shared route (decision D6): a CSV field
+    // goes through its shared planner, the source view edits the file's
+    // bytes as typed, and markdown keeps its escaping. A .json tree has no
+    // text body: a .json is edited in the source view (2026-11-30).
     void TypeTypedCharacter(const std::string& text, bool autoformat);
     bool AddTableColumn(bool right = true);
     bool RemoveTableColumn();
