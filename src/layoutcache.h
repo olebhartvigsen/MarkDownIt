@@ -21,7 +21,9 @@ struct BlockLayout {
     float width = 0.0f;
     float height = 0.0f;
     // Where the block's own track begins, when it is not its text's left
-    // edge: a list item's margin. A point left of it is not a caret.
+    // edge: a list item's margin, or a table cell's column edge. A point
+    // left of it is not a caret, and for a cell it is the box's left edge,
+    // so a click in the cell's own padding still belongs to the cell.
     // Negative means "the same as x".
     float trackX = -1.0f;
     uint32_t srcOffset = 0;   // copied from Node; start of rendered content

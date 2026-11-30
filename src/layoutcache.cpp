@@ -622,6 +622,29 @@ bool LayoutCache::OffsetToCaretRectIn(int blockIndex, uint32_t offset,
 
 // --- The nearest line, and the rendered step ---
 
+namespace {
+
+// The box of a table cell record: the column's own edges. The record
+// carries the column's left edge as its track and its text inset as the
+// gap between that edge and the drawn text, so the box is the text span
+// widened by one inset on each side. A record whose filler left the track
+// unset (no column edge to give) stands on its text span alone.
+struct CellBox {
+    float left = 0.0f;
+    float right = 0.0f;
+};
+
+CellBox CellBoxOf(const BlockLayout& cell) {
+    const float inset =
+        cell.trackX >= 0.0f && cell.x > cell.trackX ? cell.x - cell.trackX : 0.0f;
+    CellBox box;
+    box.left = cell.x - inset;
+    box.right = cell.x + cell.width + inset;
+    return box;
+}
+
+}  // namespace
+
 uint32_t LayoutCache::PointToOffsetNearestLine(float x, float y) const {
     int bestBlock = -1;
     uint32_t bestLine = 0;
@@ -677,7 +700,54 @@ uint32_t LayoutCache::PointToOffsetNearestLine(float x, float y) const {
     }
     if (bestBlock < 0) return UINT32_MAX;
 
-    const auto& bl = blocks_[static_cast<size_t>(bestBlock)];
+    int chosen = bestBlock;
+    const auto& found = blocks_[static_cast<size_t>(bestBlock)];
+    if (found.isTableCell) {
+        // The cells of one row share one y band, so the vertical score
+        // above cannot tell the columns apart: a click that missed a
+        // cell's drawn glyphs (its padding, the empty tail of a wide
+        // column) scored the same for every cell in the row and the tie
+        // fell to whichever cell came last in the walk, so a click in the
+        // second or third column edited the first or the last. The column
+        // is the cell box the click's own x sits in.
+        float rowLeft = 0.0f;
+        float rowRight = 0.0f;
+        bool haveRow = false;
+        int nearest = -1;
+        float nearestDistance = 0.0f;
+        for (size_t b = 0; b < blocks_.size(); ++b) {
+            const auto& cell = blocks_[b];
+            if (!cell.isTableCell) continue;
+            // One row: the walk places every cell of a row on its own
+            // top, so a different y is a different row.
+            if (std::fabs(cell.y - found.y) > 0.5f) continue;
+            const CellBox box = CellBoxOf(cell);
+            if (!haveRow) {
+                rowLeft = box.left;
+                rowRight = box.right;
+                haveRow = true;
+            } else {
+                rowLeft = (std::min)(rowLeft, box.left);
+                rowRight = (std::max)(rowRight, box.right);
+            }
+            const float distance = x < box.left ? box.left - x
+                                  : x > box.right ? x - box.right
+                                                  : 0.0f;
+            if (chosen == bestBlock && distance == 0.0f)
+                chosen = static_cast<int>(b);
+            if (nearest < 0 || distance < nearestDistance) {
+                nearest = static_cast<int>(b);
+                nearestDistance = distance;
+            }
+        }
+        // Left of the row's first cell is the line-number gutter or the
+        // page margin, and right of its last cell is past the table: no
+        // cell owns that point, so the hit test answers nothing.
+        if (haveRow && (x < rowLeft || x > rowRight)) return UINT32_MAX;
+        if (chosen == bestBlock && nearest >= 0) chosen = nearest;
+    }
+
+    const auto& bl = blocks_[static_cast<size_t>(chosen)];
     // A point left of the block's own track is the column's margin, not
     // a caret; a table cell owns its whole box, padding included.
     const float track = bl.trackX >= 0.0f ? bl.trackX : bl.x;
@@ -686,9 +756,17 @@ uint32_t LayoutCache::PointToOffsetNearestLine(float x, float y) const {
     float hitX = x;
     if (hitX > bl.x + bl.width) hitX = bl.x + bl.width;
     // The point sits in the middle of the chosen line's band, so the
-    // block's own hit test cannot drift into a neighbouring line.
+    // block's own hit test cannot drift into a neighbouring line. A cell
+    // is entered at the click's own y, clamped to the cell, so a cell
+    // with wrapped lines keeps the line the reader pointed at.
     if (bestHeight <= 0.0f) bestHeight = 1.0f;
-    return PointToOffsetInBlock(bestBlock, hitX, bestTop + bestHeight * 0.5f);
+    const float bandTop = chosen == bestBlock ? bestTop : bl.y;
+    float hitY = bandTop + bestHeight * 0.5f;
+    if (bl.isTableCell) {
+        const float bottom = bl.y + (bl.height > 0.0f ? bl.height : 1.0f);
+        hitY = y < bl.y ? bl.y : (y > bottom ? bottom : y);
+    }
+    return PointToOffsetInBlock(chosen, hitX, hitY);
 }
 
 uint32_t LayoutCache::StepRendered(uint32_t offset, bool left) const {

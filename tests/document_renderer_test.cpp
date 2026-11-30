@@ -15,6 +15,8 @@
 #include "../src/macos/svg_mac.h"
 #include "../src/layout/text_runs.h"
 #include "../src/parser.h"
+#include "../src/csv.h"
+#include "../src/csvdocument.h"
 
 #include <cmath>
 #include <string>
@@ -1562,6 +1564,99 @@ TEST(DocumentRenderer, EmptyTableCellClickKeepsCaretInClickedCell) {
     // Cursor visible: the empty cell has a rect to draw the caret at.
     float rx = 0.0f, ry = 0.0f, rw = 0.0f, rh = 0.0f;
     EXPECT_TRUE(renderer.OffsetToRect(24u, &rx, &ry, &rw, &rh));
+}
+
+// Regression (CSV cell click): a data table's columns are as wide as
+// their widest word, so most of a cell is empty space beside the glyphs.
+// The click is a document point, and a point in a cell's padding must
+// resolve to that cell's own field, not to whichever cell of the row the
+// walk happened to visit first or last. csv::FieldAt is the reader of the
+// field a caret sits in, so the test asks it the same question the edit
+// path asks, and the cases are the ones a reader meets: a click on the
+// glyphs, a click in the padding on either side of them, a row below the
+// first, the header row, the line-number gutter, and past the last
+// column. The same records serve a markdown table, which is checked at
+// the end.
+TEST(DocumentRenderer, CsvClicksResolveTheClickedField) {
+    FakeEngine engine;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(BaseMetrics(), BasePalette());
+    renderer.SetContentWidthMode(3);
+
+    // Row 1 has an empty first field, the case that used to hand the
+    // whole row's clicks to the first column.
+    const std::string csv = "name,age,city\n,30,oslo\nbob,41,rome\n";
+    const Document doc = csvdoc::BuildDocument(csv, "t.csv");
+    renderer.SetSourceText(&csv);
+    renderer.Measure(doc, 900.0f);
+
+    const LaidOutBlock* table = nullptr;
+    for (const LaidOutBlock& block : renderer.blocks()) {
+        if (block.kind == BlockKind::Table) table = &block;
+    }
+    ASSERT_TRUE(table != nullptr);
+    ASSERT_EQ(table->tableLayout.colXs.size(), 4u);
+
+    const float pad = BaseMetrics().cellPadX;
+    float rowTop = table->y;
+    for (size_t r = 0; r < table->tableLayout.rows.size(); ++r) {
+        const float rowH = table->tableLayout.rowHeights[r];
+        const float midY = rowTop + rowH * 0.5f;
+        for (size_t c = 0; c < table->tableLayout.rows[r].size(); ++c) {
+            const TableCell& cell = doc.nodes[0].rows[r].cells[c];
+            const float colX =
+                table->x + table->tableLayout.colXs[c];
+            const float colW = table->tableLayout.colWs[c];
+            // The glyphs, the cell's left padding and its right padding
+            // are one column: every one of them names this field.
+            for (const float x : {colX + pad + 2.0f, colX + 2.0f,
+                                  colX + colW - 2.0f}) {
+                uint32_t offset = 0;
+                ASSERT_TRUE(renderer.PointToOffset(x, midY, &offset));
+                csv::FieldRange field;
+                ASSERT_TRUE(csv::FieldAt(csv, ',', offset, &field));
+                EXPECT_EQ(field.start, cell.srcOffset);
+            }
+        }
+        rowTop += rowH;
+    }
+
+    // The line-number column and the page margin left of the table own
+    // no field, and neither does a point past the last column.
+    const float midHeaderY =
+        table->y + table->tableLayout.rowHeights[0] * 0.5f;
+    EXPECT_FALSE(renderer.PointToOffset(table->x + 2.0f, midHeaderY, nullptr));
+    const float pastRight =
+        table->x + table->tableLayout.colXs[3] + 40.0f;
+    EXPECT_FALSE(renderer.PointToOffset(pastRight, midHeaderY, nullptr));
+
+    // A markdown table shares the cell records, so a click in the padding
+    // of its second or third column names that cell too.
+    const std::string mdSrc = "| a | b | c |\n|---|---|---|\n| 1 | 2 | 3 |\n";
+    Document md;
+    ASSERT_TRUE(ParseMarkdown(mdSrc, md));
+    renderer.SetSourceText(&mdSrc);
+    renderer.Measure(md, 900.0f);
+    const LaidOutBlock* mdTable = nullptr;
+    for (const LaidOutBlock& block : renderer.blocks()) {
+        if (block.kind == BlockKind::Table) mdTable = &block;
+    }
+    ASSERT_TRUE(mdTable != nullptr);
+    const Node& node = md.nodes[mdTable->nodeIndex];
+    ASSERT_EQ(node.rows.size(), 2u);
+    const float mdMidY =
+        mdTable->y + mdTable->tableLayout.rowHeights[0] * 0.5f;
+    for (size_t c = 1; c < 3; ++c) {
+        const float colX = mdTable->x + mdTable->tableLayout.colXs[c];
+        const float colW = mdTable->tableLayout.colWs[c];
+        uint32_t offset = 0;
+        ASSERT_TRUE(renderer.PointToOffset(colX + colW - 2.0f, mdMidY,
+                                           &offset));
+        const TableCell& cell = node.rows[0].cells[c];
+        EXPECT_GE(offset, cell.srcOffset);
+        EXPECT_LE(offset, cell.srcEnd);
+    }
 }
 
 // Regression (blank paragraph click): a blank line between

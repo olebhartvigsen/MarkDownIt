@@ -1769,6 +1769,12 @@ void DocumentRenderer::AppendCaretRecords(const LaidOutBlock& block) {
                     block.x + TableColumnX(block.tableLayout, c);
                 const float innerW = TableColumnW(block.tableLayout, c) -
                     2.0f * metrics_.cellPadX;
+                // The record carries the column's own left edge as its
+                // track, so the hit test knows the cell's box and not just
+                // the span its text covers: a click in the cell's padding
+                // belongs to this column, and a click left of the row's
+                // first column (the line-number gutter, the page margin)
+                // belongs to no cell at all.
                 caretRecords_.push_back(caret::Record(
                     cell.lines, cellX + metrics_.cellPadX,
                     rowTop + metrics_.cellPadY, innerW,
@@ -1776,7 +1782,7 @@ void DocumentRenderer::AppendCaretRecords(const LaidOutBlock& block) {
                     cell.srcCellStart,
                     cell.srcCellEnd > cell.srcCellStart
                         ? cell.srcCellEnd - cell.srcCellStart : 0,
-                    cell.srcCellStart, cell.srcCellEnd, true, cell.align, -1.0f,
+                    cell.srcCellStart, cell.srcCellEnd, true, cell.align, cellX,
                     block.nodeIndex, 0.0f, cell.visToSrc, cell.visToSrcEnd));
             }
             rowTop += rowH;
