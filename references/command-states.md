@@ -36,7 +36,7 @@ The file. Three kinds of document reach the editor.
 
 | Kind | What the buffer holds | What it can take |
 |------|------------------------|------------------|
-| Markdown (.md, .markdown, .mdown, .mkd) | the file | everything, except inside a code block |
+| Markdown (.md, .markdown, .mdown, .mkd) | the file | everything, except inside a code block, and the block commands inside a table cell |
 | Mermaid (.mmd, .mermaid) | the bare source, wrapped in a mermaid fence | text editing, find, the clipboard, save, zoom, no markdown formatting |
 | SVG (.svg) | the bare XML, wrapped in an svg fence | the same as Mermaid |
 | Table (.csv, .tsv, .tab) | the file, parsed into rows | reading, copy, zoom, source view, the filters. No editing, no markdown, no table edits, no Find |
@@ -70,7 +70,7 @@ commands away.
 | Copy | no | with a selection | with a selection | with a selection |
 | Bold, Italic, Strikethrough, Link | no | no | yes | no |
 | Code | no | no | yes | yes, as the block's own toggle |
-| Body Text, Heading 1 to 6, lists, Quote, Indent, Outdent | no | no | yes | no |
+| Body Text, Heading 1 to 6, lists, Quote, Indent, Outdent | no | no | yes, outside a table cell for the block commands | no |
 | Clear Formatting | no | no | with a selection | no |
 | Insert Table | no | no | outside a table | no |
 | Add or remove a row or column, Split Cell, Align, Delete Table | no | no | inside a table, where the operation is valid | no |
@@ -184,7 +184,9 @@ The controls below are the mac bar's, in its order, with the Windows
 ribbon's counterpart named where the shapes differ. "Live" and "greyed"
 are `commands::Enabled`; "pressed" is the mark the control draws.
 "Today" is the state before this audit's fix, "should" is the state the
-rest of this change lands.
+rest of this change lands. The block command rows in a table cell are
+the one place where the answer changed after the audit: the gate landed
+afterwards, so those cells read the rule and not a wish.
 
 | Control | Plain paragraph | Heading | Inside a fenced block | In a markdown table cell |
 |---------|-----------------|---------|------------------------|--------------------------|
@@ -195,19 +197,21 @@ rest of this change lands.
 | Inline code, the `</>` segment (the ribbon's Code toggle) | unpressed, live; a press at a caret inserts a backtick pair. Should stay. | unpressed, live. Should stay. | unpressed, greyed. Should be pressed and live: the control stands for the block the caret is in, and a press leaves it. | unpressed, live; a press at a caret inserts a backtick pair. Should stay. |
 | Link | live. Should stay. | live. Should stay. | greyed. Should stay. | live. Should stay. |
 | Insert Table | live outside a table. Should stay. | live. Should stay. | greyed. Should stay. | greyed, because a table may not hold a table. Should stay. |
-| Bulleted list, numbered list | unpressed, live. Should stay. | unpressed, live. Should stay. | greyed, unpressed. Should stay. | unpressed, live. Should stay. |
-| Quote | unpressed, live. Should stay. | unpressed, live. Should stay. | greyed, unpressed. Should stay. | unpressed, live. Should stay. |
-| Code block | no control of its own: the Code command fences the paragraph when the selection covers whole lines. Should stay. | the same. Should stay. | no control of its own; with a whole line selection it removed the fences, and with a bare caret it put backticks into the code. Should be the `</>` control above, pressed, and a press must leave the block. | the same command is the inline mark there. Should stay. |
+| Bulleted list, numbered list | unpressed, live. Should stay. | unpressed, live. Should stay. | greyed, unpressed. Should stay. | unpressed, greyed. A cell is a field in the row's line, not a paragraph, so there is no line for the list marker to rewrite. |
+| Quote | unpressed, live. Should stay. | unpressed, live. Should stay. | greyed, unpressed. Should stay. | unpressed, greyed. The same rule: a quote marker belongs to a line, and a cell is not one. |
+| Code block | no control of its own: the Code command fences the paragraph when the selection covers whole lines. Should stay. | the same. Should stay. | no control of its own; with a whole line selection it removed the fences, and with a bare caret it put backticks into the code. Should be the `</>` control above, pressed, and a press must leave the block. | the same command is the inline mark there and stays live: a cell cannot give the whole-line selection the fence branch needs. |
 
 Two rows carry a verdict beyond the code block fix:
 
-- The inline mark buttons are right today. Inside a code block they are
-  already greyed, and the audit changes nothing about them.
-- The block commands are live in a markdown table cell, and pressing one
-  rewrites the row's line, which breaks the table. That is a separate
-  gate (the block commands have no meaning in a row) and this change
-  does not close it; the audit records it so the next table slice has
-  the row.
+- The inline mark buttons are right today, in a cell too. They have
+  markdown meaning there and they keep it: bold, italic, strikethrough,
+  code and link all wrap the cell's word and leave the row's pipes where
+  they were.
+- The block commands used to be live in a markdown table cell, and
+  pressing one rewrote the row's line and broke the table. The gate now
+  refuses them there: `Requirements::outsideTableCell` on the heading,
+  list and quote rows, read against `Context::inTable`. The code block
+  needed no new gate, because a cell cannot give it a whole line.
 
 The one control the audit found backwards is the `</>` button, and it
 was backwards in both directions at once: it showed no state while the
@@ -216,6 +220,46 @@ the only control that can take the block away. The Windows keyboard map
 did not even refuse it: Ctrl+` ran `ToggleCode` with no gate, so a bare
 caret inside a fence typed a backtick pair into the code while the
 ribbon greyed the button.
+
+## The block commands in a table cell
+
+A markdown table cell is a field inside the row's source line, not a
+paragraph of its own. A heading, a list marker and a quote marker all
+belong to the start of a line, so a block command has nothing to act on
+in a cell, and running one rewrites the whole row line: the heading
+command joins the row and its separator into one line, and the quote
+command puts `>` in front of the pipes. Both break the table.
+
+The rule is one field on the requirements, `outsideTableCell`, and one
+line in `Enabled`:
+
+```
+if (req.outsideTableCell && ctx.inTable) return false;
+```
+
+The fact is `Context::inTable`, filled by `FromDocument` from
+`DocumentController::CaretInTable`, which asks `IsOffsetInTable` over the
+parsed table. It is the fact the state already had for a cell, so the
+gate needs no new scan of the text. The heading levels, the two lists
+and Quote carry the field; Body Text, Indent and Outdent do not, because
+Body Text is the popup's way back to prose and a cell holds prose, and
+the two indent commands move the line's indentation rather than its
+block marker.
+
+Code is not a block command in a cell. The same command is the inline
+mark there, and it stays live: a selection inside one cell gets a
+backtick pair and the row keeps its pipes. The fenced form is the
+whole-line branch of `ToggleCode`, and a cell cannot give a whole-line
+selection because the line starts on the row's leading pipe, outside the
+cell. The code block is therefore refused already, by the shape of the
+selection rather than by a second gate, and `tests/commandstate_test.cpp`
+keeps that as a guard.
+
+The tests pin one case per command on both surfaces: the ribbon row and
+the mac selector resolve to the same command, and both read the one
+`Enabled`. A controller case puts a real table under the caret so the
+fact comes from the parse, and checks the paragraph above the table (the
+header row's neighbour) and the paragraph below it stay live.
 
 ## A table document and a .json document
 

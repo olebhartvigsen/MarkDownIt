@@ -245,6 +245,13 @@ CSV record and column commands (`CsvAddRow`, `CsvAddRowAbove`,
 `CsvRemoveRow`, `CsvAddColumn`, `CsvAddColumnLeft`, `CsvRemoveColumn`). The
 markdown formatting, the markdown table commands and Replace stay down.
 
+A greyed paragraph command over a cell is not a gap in this rule. Every
+row of the answer has a line in `references/command-states.md`: the
+table-document row says why the kind stands the markdown commands down,
+and the section "The block commands in a table cell" says why a heading,
+a list or a quote has nothing to act on in a cell, a CSV field or a
+markdown table cell alike.
+
 What each operation is in bytes:
 
 - A cell edit rewrites the field the caret is in. Ordinary typing inside a
