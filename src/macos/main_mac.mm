@@ -244,6 +244,11 @@ bool OpenExternalUrl(const std::string& url) {
 // Revalidates every command item in the menu bar against the one command
 // state, so a shortcut never waits for someone to open its menu.
 - (void)refreshCommandMenu:(NSMenu*)menu context:(commands::Context)context;
+// The checkmark an item carries: the shared mark for the mode commands,
+// the caret's format state for the document marks, -1 for an item that
+// is not a mark at all.
+- (NSInteger)markForAction:(SEL)action
+                   context:(const commands::Context&)context;
 // Points every command item at this delegate: the responder chain resolves
 // undo: to the window, whose own undo manager is empty.
 - (void)adoptCommandItems:(NSMenu*)menu;
@@ -2993,17 +2998,32 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 - (void)zoomIn:(id)sender { (void)sender; [self OnZoomIn]; }
 - (void)zoomOut:(id)sender { (void)sender; [self OnZoomOut]; }
 - (void)zoomReset:(id)sender { (void)sender; [self OnZoomReset]; }
-- (void)toggleSourceView:(id)sender { (void)sender; [self OnToggleSourceView]; }
-- (void)toggleOutline:(id)sender { (void)sender; [self OnToggleOutline]; }
+- (void)toggleSourceView:(id)sender {
+    (void)sender;
+    [self OnToggleSourceView];
+    // The menu checkmark and the toolbar follow the switch at once.
+    [self toolbarSync];
+}
+- (void)toggleOutline:(id)sender {
+    (void)sender;
+    [self OnToggleOutline];
+    [self toolbarSync];
+}
 - (void)toggleUsageStatistics:(id)sender {
     (void)sender;
     [self OnToggleUsageStatistics];
+    [self toolbarSync];
 }
 - (void)toggleLineNumbers:(id)sender {
     (void)sender;
     [self OnToggleLineNumbers];
+    [self toolbarSync];
 }
-- (void)toggleWrap:(id)sender { (void)sender; [self OnToggleWrap]; }
+- (void)toggleWrap:(id)sender {
+    (void)sender;
+    [self OnToggleWrap];
+    [self toolbarSync];
+}
 // The appearance. The system is adopted by default; choosing Light or
 // Dark pins the app and survives a restart, and the item is the same
 // two-state toggle the ribbon button offers. System itself is a
@@ -3015,6 +3035,7 @@ static std::string OcrPdfPage(void* data, const std::string& path,
         dark ? theme::ThemeMode::Light : theme::ThemeMode::Dark);
     settings_.Save();
     [self applyThemeMode];
+    [self toolbarSync];
 }
 
 // Pushes the stored mode into AppKit. Nil is the only value that hands
@@ -3106,6 +3127,14 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 - (commands::Context)commandContext {
     commands::Context context = commands::FromDocument(app_->controller());
     context.welcome = app_->WelcomeMode();
+    // The window half of the state marks. Each field is the value the
+    // toggle writes, so a checkmark cannot outlive its switch.
+    context.sourceView = sourceView_;
+    context.wrap = wrap_;
+    context.outlineVisible = outlineVisible_;
+    context.darkMode = platform::AppAppearance() == theme::Appearance::Dark;
+    context.analyticsEnabled = settings_.settings().analyticsEnabled;
+    context.lineNumbers = settings_.settings().documentLineNumbers;
     context.findHasQuery = app_->findBar().model().state().HasQuery();
     // The zoom stops at both ends of its range, and the button that
     // cannot step any further stands down (zoom guide).
@@ -3137,6 +3166,19 @@ static std::string OcrPdfPage(void* data, const std::string& path,
         SEL action = [item action];
         if (!action || [item isSeparatorItem] || [item isHidden]) continue;
         [item setEnabled:[self canRunAction:action context:context]];
+        // The mode marks only. The document marks (bold, a heading) need
+        // the caret's format state, and this runs on every selection
+        // change; GetFormatState here would tax each caret move. The
+        // menu asks for those when it opens, in validateMenuItem.
+        if (const commands::CommandSpec* spec = commands::FindBySelector(
+                [NSStringFromSelector(action) UTF8String])) {
+            const commands::Mark mark = commands::Checked(spec->id, context);
+            if (mark != commands::Mark::None) {
+                [item setState:(mark == commands::Mark::On
+                                    ? NSControlStateValueOn
+                                    : NSControlStateValueOff)];
+            }
+        }
     }
 }
 
@@ -3192,81 +3234,76 @@ static std::string OcrPdfPage(void* data, const std::string& path,
                             : @"Show Tab Bar")];
         return [self canRunAction:action context:context];
     }
-    if (action == @selector(toggleMark:)) {
-        // The marker is one toggle, so the menu shows the state the next
-        // press will change: on when the selection touches a marker
-        // (highlighting spec 4, 6 and 42).
-        [item setState:(app_->SelectionHasMarker() ? NSControlStateValueOn
-                                                   : NSControlStateValueOff)];
-        return [self canRunAction:action context:context];
-    }
-    // The inline format commands show pressed state from the one
-    // shared format state query (family 3): the same answer the
-    // Windows ribbon reads, with the pending typing format folded
-    // into the empty caret case.
-    if (action == @selector(toggleBold:)) {
-        [item setState:(app_->FormatButtonOn("**") ? NSControlStateValueOn
-                                                   : NSControlStateValueOff)];
-        return [self canRunAction:action context:context];
-    }
-    if (action == @selector(toggleItalic:)) {
-        [item setState:(app_->FormatButtonOn("*") ? NSControlStateValueOn
-                                                  : NSControlStateValueOff)];
-        return [self canRunAction:action context:context];
-    }
-    if (action == @selector(toggleStrike:)) {
-        [item setState:(app_->FormatButtonOn("~~") ? NSControlStateValueOn
-                                                   : NSControlStateValueOff)];
-        return [self canRunAction:action context:context];
-    }
-    if (action == @selector(toggleCode:)) {
-        [item setState:(app_->FormatButtonOn("`") ? NSControlStateValueOn
-                                                  : NSControlStateValueOff)];
-        return [self canRunAction:action context:context];
-    }
-    if (action == @selector(toggleTheme:)) {
-        [item setState:(platform::AppAppearance() == theme::Appearance::Dark
-                            ? NSControlStateValueOn
-                            : NSControlStateValueOff)];
-        return [self canRunAction:action context:context];
-    }
-    if (action == @selector(toggleOutline:)) {
-        // The pane is only on offer while the document has headings.
-        [item setState:(outlineVisible_ ? NSControlStateValueOn
-                                        : NSControlStateValueOff)];
-        return [self canRunAction:action context:context];
-    }
-    if (action == @selector(toggleUsageStatistics:)) {
-        // The stored choice is the state the item shows. The settings
-        // window reads the same field when it opens, so the checkbox and
-        // this item cannot disagree.
-        [item setState:(settings_.settings().analyticsEnabled
-                            ? NSControlStateValueOn
-                            : NSControlStateValueOff)];
-        return [self canRunAction:action context:context];
-    }
-    if (action == @selector(toggleLineNumbers:)) {
-        // The stored choice is the state the item shows, and the
-        // settings window checkbox reads the same field.
-        [item setState:(settings_.settings().documentLineNumbers
-                            ? NSControlStateValueOn
-                            : NSControlStateValueOff)];
-        return [self canRunAction:action context:context];
-    }
-    if (action == @selector(editMode:)) {
-        // A checked item shows which mode the document is in.
-        [item setState:(app_->Editing() ? NSControlStateValueOn
-                                        : NSControlStateValueOff)];
-        return [self canRunAction:action context:context];
-    }
-    // Every other command answers from the shared command state
-    // (commandstate.h): the mode, the file kind, the code block the
-    // caret sits in, the selection, the history, the table the caret is
-    // in and the find query. The Windows ribbon reads the same answer,
-    // so a greyed menu item and a greyed button cannot disagree.
+    // Every mark comes from the same two answers the commands themselves
+    // read: the shared window facts (commands::Checked) and the caret's
+    // format state. Source View, Wrap Text and the three stored
+    // preferences were missing here, so their items never showed the
+    // state the window was in.
+    const NSInteger mark = [self markForAction:action context:context];
+    if (mark >= 0) [item setState:(NSControlStateValue)mark];
     return [self canRunAction:action context:context];
 }
 
+// The checkmark for one item. -1 means the command is an action, not a
+// mode, and the item keeps whatever state it had.
+- (NSInteger)markForAction:(SEL)action
+                   context:(const commands::Context&)context {
+    const commands::CommandSpec* spec =
+        commands::FindBySelector([NSStringFromSelector(action) UTF8String]);
+    if (!spec) return -1;
+    const commands::Mark mark = commands::Checked(spec->id, context);
+    if (mark == commands::Mark::On) return NSControlStateValueOn;
+    if (mark == commands::Mark::Off) return NSControlStateValueOff;
+    // The document marks. The format state is the controller's answer,
+    // the same one the Windows ribbon reads for its pressed buttons.
+    if (spec->id == commands::CommandId::Mark) {
+        return app_->SelectionHasMarker() ? NSControlStateValueOn
+                                          : NSControlStateValueOff;
+    }
+    switch (spec->id) {
+    case commands::CommandId::Bold:
+        return app_->FormatButtonOn("**") ? NSControlStateValueOn
+                                          : NSControlStateValueOff;
+    case commands::CommandId::Italic:
+        return app_->FormatButtonOn("*") ? NSControlStateValueOn
+                                         : NSControlStateValueOff;
+    case commands::CommandId::Strike:
+        return app_->FormatButtonOn("~~") ? NSControlStateValueOn
+                                          : NSControlStateValueOff;
+    case commands::CommandId::Code:
+        return app_->FormatButtonOn("`") ? NSControlStateValueOn
+                                         : NSControlStateValueOff;
+    case commands::CommandId::BodyText:
+    case commands::CommandId::Heading1:
+    case commands::CommandId::Heading2:
+    case commands::CommandId::Heading3:
+    case commands::CommandId::Heading4:
+    case commands::CommandId::Heading5:
+    case commands::CommandId::Heading6:
+    case commands::CommandId::Bullets:
+    case commands::CommandId::Numbering:
+    case commands::CommandId::Quote: {
+        const FormatState fs = app_->controller().GetFormatState();
+        bool on = false;
+        switch (spec->id) {
+        case commands::CommandId::BodyText:   on = fs.headingLevel == 0; break;
+        case commands::CommandId::Heading1:   on = fs.headingLevel == 1; break;
+        case commands::CommandId::Heading2:   on = fs.headingLevel == 2; break;
+        case commands::CommandId::Heading3:   on = fs.headingLevel == 3; break;
+        case commands::CommandId::Heading4:   on = fs.headingLevel == 4; break;
+        case commands::CommandId::Heading5:   on = fs.headingLevel == 5; break;
+        case commands::CommandId::Heading6:   on = fs.headingLevel == 6; break;
+        case commands::CommandId::Bullets:    on = fs.inBullets;   break;
+        case commands::CommandId::Numbering:  on = fs.inNumbering; break;
+        case commands::CommandId::Quote:      on = fs.inQuote;     break;
+        default: break;
+        }
+        return on ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+    default:
+        return -1;
+    }
+}
 - (void)addRowAbove:(id)sender { (void)sender; [self OnAddTableRow:NO]; }
 - (void)addRowBelow:(id)sender { (void)sender; [self OnAddTableRow:YES]; }
 - (void)removeRow:(id)sender { (void)sender; [self OnRemoveTableRow]; }
@@ -3294,7 +3331,11 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 - (void)toggleLink:(id)sender { (void)sender; [self OnToggleLink]; }
 - (void)toggleMark:(id)sender { (void)sender; [self OnToggleMark]; }
 - (void)clearFormat:(id)sender { (void)sender; [self OnClearFormat]; }
-- (void)editMode:(id)sender { (void)sender; [self OnToggleEditMode]; }
+- (void)editMode:(id)sender {
+    (void)sender;
+    [self OnToggleEditMode];
+    [self toolbarSync];
+}
 
 // ---------------------------------------------------------------------------
 // The commands
@@ -4196,6 +4237,19 @@ static const commands::CommandSpec* ToolbarCommand(NSString* identifier) {
                     [button setEnabled:commands::Enabled(spec->id, context)
                                           ? YES : NO];
                 }
+            }
+        } else if (identifier &&
+                   [identifier isEqualToString:@"MdOutline"]) {
+            // The pane switch draws the state the pane is in, not the
+            // state the last press asked for.
+            NSButton* button = (NSButton*)[item view];
+            if ([button isKindOfClass:[NSButton class]]) {
+                if (spec) {
+                    [button setEnabled:commands::Enabled(spec->id, context)
+                                          ? YES : NO];
+                }
+                [button setState:(outlineVisible_ ? NSControlStateValueOn
+                                                  : NSControlStateValueOff)];
             }
         } else if (identifier &&
                    [identifier isEqualToString:@"MdHighlight"]) {

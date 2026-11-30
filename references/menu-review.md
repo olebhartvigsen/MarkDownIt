@@ -337,3 +337,69 @@ each has a surface that runs it: Body Text, Heading 4 to 6 and Actual
 Size (mac menu, Windows keys), Import from PDF (mac Office menu),
 Share, Settings, Show Tab Bar and Help (mac only, ledger rows), and the
 width modes (Windows only, ledger rows).
+
+## State marking audit
+
+A second question the owner raised: does every control that stands for a
+mode, a panel, an appearance choice or a setting show the state the app
+is in? The answer is now yes, but it was not. The mac menu marked ten
+items and the Windows ribbon marked six per-command branches, and the
+two lists had drifted from each other and from the switches they
+represent. The marks now come from `commands::Checked` over the one
+`commands::Context` both shells fill, plus the caret's format state for
+the document marks.
+
+"Showed" is the state before this commit. "Marked?" asks whether the
+control carried a visible state at all.
+
+| Toggle | Where | Showed | Should show | What was wrong |
+|---|---|---|---|---|
+| Source View | mac View menu | nothing | on while the page is shown as bytes | The item was missing from `validateMenuItem`; the user's report. Fixed, from `ctx.sourceView`. |
+| Wrap Text | mac View menu | nothing | on while the text wraps | Missing from `validateMenuItem`. Fixed, from `ctx.wrap`. |
+| Edit Mode | mac View menu | checkmark from `app_->Editing()` | on while editing | Right answer, own source. Now `commands::Checked`, one answer with the ribbon. |
+| Outline | mac View menu and toolbar | menu checkmark from `outlineVisible_`, toolbar button had none | on while the pane is up | The menu was right but refreshed only when opened; the toolbar item was a plain symbol button. The menu now reads the shared mark, the toolbar item is a toggle whose state `toolbarSync` sets. |
+| Dark Mode | mac View menu and Windows ribbon | mac checkmark, Windows never pressed | on while the dark appearance is active | The Windows ribbon had no `UI_PKEY_BooleanValue` branch for `IDC_CMD_THEME` and `SetThemeMode` invalidated nothing, so the button looked off in both appearances. Fixed in both places. |
+| Usage statistics | mac View menu, mac settings window, Windows ribbon | both marked, from the stored field | on while the opt-in is on | Right answer, two sources. Now the shared mark; the settings checkbox still reads the same field. |
+| Line numbers | mac View menu, mac settings window, Windows ribbon | both marked, from the stored field | on while the column is on | Same as the statistics switch. |
+| Bold, Italic, Strikethrough, Code | mac Format menu, Windows ribbon | both marked | on while the caret (or the pending typing state) holds the mark | Right answer, own source on each side. Now one `markForAction` path on the mac, the same `FormatState` the ribbon reads. |
+| Highlight | mac Format menu and toolbar, Windows ribbon | both marked | on while the selection touches a marker | Right answer. Unchanged, and the shared `SelectionHasMarker` is the source for all three. |
+| Body Text, Heading 1 to 6 | mac Format > Blocks, Windows ribbon (1 to 3) | mac nothing, Windows pressed for the caret's level | the level the caret is in | The mac blocks menu carried no checkmark at all, so the Blocks submenu could not say where the caret was. Added from `GetFormatState().headingLevel`. |
+| Bulleted List, Numbered List, Quote | mac Format > Blocks, Windows ribbon | mac nothing, Windows pressed | on while the caret is in that block | Same gap as the headings. Added from `FormatState`. |
+| Show Tab Bar | mac View menu | title swaps Show/Hide, no checkmark | the title names the next state | This is the AppKit convention for a window switch, and the item is not a checkmark. Kept, and now recorded below. |
+| Enter Full Screen | mac View menu | title swaps Enter/Exit | the title names the next state | AppKit's own convention. Kept. |
+| Edit Mode (toolbar) | mac toolbar | title swaps Edit/Done | the title says what the press does | The mac way to show a mode in the toolbar. Kept, and it now syncs through the same path. |
+| Set as Default Reader | Windows File menu | label swaps Associate/Unassociate | the label says which way the press goes | The two-state label is the menu idiom in a ribbon menu, which has no checkmark control (`ribbon-menu-guidelines` section 11). Kept. |
+| Reading Width | Windows File menu | checkmark prefix on the active entry | the width in force | A label pass in `src/ribbon.cpp`, unchanged. |
+| Table column filter | drawn in the CSV header | funnel in the link colour while the column filters | on while the column is filtered | Verified: the shared table layout paints it from the `csvfilter::State` that applies the filter, so the mark cannot disagree. No change. |
+| JSON disclosure mark | drawn in the JSON tree gutter | triangle open or folded | the row's fold state | Verified: the shared tree layout paints it from `node.jsonCollapsed`, the same set the click writes. No change. |
+
+Two things the audit turned up beyond the marks:
+
+- The mac window left `Context.sourceView` false even in its source
+  view, with a comment saying only Windows had one. The mac has had a
+  source view since the shared source editor landed, so the field now
+  carries the real flag. That also closes a hit-target gap: the table
+  filter buttons and JSON fold marks are gated by
+  `DocumentHitTargetsLive`, which is false in source view, and the mac
+  click path was not seeing that.
+- `src/macos/main_mac.mm` carries two `@implementation MdAppDelegate`
+  blocks, one from line 325 and one from line 3337. Both define
+  `validateMenuItem` and the command wrappers; the later definition is
+  the one the runtime uses. This is why a state fix applied to the
+  first block alone would look dead. Both blocks now carry the same
+  `validateMenuItem` and `markForAction`, and removing the earlier
+  block is a separate cleanup with its own risk.
+
+## What changed
+
+The 15 wording findings and the 2 shortcut findings were fixed in
+commits 6ed47ea (names) and e5cb3a9 (keys), and the state marks in the
+commit that added this section. The tables above record the
+surfaces as the review found them at 74ea1a8, so a name that no longer
+exists on one port is the finding itself, not today's label.
+
+F18 and F19 stay open, as do L1 to L4. The differences this review
+confirmed as deliberate now have rows in
+`references/platform-parity.md`, section "Deliberate wording and
+shortcut differences", so a later reader does not treat them as
+inconsistencies.

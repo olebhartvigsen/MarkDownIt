@@ -101,7 +101,30 @@ struct Context {
     // working button rather than a lens that can never move.
     bool canZoomIn = true;
     bool canZoomOut = true;
+    // The window facts behind the marks a toggle-shaped command shows:
+    // the state the app is actually in, not what the command would do.
+    // Both shells fill them from the source each toggle writes, so a
+    // pressed button and its menu checkmark cannot disagree.
+    bool wrap = true;
+    bool outlineVisible = false;
+    bool darkMode = false;
+    bool analyticsEnabled = false;
+    bool lineNumbers = false;
 };
+
+// What a toggle-shaped command should show beside its name.
+//
+// None means the command is not a mark: it acts and forgets (Find,
+// Save). On and Off are the two states a checkmark or a pressed ribbon
+// button can draw. The answer comes from the one Context both shells
+// fill, so the ribbon and the menu bar read the same truth.
+enum class Mark : uint8_t { None, Off, On };
+
+// The mark for a command, from the shared window facts. The document
+// marks (bold, a heading level, a list) are not here: they come from the
+// caret's format state, which is the controller's answer, not a window
+// fact.
+Mark Checked(CommandId id, const Context& ctx);
 
 // What a command needs. Every field is a gate the context must satisfy.
 struct Requirements {

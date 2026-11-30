@@ -639,3 +639,72 @@ TEST(CommandState, TheLineNumberSwitchIsAlwaysAvailable) {
     commands::Context editing = Editing();
     EXPECT_TRUE(Enabled(commands::CommandId::LineNumbers, editing));
 }
+
+// The marks a toggle-shaped command shows. Before this test the mac menu
+// set checkmarks for a handful of items and the Windows ribbon had no
+// branch for Dark Mode at all, so three switches could be on with no
+// pressed button anywhere. The answer is commands::Checked over the one
+// Context both shells fill; this pins the mapping and the fact that a
+// mark is a state, not an availability.
+TEST(CommandState, EveryToggleShowsTheStateItIsIn) {
+    using commands::CommandId;
+    using commands::Mark;
+
+    commands::Context ctx = Reading();
+    // The defaults: wrapped, light, statistics and line numbers off, no
+    // pane, no source view.
+    EXPECT_TRUE(ctx.wrap);
+    EXPECT_TRUE(Checked(CommandId::Wrap, ctx) == Mark::On);
+    EXPECT_TRUE(Checked(CommandId::EditToggle, ctx) == Mark::Off);
+    EXPECT_TRUE(Checked(CommandId::SourceView, ctx) == Mark::Off);
+    EXPECT_TRUE(Checked(CommandId::Outline, ctx) == Mark::Off);
+    EXPECT_TRUE(Checked(CommandId::Theme, ctx) == Mark::Off);
+    EXPECT_TRUE(Checked(CommandId::UsageStatistics, ctx) == Mark::Off);
+    EXPECT_TRUE(Checked(CommandId::LineNumbers, ctx) == Mark::Off);
+
+    // Each field moves its own mark and no other.
+    ctx.editing = true;
+    EXPECT_TRUE(Checked(CommandId::EditToggle, ctx) == Mark::On);
+    EXPECT_TRUE(Checked(CommandId::SourceView, ctx) == Mark::Off);
+    ctx.sourceView = true;
+    EXPECT_TRUE(Checked(CommandId::SourceView, ctx) == Mark::On);
+    ctx.wrap = false;
+    EXPECT_TRUE(Checked(CommandId::Wrap, ctx) == Mark::Off);
+    ctx.outlineVisible = true;
+    EXPECT_TRUE(Checked(CommandId::Outline, ctx) == Mark::On);
+    ctx.darkMode = true;
+    EXPECT_TRUE(Checked(CommandId::Theme, ctx) == Mark::On);
+    ctx.analyticsEnabled = true;
+    EXPECT_TRUE(Checked(CommandId::UsageStatistics, ctx) == Mark::On);
+    ctx.lineNumbers = true;
+    EXPECT_TRUE(Checked(CommandId::LineNumbers, ctx) == Mark::On);
+
+    // The document marks are the caret's format state, not a window fact,
+    // so this table answers None for them and the shell asks the
+    // controller instead.
+    EXPECT_TRUE(Checked(CommandId::Bold, ctx) == Mark::None);
+    EXPECT_TRUE(Checked(CommandId::Heading1, ctx) == Mark::None);
+    EXPECT_TRUE(Checked(CommandId::Mark, ctx) == Mark::None);
+    // Actions that act and forget carry no mark.
+    EXPECT_TRUE(Checked(CommandId::Find, ctx) == Mark::None);
+    EXPECT_TRUE(Checked(CommandId::Save, ctx) == Mark::None);
+    EXPECT_TRUE(Checked(CommandId::WidthStandard, ctx) == Mark::None);
+}
+
+// A mark is what the window is, not what the command can do: the reader
+// can leave the outline preferred on a page with no headings, where the
+// pane stands down and the item is greyed while its switch is still on.
+TEST(CommandState, AMarkDoesNotDependOnAvailability) {
+    using commands::CommandId;
+    using commands::Mark;
+
+    commands::Context ctx = Reading();
+    ctx.outlineVisible = true;
+    ctx.hasHeadings = false;
+    EXPECT_FALSE(Enabled(CommandId::Outline, ctx));
+    EXPECT_TRUE(Checked(CommandId::Outline, ctx) == Mark::On);
+
+    ctx.sourceView = true;
+    EXPECT_TRUE(Enabled(CommandId::SourceView, ctx));
+    EXPECT_TRUE(Checked(CommandId::SourceView, ctx) == Mark::On);
+}

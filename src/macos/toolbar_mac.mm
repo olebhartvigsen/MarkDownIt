@@ -167,6 +167,32 @@ static NSString* const kIdOutline = @"MdOutline";
     return item;
 }
 
+// The outline is a panel switch, so its button is a toggle and wears
+// the pressed state while the pane is up, the way the View menu item
+// carries its checkmark. A plain symbol button told the reader nothing.
+- (NSToolbarItem*)outlineItem {
+    NSToolbarItem* item =
+        [[NSToolbarItem alloc] initWithItemIdentifier:kIdOutline];
+    NSImage* image = [NSImage imageWithSystemSymbolName:@"sidebar.left"
+                               accessibilityDescription:@"Outline"];
+    NSButton* button = [[NSButton alloc] initWithFrame:NSZeroRect];
+    [button setButtonType:NSButtonTypeToggle];
+    [button setBezelStyle:NSBezelStyleTexturedRounded];
+    [button setBordered:YES];
+    [button setImagePosition:NSImageOnly];
+    if (image) [button setImage:image];
+    [button setTarget:_host];
+    [button setAction:@selector(toggleOutline:)];
+    [button setToolTip:@"Show or hide the outline"];
+    [button setAccessibilityLabel:@"Outline"];
+    [item setView:button];
+    [item setLabel:@"Outline"];
+    [item setPaletteLabel:@"Outline"];
+    [item setToolTip:@"Show or hide the outline"];
+    [item setAutovalidates:NO];
+    return item;
+}
+
 - (NSToolbarItem*)toolbar:(NSToolbar*)toolbar
         itemForItemIdentifier:(NSToolbarItemIdentifier)itemIdentifier
     willBeInsertedIntoToolbar:(BOOL)flag {
@@ -214,11 +240,7 @@ static NSString* const kIdOutline = @"MdOutline";
         return [self highlightItem];
     }
     if ([itemIdentifier isEqualToString:kIdOutline]) {
-        return [self itemWithIdentifier:kIdOutline
-                                 symbol:@"sidebar.left"
-                                  label:@"Outline"
-                                    tip:@"Show or hide the outline"
-                                 action:@selector(toggleOutline:)];
+        return [self outlineItem];
     }
     if ([itemIdentifier isEqualToString:kIdEditMode]) {
         return [self editModeItem];

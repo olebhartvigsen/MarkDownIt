@@ -108,6 +108,27 @@ the opening backticks sits in the block the same way a caret in the
 middle of the code does. The soft break, the caret placement and the
 command gate all read that one function.
 
+## The mark a toggle shows
+
+Enabled is one question; what a toggle looks like is another. A control
+that stands for a mode (Source View, Wrap Text, Outline, Dark Mode, the
+two stored preferences, Edit Mode) draws its checkmark or its pressed
+state from `commands::Checked` over the same `Context`, so the ribbon
+button and the mac menu item cannot disagree and a stale checkmark is
+not possible once the context is rebuilt. A mark is a state, not an
+availability: the outline switch can be on while its item is greyed,
+because the page has no headings for the pane to list.
+
+`Checked` answers only the window facts. The document marks (bold, the
+caret's heading level, a list, the marker) come from the caret's format
+state, `GetFormatState()` and `SelectionHasMarker()`, the one answer the
+ribbon and the mac format bar already read.
+
+A new toggle therefore needs three things: the field on `Context`, the
+row in `Checked`, and a test in `tests/commandstate_test.cpp` that moves
+the field and watches the mark. The shells fill the field from the value
+the toggle writes, never from a flag of their own.
+
 ## What stays native
 
 A few things are chrome rather than commands, and the shells keep them:
@@ -129,7 +150,9 @@ A few things are chrome rather than commands, and the shells keep them:
 3. Both shells then show the right state without a change: the ribbon
    because it looks the row up by the command number it gets from the
    framework, the mac because the menu bar, the toolbar and the format
-   bar all ask the same context.
+   bar all ask the same context. A toggle also needs its row in
+   `commands::Checked` and its field on `Context` (see "The mark a
+   toggle shows").
 4. Run `python3 tools/check_command_coverage.py`. It cross-checks the
    ribbon command numbers against `ribbon.xml`, and it fails when a shell
    grows a list of its own again.

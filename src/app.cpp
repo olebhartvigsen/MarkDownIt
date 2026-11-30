@@ -5113,6 +5113,11 @@ commands::Context AppWindow::CommandContext() {
     ctx.findHasQuery = find_bar_.state().HasQuery();
     ctx.canZoomIn = CanZoomIn();
     ctx.canZoomOut = CanZoomOut();
+    ctx.wrap = renderer_.Wrap();
+    ctx.outlineVisible = IsOutlineVisible();
+    ctx.darkMode = appearance_ == theme::Appearance::Dark;
+    ctx.analyticsEnabled = settings_.analyticsEnabled;
+    ctx.lineNumbers = settings_.documentLineNumbers;
     return ctx;
 }
 
@@ -6631,6 +6636,12 @@ void AppWindow::SetThemeMode(theme::ThemeMode mode) {
     // never sets the dirty flag or adds an undo entry.
     settings_.themeMode = static_cast<int>(theme_mode_);
     SaveSettings(settings_);
+    // The ribbon's Dark Mode button draws its pressed state from the
+    // appearance this call just resolved; without the invalidation the
+    // button kept the state it was built with.
+    if (g_pRibbonFramework)
+        g_pRibbonFramework->InvalidateUICommand(IDC_CMD_THEME,
+            UI_INVALIDATIONS_PROPERTY, &UI_PKEY_BooleanValue);
     // The process-wide frame mode has to move before the window repaints,
     // or the ribbon's parent still erases with the old brush.
     ApplyPreferredAppMode(theme_mode_);

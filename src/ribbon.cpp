@@ -394,77 +394,26 @@ STDMETHODIMP CRibbonCommandHandler::UpdateProperty(
     UNREFERENCED_PARAMETER(ppropvarCurrentValue);
     diag::TraceFmt("UpdateProperty enter cmd=%u", nCmdID);
 
-    // The Ribbon framework queries the initial toggle state of the
-    // Wrap ToggleButton via UI_PKEY_BooleanValue. Return the renderer's
-    // current wrap state (true by default).
-    if (nCmdID == IDC_CMD_WRAP && ppropvarNewValue)
+    // Toggle buttons that stand for a mode: the pressed state comes from
+    // commands::Checked over the same context the enabled state reads.
+    // One branch for all of them, so a new toggle cannot be added to the
+    // markup and forgotten here (the Dark Mode button was, and stayed
+    // unpressed in both appearances).
+    if (ppropvarNewValue && IsEqualPropertyKey(key, UI_PKEY_BooleanValue))
     {
-        if (IsEqualPropertyKey(key, UI_PKEY_BooleanValue))
+        const commands::CommandSpec* spec =
+            commands::FindByRibbonId(nCmdID);
+        if (spec && m_pApp)
         {
-            diag::TraceFmt("UpdateProperty wrap bool");
-            ppropvarNewValue->vt = VT_BOOL;
-            ppropvarNewValue->boolVal =
-                (m_pApp && m_pApp->IsWrapEnabled()) ? VARIANT_TRUE : VARIANT_FALSE;
-            return S_OK;
-        }
-    }
-
-    if (nCmdID == IDC_CMD_OUTLINE && ppropvarNewValue)
-    {
-        if (IsEqualPropertyKey(key, UI_PKEY_BooleanValue))
-        {
-            ppropvarNewValue->vt = VT_BOOL;
-            ppropvarNewValue->boolVal =
-                (m_pApp && m_pApp->IsOutlineVisible()) ? VARIANT_TRUE : VARIANT_FALSE;
-            return S_OK;
-        }
-    }
-
-    if (nCmdID == IDC_CMD_USAGE_STATS && ppropvarNewValue)
-    {
-        if (IsEqualPropertyKey(key, UI_PKEY_BooleanValue))
-        {
-            ppropvarNewValue->vt = VT_BOOL;
-            ppropvarNewValue->boolVal =
-                (m_pApp && m_pApp->AnalyticsEnabled()) ? VARIANT_TRUE
-                                                       : VARIANT_FALSE;
-            return S_OK;
-        }
-    }
-
-    if (nCmdID == IDC_CMD_LINE_NUMBERS && ppropvarNewValue)
-    {
-        if (IsEqualPropertyKey(key, UI_PKEY_BooleanValue))
-        {
-            ppropvarNewValue->vt = VT_BOOL;
-            ppropvarNewValue->boolVal =
-                (m_pApp && m_pApp->DocumentLineNumbers()) ? VARIANT_TRUE
-                                                          : VARIANT_FALSE;
-            return S_OK;
-        }
-    }
-
-    if (nCmdID == IDC_CMD_EDIT && ppropvarNewValue)
-    {
-        if (IsEqualPropertyKey(key, UI_PKEY_BooleanValue))
-        {
-            diag::TraceFmt("UpdateProperty edit bool");
-            ppropvarNewValue->vt = VT_BOOL;
-            ppropvarNewValue->boolVal =
-                (m_pApp && m_pApp->IsEditing()) ? VARIANT_TRUE : VARIANT_FALSE;
-            return S_OK;
-        }
-    }
-
-    if (nCmdID == IDC_CMD_SOURCE && ppropvarNewValue)
-    {
-        if (IsEqualPropertyKey(key, UI_PKEY_BooleanValue))
-        {
-            diag::TraceFmt("UpdateProperty source bool");
-            ppropvarNewValue->vt = VT_BOOL;
-            ppropvarNewValue->boolVal =
-                (m_pApp && m_pApp->IsSourceView()) ? VARIANT_TRUE : VARIANT_FALSE;
-            return S_OK;
+            const commands::Mark mark =
+                commands::Checked(spec->id, m_pApp->CommandContext());
+            if (mark != commands::Mark::None)
+            {
+                ppropvarNewValue->vt = VT_BOOL;
+                ppropvarNewValue->boolVal =
+                    mark == commands::Mark::On ? VARIANT_TRUE : VARIANT_FALSE;
+                return S_OK;
+            }
         }
     }
 

@@ -389,6 +389,27 @@ const Requirements& RequirementsOf(CommandId id) {
     return kUnknown;
 }
 
+Mark Checked(CommandId id, const Context& ctx) {
+    switch (id) {
+    case CommandId::EditToggle:
+        return ctx.editing ? Mark::On : Mark::Off;
+    case CommandId::SourceView:
+        return ctx.sourceView ? Mark::On : Mark::Off;
+    case CommandId::Wrap:
+        return ctx.wrap ? Mark::On : Mark::Off;
+    case CommandId::Outline:
+        return ctx.outlineVisible ? Mark::On : Mark::Off;
+    case CommandId::Theme:
+        return ctx.darkMode ? Mark::On : Mark::Off;
+    case CommandId::UsageStatistics:
+        return ctx.analyticsEnabled ? Mark::On : Mark::Off;
+    case CommandId::LineNumbers:
+        return ctx.lineNumbers ? Mark::On : Mark::Off;
+    default:
+        return Mark::None;
+    }
+}
+
 bool Enabled(CommandId id, const Context& ctx) {
     const Requirements& req = RequirementsOf(id);
     if (!req.known) return false;
