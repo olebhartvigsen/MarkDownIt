@@ -1233,6 +1233,16 @@ void DocumentController::JsonCaretFacts(bool* inObject, bool* inArray,
     }
 }
 
+// A rename starts at the member that holds the caret, not only in the
+// key's own text: `MemberKey` walks the member's key through its value,
+// so this is the same question `BeginJsonRename` asks before it acts.
+bool DocumentController::JsonRenameTarget() const {
+    if (!fileFormat_.isJson || !editing_) return false;
+    if (!sel_.Empty()) return false;
+    json::Token key;
+    return jsonedit::MemberKey(buffer_.Text(), sel_.active.offset, &key);
+}
+
 void DocumentController::PruneJsonFolds() {
     if (jsonView_.Empty()) return;
     const jsontree::Tree tree = jsontree::Scan(buffer_.Text());

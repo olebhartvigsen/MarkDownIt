@@ -305,6 +305,39 @@ caption that follows its own surface, and each is recorded in
   not a table row, but both ports agree, so changing it is a structure
   decision rather than a parity fix.
 
+### Owner decisions, 30 November 2026
+
+The owner answered five of the findings above. Each answer is a
+decision, applied in its own commit, and the row it answers is kept as
+written so the finding and the fix sit side by side.
+
+- **L3 (fixed):** the Rename JSON Key gate was a bug, not a
+  preference. The command must be enabled whenever a rename resolves at
+  the caret, because that is the question `BeginJsonRename` asks. The
+  gate now reads `DocumentController::JsonRenameTarget`, which calls the
+  same `jsonedit::MemberKey` the handler calls, so an object member
+  (key text or value) is live and an array value or a caret outside the
+  document is down. Pinned by
+  `CommandState.RenameJsonKeyIsLiveWhereTheRenameResolves` in
+  `tests/commandstate_test.cpp`.
+- **L2 (decided):** rename the Windows tab to Format, and move the
+  edit/view mode switch into the View group. The identifier
+  `cmdTabInsert` stays; no user-visible text may say Edit for a tab that
+  formats.
+- **L4 (decided):** JSON gets its own ribbon group and its own mac menu
+  section, holding add member, add element, remove, rename key and fold.
+  The commands leave Table on both surfaces.
+- **F19 (decided):** the eight shortcuts anchored in
+  `AppWindow::OnKeyDown` (zoom in, zoom out, Actual Size, New, Find,
+  Replace, Edit Mode, Outline) move into the command table as normal
+  shortcuts, with the `NoWin` markers replaced by the real keys and the
+  hardcoded branches removed in their own commit.
+- **The duplicate `@implementation` hazard (decided):** clean up the
+  remaining duplicate definitions in the mac sources and add a static
+  gate that fails when one `@implementation` name appears twice in a
+  file, with its own checker test.
+
+
 ## The dead list
 
 Nothing on either surface meets the dead test, and this review removes

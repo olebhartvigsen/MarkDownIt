@@ -75,12 +75,13 @@ struct Context {
     // a diagram inside a markdown document.
     bool inCode = false;
     // The caret's JSON context (plan 2026-11-29, slice 6): the innermost
-    // container it is in, and whether it is inside a key's text. A member
+    // container it is in, and whether a key rename resolves there. A member
     // command needs an object, an element command needs an array, and a
-    // rename needs key text.
+    // rename needs an object member, which is the member the handler
+    // clears: the caret anywhere from the key's quotes through the value.
     bool jsonInObject = false;
     bool jsonInArray = false;
-    bool jsonInKey = false;
+    bool jsonRenameTarget = false;
     bool hasSelection = false;
     bool canUndo = false;
     bool canRedo = false;
@@ -147,7 +148,7 @@ struct Requirements {
     // All three also need the .json kind and the mode.
     bool needsJsonMember = false;
     bool needsJsonElement = false;
-    bool needsJsonKey = false;
+    bool needsJsonRename = false;
     bool needsSelection = false;
     bool needsQuery = false;
     bool needsUndo = false;

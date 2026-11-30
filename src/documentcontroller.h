@@ -350,6 +350,14 @@ public:
     // one walk, and all three are false for anything but a .json document.
     void JsonCaretFacts(bool* inObject, bool* inArray, bool* inKey) const;
 
+    // Whether a rename resolves at the caret. The answer is the one the
+    // command itself acts on: the caret anywhere in an object member,
+    // from the key's first quote through the value, with nothing
+    // selected, is a member whose key `BeginJsonRename` clears. Asking
+    // the same question the handler asks keeps the gate from greying
+    // the item where the command would work (menu review, L3).
+    bool JsonRenameTarget() const;
+
     // Whether the document may be written, and the reason when it may not:
     // a .json whose fence body no longer parses is refused with the parser's
     // own error, line and column included (decision D4). Every other kind

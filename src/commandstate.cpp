@@ -205,9 +205,9 @@ const Requirements& RequirementsOf(CommandId id) {
         r.needsJsonElement = true;
         return r;
     }();
-    static const Requirements kJsonKey = [] {
+    static const Requirements kJsonRename = [] {
         Requirements r = Doc(true);
-        r.needsJsonKey = true;
+        r.needsJsonRename = true;
         return r;
     }();
     // One entry per TableNeed, in declaration order, so the table rows
@@ -372,7 +372,7 @@ const Requirements& RequirementsOf(CommandId id) {
     case CommandId::JsonRemoveElement:
         return kJsonElement;
     case CommandId::JsonRenameKey:
-        return kJsonKey;
+        return kJsonRename;
     case CommandId::AlignLeft:
     case CommandId::AlignCenter:
     case CommandId::AlignRight:
@@ -435,8 +435,13 @@ bool Enabled(CommandId id, const Context& ctx) {
         !(ctx.jsonDocument && ctx.editing && ctx.jsonInArray)) {
         return false;
     }
-    if (req.needsJsonKey &&
-        !(ctx.jsonDocument && ctx.editing && ctx.jsonInKey)) {
+    // The rename gate is the handler's own question: `MemberKey` resolves
+    // the member from a caret anywhere in it, so the item is live there
+    // and down in an array value or outside any container. The old gate
+    // asked for the key's text alone and greyed the item where the
+    // command would have acted (menu review, L3).
+    if (req.needsJsonRename &&
+        !(ctx.jsonDocument && ctx.editing && ctx.jsonRenameTarget)) {
         return false;
     }
     if (ctx.jsonDocument) {
@@ -539,11 +544,10 @@ Context FromDocument(DocumentController& controller) {
     if (ctx.jsonDocument) {
         bool inObject = false;
         bool inArray = false;
-        bool inKey = false;
-        controller.JsonCaretFacts(&inObject, &inArray, &inKey);
+        controller.JsonCaretFacts(&inObject, &inArray, nullptr);
         ctx.jsonInObject = inObject;
         ctx.jsonInArray = inArray;
-        ctx.jsonInKey = inKey;
+        ctx.jsonRenameTarget = controller.JsonRenameTarget();
     }
     if (ctx.inTable) {
         const TableCapabilities caps = controller.CaretTableCapabilities();
