@@ -108,7 +108,12 @@ view; the source view's byte bodies (`InsertSourceText`,
 `DeleteSourceText`, `InsertReturn`) are what the reader edits with. The
 rendered tree itself takes no caret and no keystroke:
 `DocumentController::RouteForTextInput` answers `kNone` while the tree is on
-screen. Leaving the source view in edit mode leaves edit mode.
+screen. The view and the mode are one switch in both directions
+(`DocumentController::SourceViewForMode`, asked on a mode change and on a
+load): entering edit mode enters the source view, leaving edit mode returns
+the tree, and leaving the source view leaves edit mode. A `.json` therefore
+opens as its tree even when the previous document was read in the source
+view.
 
 A `.json` allows Edit Mode, Save (with the D4 refusal of a body that does
 not parse), Undo and Redo, plus the read commands (Find, Copy, the zoom,
