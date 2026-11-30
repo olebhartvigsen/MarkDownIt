@@ -6,6 +6,10 @@ happens in the source view, where the shared byte editor handles typing,
 deletion and Return (owner decision, 2026-11-30). The tree itself takes no
 caret and no keystroke; its fold marks remain its own affordance.
 
+The owner's rule, in one line: a `.json` is read as its tree and edited as
+its source view, so the tree is absent only while the document is being
+edited.
+
 ## Reading
 
 `src/json.h` / `src/json.cpp` holds a small RFC 8259 parser (`json::Parse`),
@@ -79,13 +83,19 @@ untouched.
 
 ## Editing
 
-A `.json` document is edited in the source view. Entering edit mode puts
-the document there (`DocumentController::EditsInSourceView`, asked by both
-shells); the source view shows the buffer's bytes, fence included, and the
-shared byte editor takes typing, Backspace, Delete and Return through
-`DocumentController::InsertSourceText`, `DeleteSourceText` and
-`InsertReturn`. Nothing in that path escapes, quotes or validates a token:
-the reader repairs the file as text, which is what a JSON repair needs.
+A `.json` document is edited in the source view. The view follows the mode
+in both directions: entering edit mode puts the document there, and leaving
+edit mode puts the tree back. The rule is shared,
+`DocumentController::SourceViewForMode`, the mirror of
+`EditsInSourceView`; both shells ask it wherever they move their own view
+flag, on a mode change and on a load. A `.json` therefore opens as its tree
+even when the reader was reading another file in the source view, and no
+source view outlives an edit. The source view shows the buffer's bytes,
+fence included, and the shared byte editor takes typing, Backspace, Delete
+and Return through `DocumentController::InsertSourceText`,
+`DeleteSourceText` and `InsertReturn`. Nothing in that path escapes, quotes
+or validates a token: the reader repairs the file as text, which is what a
+JSON repair needs.
 
 The rendered tree is read only:
 
@@ -93,13 +103,18 @@ The rendered tree is read only:
   answers `kNone` while the tree is the page on screen, so a keystroke or a
   delete there reaches no body at all. The rule is the controller's, not a
   shell's, so a stale view flag cannot open a second path.
-- **Leaving the source view leaves edit mode.** The rendered tree and edit
-  mode are mutually exclusive for a `.json`; the Source View toggle in edit
-  mode goes back to the read-only tree.
+- **Leaving the source view leaves edit mode, and leaving edit mode leaves
+  the source view.** The rendered tree and edit mode are mutually exclusive
+  for a `.json`, in both directions: the Source View toggle in edit mode goes
+  back to the read-only tree, and the Edit toggle in the source view does the
+  same. There is no state where the source view is still on after edit mode
+  has left, which is the shape the 2026-11-30 regression left behind.
 - **Folds stay the tree's own.** A press on a disclosure mark is a view
   act, `DocumentController::ToggleJsonNode`, and it keeps working while
-  reading. There is no Fold command since 2026-11-30: the gutter mark is
-  the only fold affordance, which is what the tree draws anyway.
+  reading. The marks are drawn only while the tree is the page, so a press
+  in edit mode lands on the source view and changes nothing. There is no
+  Fold command since 2026-11-30: the gutter mark is the only fold
+  affordance, which is what the tree draws anyway.
 
 The markdown writing commands, the markdown table edits and Replace all
 stand down in a `.json`. The mode switch, Save, Undo and Redo are what a
@@ -142,7 +157,7 @@ thought.
 | Parsing, pretty-print, compact | `src/json.*` | none |
 | Fence wrap/unwrap, round-trip on save | `src/documentfile.*` | none |
 | Reading gate | `commandstate.h`/`.cpp` (`jsonDocument`, `needsJson`) | none |
-| Editing | `DocumentController::EditsInSourceView`, `RouteForTextInput`, `InsertSourceText`/`DeleteSourceText`/`InsertReturn` | the view switch (`src/app.cpp`, `src/macos/main_mac.mm`) |
+| Editing | `DocumentController::EditsInSourceView` and `SourceViewForMode`, `RouteForTextInput`, `InsertSourceText`/`DeleteSourceText`/`InsertReturn` | the view switch itself (`AppWindow::SetSourceView` in `src/app.cpp`, `-setSourceView:` in `src/macos/main_mac.mm`) |
 | Command table row | `src/commands.h` | ribbon entry (`ribbon.xml`, `ribbon.cpp`), mac menu item (`menu_mac.mm`, `main_mac.mm`) |
 | Clipboard write, browser open | `json::ShouldWarnBeforeJsonEditorCopy` | `ClipboardCopy`/`ShellExecuteW` (Windows), `platform::Clipboard`/`platform::OpenExternalUrl` (macOS) |
 
@@ -154,8 +169,9 @@ drag and drop.
 ## Collapsing a node
 
 Every object and array that holds something draws a disclosure mark in
-the gutter left of its line: a down triangle when it is open, a right
-triangle when it is folded. A press on the mark is the platform's, a
+the gutter left of its line, while the tree is the page: a down triangle
+when it is open, a right triangle when it is folded. Edit mode draws the
+source view, which has no marks, so the tree and its marks are one view. A press on the mark is the platform's, a
 click in the shell that names the path; the fold itself is shared. The
 folded row keeps its own line (the line that opens the value) and every
 row below it leaves the document.
