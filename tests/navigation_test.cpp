@@ -549,3 +549,73 @@ TEST(Navigation, PageStepLandsOnADrawnLinePastTheLastBlockAndAboveTheFirst) {
     EXPECT_NE(fromTop, 0u);
     EXPECT_NEAR(drawnLineTop(fromTop), 870.0f, 0.01f);
 }
+
+// ---------------------------------------------------------------------------
+// The document edge key. Windows answered Ctrl+Up and Ctrl+Down with a plain
+// vertical step while the mac's Command ones moved to the document's edges,
+// so the same chord did two things. The edge is one shared decision now:
+// both views ask DocumentEdgeTarget, and the caret already at the edge
+// stays there.
+// ---------------------------------------------------------------------------
+
+TEST(Navigation, DocumentEdgeKeysLandOnTheFirstAndLastDrawnLine) {
+    fake::FakeTextEngine engine;
+    engine.BeginLayout();
+
+    // The rendered view: three text blocks stacked down the page, each one
+    // drawn line tall.
+    const std::string first = "First paragraph here";
+    const std::string middle = "Second paragraph";
+    const std::string last = "Third paragraph";
+    const std::string renderedSource = first + "\n\n" + middle + "\n\n" + last;
+    LayoutCache rendered;
+    rendered.SetSourceText(&renderedSource);
+    const uint32_t firstAt = 0;
+    const uint32_t middleAt = static_cast<uint32_t>(first.size() + 2);
+    const uint32_t lastAt = static_cast<uint32_t>(first.size() + middle.size() + 4);
+    rendered.Add(LaidBlockFor(engine, first, 0.0f, 0.0f, 400.0f, firstAt));
+    rendered.Add(LaidBlockFor(engine, middle, 0.0f, 60.0f, 400.0f, middleAt));
+    rendered.Add(LaidBlockFor(engine, last, 0.0f, 120.0f, 400.0f, lastAt));
+
+    // The source view: the whole buffer in one block, one drawn line per
+    // source line, breaks included.
+    const std::string sourceSource = NumberedLines(0, 20);
+    LayoutCache source;
+    source.SetSourceText(&sourceSource);
+    source.Add(LaidBlockFor(engine, sourceSource, 0.0f, 0.0f, 400.0f, 0));
+
+    struct View {
+        const char* name;
+        const LayoutCache* cache;
+        const std::string* text;
+        float firstTop;
+        float lastTop;
+    };
+    const View views[] = {
+        {"rendered", &rendered, &renderedSource, 0.0f, 120.0f},
+        {"source", &source, &sourceSource, 0.0f, 19 * 30.0f},
+    };
+    for (const View& view : views) {
+        // A caret in the middle of the document, then the edge keys.
+        const uint32_t middle = static_cast<uint32_t>(view.text->size() / 2);
+        const uint32_t top =
+            DocumentEdgeTarget(*view.cache, middle, /*start=*/true);
+        const uint32_t bottom =
+            DocumentEdgeTarget(*view.cache, middle, /*start=*/false);
+        EXPECT_EQ(top, 0u);
+        EXPECT_EQ(bottom, static_cast<uint32_t>(view.text->size()));
+
+        // Both edges draw on the first and the last drawn line, which is
+        // what the key promises in either view.
+        float x = 0.0f, y = 0.0f, h = 0.0f;
+        EXPECT_TRUE(view.cache->OffsetToCaretRect(top, &x, &y, &h));
+        EXPECT_NEAR(y, view.firstTop, 0.01f);
+        EXPECT_TRUE(view.cache->OffsetToCaretRect(bottom, &x, &y, &h));
+        EXPECT_NEAR(y, view.lastTop, 0.01f);
+
+        // A caret already at the edge stays put.
+        EXPECT_EQ(DocumentEdgeTarget(*view.cache, 0, /*start=*/true), 0u);
+        EXPECT_EQ(DocumentEdgeTarget(*view.cache, bottom, /*start=*/false),
+                  bottom);
+    }
+}

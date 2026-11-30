@@ -503,6 +503,10 @@ uint32_t ContentView::PageTarget(uint32_t offset, float* desiredX,
     return renderer_.PageKeyTarget(offset, desiredX, distance, up);
 }
 
+uint32_t ContentView::DocumentEdge(uint32_t offset, bool start) const {
+    return renderer_.DocumentEdge(offset, start);
+}
+
 bool ContentView::TableFilterAt(float x, float y, size_t* column) const {
     return renderer_.TableFilterAt(x, y, column);
 }
@@ -2498,9 +2502,11 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
     if (!app_ || !content_) return;
     desiredX_ = -1.0f;
 
-    const uint32_t target = start
-        ? 0
-        : static_cast<uint32_t>(app_->sourceText().size());
+    // The shared edge decision, the same function the Windows Ctrl+Up and
+    // Ctrl+Down ask of their cache, so the two ports cannot land the edge
+    // key on different positions.
+    const uint32_t target = content_->DocumentEdge(
+        app_->selection().active.offset, start);
     [self setCaret:target extend:extend];
     content_->ScrollToOffset(target);
     [self caretMoved];

@@ -3047,3 +3047,58 @@ TEST(DocumentRenderer, SourceViewPageTargetLandsOnADrawnLine) {
     ASSERT_TRUE(renderer.OffsetToRect(top, &tx, &ty, &tw, &th));
     EXPECT_NEAR(ty, block.y, 0.01f);
 }
+
+// The edge key (Command+Up and Command+Down here, Ctrl+Up and Ctrl+Down on
+// Windows) asks the one shared decision, DocumentEdgeTarget, through this
+// renderer's cache. In the rendered view the edges are the document's first
+// and last byte, and in the source view they draw on the first and the last
+// drawn line.
+TEST(DocumentRenderer, DocumentEdgeTargetsTheFirstAndLastDrawnLine) {
+    FakeEngine engine;
+    RecordingTarget target;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(BaseMetrics(), BasePalette());
+    renderer.SetRenderTarget(&target);
+
+    const std::string renderedSource =
+        "First paragraph here\n\nSecond paragraph";
+    renderer.SetSourceText(&renderedSource);
+    Node p1 = Para("First paragraph here");
+    p1.srcOffset = 0;
+    p1.srcLength = 20;
+    Node p2 = Para("Second paragraph");
+    p2.srcOffset = 22;
+    p2.srcLength = 16;
+    const Document doc = Doc({p1, p2});
+    renderer.Measure(doc, 1400.0f);
+    ASSERT_GE(renderer.blocks().size(), 2u);
+
+    const uint32_t middle = 10;
+    EXPECT_EQ(renderer.DocumentEdge(middle, /*start=*/true), 0u);
+    EXPECT_EQ(renderer.DocumentEdge(middle, /*start=*/false),
+              static_cast<uint32_t>(renderedSource.size()));
+
+    // The first edge draws on the document's first drawn line.
+    float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;
+    ASSERT_TRUE(renderer.OffsetToRect(0, &x, &y, &w, &h));
+    EXPECT_NEAR(y, renderer.blocks()[0].y, 0.01f);
+
+    // The source view asks the same function of its own blocks.
+    const std::string source = kSourceSvg;
+    renderer.RenderSourceView(source, 800.0f, 0.0f, 0.0f);
+    const LaidOutBlock& block = renderer.blocks()[0];
+    ASSERT_GE(block.lines.size(), 3u);
+    float lastTop = block.y;
+    for (size_t i = 0; i + 1 < block.lines.size(); ++i)
+        lastTop += block.lines[i].height;
+
+    EXPECT_EQ(renderer.DocumentEdge(2, /*start=*/true), 0u);
+    EXPECT_EQ(renderer.DocumentEdge(2, /*start=*/false),
+              static_cast<uint32_t>(source.size()));
+    ASSERT_TRUE(renderer.OffsetToRect(0, &x, &y, &w, &h));
+    EXPECT_NEAR(y, block.y, 0.01f);
+    ASSERT_TRUE(renderer.OffsetToRect(static_cast<uint32_t>(source.size()),
+                                      &x, &y, &w, &h));
+    EXPECT_NEAR(y, lastTop, 0.01f);
+}

@@ -119,6 +119,11 @@ uint32_t MoveVertical(const LayoutCache& lc, uint32_t offset,
 uint32_t PageTarget(const LayoutCache& lc, uint32_t offset, float* desiredX,
                     float distance, bool up);
 
+// The first or the last drawn line of the document, for the key that jumps
+// to the edge: Ctrl+Up and Ctrl+Down on Windows, Command+Up and Command+Down
+// on the mac. A caret already at the edge stays put.
+uint32_t DocumentEdgeTarget(const LayoutCache& lc, uint32_t offset, bool start);
+
 // Move to the start of the visual line containing offset.
 uint32_t MoveLineStart(const LayoutCache& lc, uint32_t offset);
 

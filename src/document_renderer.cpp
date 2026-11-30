@@ -1906,6 +1906,10 @@ uint32_t DocumentRenderer::PageKeyTarget(uint32_t offset, float* desiredX,
     return PageTarget(caretCache_, offset, desiredX, distance, up);
 }
 
+uint32_t DocumentRenderer::DocumentEdge(uint32_t offset, bool start) const {
+    return DocumentEdgeTarget(caretCache_, offset, start);
+}
+
 bool DocumentRenderer::VerticalNeighbour(uint32_t offset, float desiredX, int delta,
                                    uint32_t* outOffset) const {
     if (delta == 0 || !outOffset) return false;

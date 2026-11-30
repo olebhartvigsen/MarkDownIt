@@ -627,6 +627,21 @@ uint32_t PageTarget(const LayoutCache& lc, uint32_t offset, float* desiredX,
     return offset;
 }
 
+uint32_t DocumentEdgeTarget(const LayoutCache& lc, uint32_t offset, bool start) {
+    // The edges of the page as the reader sees it: the first byte of the
+    // document draws on its first drawn line and the position past its
+    // last byte draws on its last one. Without the source text the blocks
+    // answer the same two positions.
+    if (const std::string* text = lc.SourceText()) {
+        return start ? 0u : static_cast<uint32_t>(text->size());
+    }
+    const auto& blocks = lc.Blocks();
+    if (blocks.empty()) return offset;
+    if (start) return blocks.front().srcOffset;
+    const auto& last = blocks.back();
+    return last.srcOffset + last.srcLength;
+}
+
 uint32_t MoveLineStart(const LayoutCache& lc, uint32_t offset) {
     float x, y, h;
     if (!lc.OffsetToCaretRect(offset, &x, &y, &h)) return offset;

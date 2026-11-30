@@ -208,6 +208,10 @@ public:
     uint32_t PageTarget(uint32_t offset, float* desiredX, float distance,
                         bool up) const;
 
+    // The first or the last drawn line of the document, the target of
+    // Command+Up and Command+Down.
+    uint32_t DocumentEdge(uint32_t offset, bool start) const;
+
     // The nearest drawn position to a source offset, so a caret from
     // outside the document model never lands inside a marker.
     uint32_t NormalizeToRenderedCaret(uint32_t offset) const;

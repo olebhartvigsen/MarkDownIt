@@ -1015,6 +1015,19 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
                 StartSpring(scrollY_ - lineHeight);
                 break;
             }
+            if (ctrl) {
+                // The edge key the mac has always had on Command: the
+                // first drawn line of the document, whatever view is up.
+                const uint32_t edge = DocumentEdgeTarget(
+                    layout_cache_, sel_.active.offset, /*start=*/true);
+                desiredX_ = -1.0f;
+                if (!shift) editor_.BreakUndoCoalesce();
+                if (shift) sel_.active = {edge};
+                else sel_.Collapse({edge});
+                UpdateCaretPosition();
+                Repaint();
+                break;
+            }
             float lineHeight = 20.0f;
             if (rt_) {
                 D2D1_SIZE_F sz = rt_->GetSize();
@@ -1041,6 +1054,19 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
                     if (lineHeight < 16.0f) lineHeight = 16.0f;
                 }
                 StartSpring(scrollY_ + lineHeight);
+                break;
+            }
+            if (ctrl) {
+                // The edge key the mac has always had on Command: the
+                // last drawn line of the document, whatever view is up.
+                const uint32_t edge = DocumentEdgeTarget(
+                    layout_cache_, sel_.active.offset, /*start=*/false);
+                desiredX_ = -1.0f;
+                if (!shift) editor_.BreakUndoCoalesce();
+                if (shift) sel_.active = {edge};
+                else sel_.Collapse({edge});
+                UpdateCaretPosition();
+                Repaint();
                 break;
             }
             float lineHeight = 20.0f;

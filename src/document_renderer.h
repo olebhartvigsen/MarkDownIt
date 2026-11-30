@@ -337,6 +337,11 @@ public:
     uint32_t PageKeyTarget(uint32_t offset, float* desiredX, float distance,
                            bool up) const;
 
+    // The first or the last drawn line of the document, the target of the
+    // edge key (Command+Up and Command+Down here). Shared with the Windows
+    // shell, which asks the same function of the cache it holds.
+    uint32_t DocumentEdge(uint32_t offset, bool start) const;
+
     // Where a point lands, as a source offset, under the caret rules
     // the two platforms share.
     //

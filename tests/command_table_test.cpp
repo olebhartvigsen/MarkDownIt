@@ -97,3 +97,16 @@ TEST(CommandTable, TheBlockCommandsCarryBothKeySets) {
         EXPECT_TRUE(row->mac.shift);
     }
 }
+
+// The vertical edge keys are caret moves, not commands. The table carries
+// menu items, ribbon buttons and the states that grey them, and a move has
+// none of those, so Ctrl+Up and Ctrl+Down are not rows here. This pins the
+// decision: the keys reach the shared navigation below instead of being
+// answered, or swallowed, by a command row that claimed them. The plain
+// arrows are not rows either, and they keep their one line step.
+TEST(CommandTable, TheVerticalEdgeKeysAreNotCommandRows) {
+    EXPECT_TRUE(commands::MatchWinAccelerator(0x26, true, false) == nullptr);
+    EXPECT_TRUE(commands::MatchWinAccelerator(0x28, true, false) == nullptr);
+    EXPECT_TRUE(commands::MatchWinAccelerator(0x26, false, false) == nullptr);
+    EXPECT_TRUE(commands::MatchWinAccelerator(0x28, false, false) == nullptr);
+}
