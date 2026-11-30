@@ -1338,3 +1338,22 @@ are unchanged. No other capture opens a .json.
 command mapping rows and the L4 difference row removed, the reversal recorded
 as a decision), `references/menu-review.md` (the six item rows, the kept
 wording bullet, L3 and L4 rewritten as reversed/removed, the counts adjusted).
+
+### Regression found after the reversal (2026-11-30)
+
+A `.json` stopped opening as its tree. `7cf5583` made edit mode enter the
+source view: `AppWindow::SetEdit` gained
+`if (on && controller_.EditsInSourceView() && !source_view_) ToggleSourceView();`
+(`src/app.cpp:5063` at `b89471f`), and `mdAppDelegate -OnToggleEditMode`
+gained the same one way branch. Neither switch turns the source view off when
+edit mode leaves. `ToggleSourceView` asks `SetEdit(false)` on its way back to
+the document, and `SetEdit(false)` does not touch the flag, so only one
+direction of the pair is wired. One edit session on a `.json` leaves the
+source view on for every later frame of that document, reading mode included.
+`LoadDocumentText` and `App::OpenFile` never reset the flag either, so a
+`.json` opened after a markdown file was read in the source view draws its
+source as well. The tree and its fold marks are still built and painted
+(`src/jsondocument.cpp`, `src/document_renderer.cpp`); the shell stops
+choosing them. The `json-edit` walk state that `a4db8cf` fixed covers the
+entry only: it flips edit mode off and on before its own frame, so the sticky
+exit was never in its picture.
