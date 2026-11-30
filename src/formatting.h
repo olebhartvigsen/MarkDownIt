@@ -31,6 +31,13 @@ void InsertLink(TextBuffer* buf, Selection* sel, const std::string& url,
 void ToggleCodeBlock(TextBuffer* buf, Selection* sel,
                       UndoStack* undo = nullptr);
 
+// Take the indentation off the lines of an indented code block, so the
+// block becomes prose again: four spaces or one tab per line is the form
+// md4c read as an indented block. The range is the block's source range.
+// The change is one undo entry and the caret keeps its place in the text.
+void UnindentCodeBlock(TextBuffer* buf, Selection* sel, uint32_t blockStart,
+                       uint32_t blockEnd, UndoStack* undo);
+
 // The inline markers that overlap the selection.
 //
 // One entry is one run of markers to take away. The content of the

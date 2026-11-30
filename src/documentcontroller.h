@@ -247,6 +247,12 @@ public:
     // down instead of injecting markers into source nobody rendered.
     bool CaretInCodeBlock() const;
 
+    // Whether the caret sits in the form of code the code toggle can take
+    // away: a fenced or indented code block. A diagram and a .json row are
+    // code-like too, but their fence is the file kind's wrapper, so the
+    // toggle stands down there.
+    bool CaretInCodeTextBlock() const;
+
     // Whether this document came from a standalone .mmd or .svg file. Its
     // buffer is one synthetic fence around bare diagram source, so the
     // markdown commands never apply, however the caret is placed.
@@ -468,6 +474,11 @@ public:
     }
 
 private:
+    // Takes the block away from the caret: a fenced block by its two fence
+    // lines, an indented block by its indentation. Answers false when the
+    // caret is not in a block the toggle can leave.
+    bool LeaveCodeBlock();
+
     // Declaration order matters: the edit controller binds to the
     // buffer and the selection by address in its constructor.
     TextBuffer buffer_;

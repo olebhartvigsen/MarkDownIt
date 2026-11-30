@@ -610,6 +610,39 @@ void ToggleCodeBlock(TextBuffer* buf, Selection* sel, UndoStack* undo) {
         }
     }
 
+    // A caret anywhere in the block takes the whole block: scan the text
+    // for fence lines and keep the pair the caret's line sits between. A
+    // closing fence reads like an opening one, so walking up from the
+    // caret alone cannot tell the two apart. Without this the paragraph
+    // branch below wrapped a block the caret was already in with a second
+    // pair of fences, which nested code inside code and left no way out.
+    if (!foundOpen) {
+        uint32_t openLine = 0;
+        uint32_t line = 0;
+        bool inFence = false;
+        while (line < text.size()) {
+            const bool fenceLine = IsFenceLine(text, line, true) ||
+                                   IsFenceLine(text, line, false);
+            if (fenceLine) {
+                if (!inFence) {
+                    openLine = line;
+                    inFence = true;
+                } else {
+                    if (firstLineStart > openLine && firstLineStart <= line) {
+                        fenceLineStart = openLine;
+                        closeFenceStart = line;
+                        foundOpen = true;
+                        foundClose = true;
+                    }
+                    inFence = false;
+                }
+            }
+            const uint32_t next = LineEndOf(text, line);
+            if (next >= text.size()) break;
+            line = next + 1;
+        }
+    }
+
     if (foundOpen && foundClose) {
         openEnd = LineEndOf(text, fenceLineStart);
         if (openEnd < text.size() && text[openEnd] == '\n') ++openEnd;
@@ -703,6 +736,55 @@ void ToggleCodeBlock(TextBuffer* buf, Selection* sel, UndoStack* undo) {
     sel->anchor = {firstLineStart};
     sel->active = {firstLineStart + static_cast<uint32_t>(newText.size())};
     RecordUndo(undo, firstLineStart, oldText, newText, selBefore, *sel);
+}
+
+void UnindentCodeBlock(TextBuffer* buf, Selection* sel, uint32_t blockStart,
+                       uint32_t blockEnd, UndoStack* undo) {
+    const std::string& text = buf->Text();
+    if (blockStart >= text.size()) return;
+    if (blockEnd > text.size()) blockEnd = static_cast<uint32_t>(text.size());
+    if (blockEnd <= blockStart) return;
+
+    const Selection selBefore = *sel;
+    const uint32_t caret = sel->active.offset;
+
+    std::string replacement;
+    uint32_t removedBeforeCaret = 0;
+    uint32_t line = LineStartOf(text, blockStart);
+    while (line < blockEnd) {
+        uint32_t lineEnd = LineEndOf(text, line);
+        if (lineEnd > blockEnd) lineEnd = blockEnd;
+        uint32_t strip = 0;
+        if (line < lineEnd && text[line] == '\t') {
+            strip = 1;
+        } else {
+            while (line + strip < lineEnd && strip < 4 &&
+                   text[line + strip] == ' ') {
+                ++strip;
+            }
+        }
+        replacement.append(text, line + strip, (lineEnd - line) - strip);
+        // The caret lands after any indentation it stood in, and otherwise
+        // keeps the bytes it was between.
+        if (caret >= line + strip) removedBeforeCaret += strip;
+        if (lineEnd >= blockEnd) break;
+        replacement += '\n';
+        line = lineEnd + 1;
+    }
+
+    const std::string removed = text.substr(blockStart, blockEnd - blockStart);
+    if (replacement == removed) return;
+    buf->Splice(blockStart, blockEnd - blockStart, replacement);
+
+    uint32_t landed = caret;
+    if (landed >= blockStart + removedBeforeCaret)
+        landed -= removedBeforeCaret;
+    if (landed < blockStart) landed = blockStart;
+    if (landed > buf->Text().size())
+        landed = static_cast<uint32_t>(buf->Text().size());
+    sel->anchor = {landed};
+    sel->active = {landed};
+    RecordUndo(undo, blockStart, removed, replacement, selBefore, *sel);
 }
 
 

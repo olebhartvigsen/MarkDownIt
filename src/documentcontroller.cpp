@@ -380,6 +380,26 @@ void DocumentController::ToggleStrike() {
 // fenced shape under it rather than a new body.
 void DocumentController::ToggleCode() {
     if (!editing_) return;
+    // A standalone .mmd or .svg is one synthetic fence around the file's
+    // own bytes: its fence is the wrapper, never a block the reader made,
+    // so the toggle stands down there whatever the parse said.
+    if (InDiagramDocument()) return;
+    // A caret anywhere in a fenced or indented code block leaves it: the
+    // block the caret sits in is what the control stands for there, so the
+    // same toggle that opened a block closes the one the caret is in. This
+    // runs before the inline branch, which used to put a backtick pair
+    // inside the code and made the block impossible to leave from a bare
+    // caret.
+    if (CaretInCodeTextBlock() && LeaveCodeBlock()) {
+        editor_.BreakUndoCoalesce();
+        NotifyDocumentChanged();
+        return;
+    }
+    // Code the toggle cannot leave, a diagram or a .json row, is still
+    // code: the markdown branch below would put a backtick pair into
+    // source nobody wrote as prose, so the toggle stands down with the
+    // rest of the markdown marks.
+    if (CaretInCodeBlock()) return;
     if (!sel_.Empty()) {
         const std::string& text = buffer_.Text();
         uint32_t start = sel_.Start();
@@ -585,6 +605,40 @@ bool DocumentController::CaretInCodeBlock() const {
     uint32_t caret = sel_.active.offset;
     if (caret > text.size()) caret = static_cast<uint32_t>(text.size());
     return OffsetInCodeLikeBlock(document_, text, caret);
+}
+
+// A fenced or indented code block is code the reader wrote as code, and
+// the code toggle can take it away. A diagram and a .json row are code
+// too, but their fence is the file kind's wrapper, so they are not here.
+bool DocumentController::CaretInCodeTextBlock() const {
+    const std::string& text = buffer_.Text();
+    uint32_t caret = sel_.active.offset;
+    if (caret > text.size()) caret = static_cast<uint32_t>(text.size());
+    const Node* node = CodeLikeBlockAt(document_, text, caret);
+    return node != nullptr && node->block == BlockKind::CodeBlock;
+}
+
+// Leave the code block the caret sits in. A fenced block loses its two
+// fence lines through the shared toggle; an indented block loses its
+// indentation, which is what made it code. Both are one undo entry, and
+// the reader keeps the text, which is what leaving a block means.
+bool DocumentController::LeaveCodeBlock() {
+    const std::string& text = buffer_.Text();
+    uint32_t caret = sel_.active.offset;
+    if (caret > text.size()) caret = static_cast<uint32_t>(text.size());
+    const Node* node = CodeLikeBlockAt(document_, text, caret);
+    if (!node || node->block != BlockKind::CodeBlock) return false;
+    const uint32_t firstLine = SourceLineStart(text, node->srcOffset);
+    const bool fenced =
+        firstLine > 0 && SourceLineIsFence(text, SourceLineStart(text, firstLine - 1));
+    if (fenced) {
+        ToggleCodeBlock(&buffer_, &sel_, &undo_);
+        return true;
+    }
+    UnindentCodeBlock(&buffer_, &sel_, firstLine,
+                      SourceLineEnd(text, node->srcOffset + node->srcLength),
+                      &undo_);
+    return true;
 }
 
 // ---------------------------------------------------------------------

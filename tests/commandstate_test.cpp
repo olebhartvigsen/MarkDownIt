@@ -362,6 +362,58 @@ TEST(CommandState, CodeBlockTakesTheMarkdownCommands) {
     EXPECT_TRUE(Enabled(commands::CommandId::Bold, ctx));
 }
 
+TEST(CommandState, CodeToggleIsLiveOnlyInsideCodeItCanLeave) {
+    // Both halves of the rule the bar shows: the code toggle is the one
+    // mark that still acts in a code block, because it takes the block
+    // away, and every other markdown mark stays down there.
+    commands::Context ctx = Editing();
+    ctx.inCode = true;
+    ctx.inCodeText = true;
+    EXPECT_TRUE(Enabled(commands::CommandId::Code, ctx));
+    for (commands::CommandId id : kMarkdownCommands) {
+        if (id == commands::CommandId::Code) continue;
+        EXPECT_FALSE(Enabled(id, ctx));
+    }
+    // The block name follows the same fact.
+    EXPECT_TRUE(commands::BlockOf(ctx) == commands::BarBlock::Code);
+
+    // Code-like is not enough: a diagram inside a markdown page is code
+    // the toggle cannot take away without turning the picture into text,
+    // so the toggle stands down while the bar still names the block.
+    ctx.inCodeText = false;
+    EXPECT_FALSE(Enabled(commands::CommandId::Code, ctx));
+    EXPECT_TRUE(commands::BlockOf(ctx) == commands::BarBlock::Code);
+
+    // A standalone .mmd file keeps it down too: its fence is the file's
+    // own wrapper.
+    commands::Context diagram = Diagram();
+    EXPECT_FALSE(Enabled(commands::CommandId::Code, diagram));
+
+    // Outside code the toggle is the inline mark it always was.
+    ctx = Editing();
+    EXPECT_TRUE(Enabled(commands::CommandId::Code, ctx));
+    EXPECT_TRUE(commands::BlockOf(ctx) == commands::BarBlock::TextStyle);
+}
+
+TEST(CommandState, BarNamesTheStructureItCannotFormat) {
+    // A CSV grid and a .json document are structures the bar cannot
+    // format: the popup must never claim Body Text over them.
+    commands::Context csv = Editing();
+    csv.tableDocument = true;
+    csv.inTable = true;
+    EXPECT_TRUE(commands::BlockOf(csv) == commands::BarBlock::Table);
+    EXPECT_FALSE(Enabled(commands::CommandId::Code, csv));
+
+    commands::Context json = Editing();
+    json.jsonDocument = true;
+    EXPECT_TRUE(commands::BlockOf(json) == commands::BarBlock::Json);
+    EXPECT_FALSE(Enabled(commands::CommandId::Code, json));
+    // A .json row is code-like as well; the kind still wins, because the
+    // bar cannot format any of it.
+    json.inCode = true;
+    EXPECT_TRUE(commands::BlockOf(json) == commands::BarBlock::Json);
+}
+
 TEST(CommandState, TableCommandsFollowTheCaret) {
     commands::Context ctx = Editing();
     // Outside a table only Insert Table acts, and inside one it stops.
@@ -472,6 +524,65 @@ TEST(CommandState, FromDocumentReadsTheController) {
     const commands::Context sctx = commands::FromDocument(svg);
     EXPECT_TRUE(sctx.diagram);
     EXPECT_FALSE(Enabled(commands::CommandId::Bullets, sctx));
+}
+
+TEST(CommandState, CodeToggleLeavesTheBlockTheCaretSitsIn) {
+    // The bar says the caret is in code, so the toggle has to take the
+    // block away from a bare caret. Before this it inserted a backtick
+    // pair into the code and the block could not be left at all.
+    DocumentController controller;
+    controller.LoadFile("text\n\n```\ncode here\n```\n\nmore\n", "a.md");
+    ParseMarkdown(controller.buffer().Text(), controller.document());
+    controller.SetEditing(true);
+    controller.SetDocumentChangedHandler([&controller] {
+        ParseMarkdown(controller.buffer().Text(), controller.document());
+    });
+
+    // The caret stands on the block's middle line, not on a marker.
+    auto place = [&controller](uint32_t at) {
+        controller.selection().anchor.offset = at;
+        controller.selection().active.offset = at;
+    };
+    place(12);
+    commands::Context ctx = commands::FromDocument(controller);
+    EXPECT_TRUE(ctx.inCode);
+    EXPECT_TRUE(ctx.inCodeText);
+    EXPECT_TRUE(Enabled(commands::CommandId::Code, ctx));
+
+    controller.ToggleCode();
+    EXPECT_EQ(std::string("text\n\ncode here\n\nmore\n"),
+              controller.buffer().Text());
+    // The caret's block after the toggle is prose, so the bar names the
+    // text style again.
+    ctx = commands::FromDocument(controller);
+    EXPECT_FALSE(ctx.inCode);
+    EXPECT_TRUE(commands::BlockOf(ctx) == commands::BarBlock::TextStyle);
+
+    // An indented block leaves by losing its indentation: that is what
+    // made it code.
+    controller.LoadFile("intro\n\n    indented\n\nend\n", "b.md");
+    ParseMarkdown(controller.buffer().Text(), controller.document());
+    place(13);
+    ctx = commands::FromDocument(controller);
+    EXPECT_TRUE(ctx.inCodeText);
+    controller.ToggleCode();
+    EXPECT_EQ(std::string("intro\n\nindented\n\nend\n"),
+              controller.buffer().Text());
+    ctx = commands::FromDocument(controller);
+    EXPECT_FALSE(ctx.inCode);
+
+    // A diagram inside a markdown page is code the toggle must leave
+    // alone: the fence is what draws the picture.
+    controller.LoadFile("text\n\n```mermaid\nflowchart TD\nA --> B\n```\n", "c.md");
+    ParseMarkdown(controller.buffer().Text(), controller.document());
+    place(16);
+    ctx = commands::FromDocument(controller);
+    EXPECT_TRUE(ctx.inCode);
+    EXPECT_FALSE(ctx.inCodeText);
+    EXPECT_FALSE(Enabled(commands::CommandId::Code, ctx));
+    const std::string before = controller.buffer().Text();
+    controller.ToggleCode();
+    EXPECT_EQ(before, controller.buffer().Text());
 }
 
 // A .json document allows the byte edit commands: the mode switch, save,

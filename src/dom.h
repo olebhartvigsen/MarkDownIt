@@ -264,17 +264,13 @@ inline bool SourceLineIsFence(const std::string& text, uint32_t lineStart) {
     return (c == '`' || c == '~') && text[i + 1] == c && text[i + 2] == c;
 }
 
-// Whether the offset sits in code: a fence, an indented block or a
-// diagram. The commands that apply markdown formatting stand down there,
-// and the keys keep their literal meaning (soft break, caret placement
-// and the command gates read this one answer).
-//
-// A fence's node covers the lines between its markers, not the marker
-// lines themselves, so the answer widens to those two lines when they
-// are there: a caret on the opening ``` sits in the block the same way
-// a caret in the middle of the code does.
-inline bool OffsetInCodeLikeBlock(const Document& doc, const std::string& text,
-                                  uint32_t at) {
+// The code-like block the offset sits in, or nullptr. A fence's node
+// covers the lines between its markers, not the marker lines themselves,
+// so the answer widens to those two lines when they are there: a caret on
+// the opening ``` sits in the block the same way a caret in the middle of
+// the code does.
+inline const Node* CodeLikeBlockAt(const Document& doc,
+                                   const std::string& text, uint32_t at) {
     for (const Node& node : doc.nodes) {
         if (!IsCodeLikeBlock(node.block)) continue;
         const uint32_t contentStart = node.srcOffset;
@@ -288,7 +284,16 @@ inline bool OffsetInCodeLikeBlock(const Document& doc, const std::string& text,
         if (end < text.size() && SourceLineIsFence(text, end + 1)) {
             end = SourceLineEnd(text, end + 1);
         }
-        if (at >= start && at <= end) return true;
+        if (at >= start && at <= end) return &node;
     }
-    return false;
+    return nullptr;
+}
+
+// Whether the offset sits in code: a fence, an indented block or a
+// diagram. The commands that apply markdown formatting stand down there,
+// and the keys keep their literal meaning (soft break, caret placement
+// and the command gates read this one answer).
+inline bool OffsetInCodeLikeBlock(const Document& doc, const std::string& text,
+                                  uint32_t at) {
+    return CodeLikeBlockAt(doc, text, at) != nullptr;
 }

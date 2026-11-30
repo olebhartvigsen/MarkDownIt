@@ -167,6 +167,15 @@ const Requirements& RequirementsOf(CommandId id) {
     static const Requirements kZoomIn = Zoom(true);
     static const Requirements kZoomOut = Zoom(false);
     static const Requirements kBold = Markdown();
+    // The code toggle is the one markdown command that still acts inside
+    // a code block. It is a markdown command everywhere else (a caret in a
+    // paragraph gets the inline backticks), so it keeps the markdown gate
+    // and carries the exception on top of it.
+    static const Requirements kCodeToggle = [] {
+        Requirements r = Markdown();
+        r.codeToggle = true;
+        return r;
+    }();
     static const Requirements kClearFormat = Markdown(true);
     static const Requirements kJsonEditor = [] {
         Requirements r = Doc();
@@ -240,9 +249,10 @@ const Requirements& RequirementsOf(CommandId id) {
     case CommandId::Bold:
     case CommandId::Italic:
     case CommandId::Strike:
-    case CommandId::Code:
     case CommandId::Link:
         return kBold;
+    case CommandId::Code:
+        return kCodeToggle;
     case CommandId::ClearFormat:
         return kClearFormat;
 
@@ -373,7 +383,14 @@ bool Enabled(CommandId id, const Context& ctx) {
     if (!req.known) return false;
     if (req.needsDocument && ctx.welcome) return false;
     if (req.needsEditing && (ctx.welcome || !ctx.editing)) return false;
-    if (req.needsMarkdown && (ctx.diagram || ctx.inCode)) return false;
+    if (req.needsMarkdown && (ctx.diagram || ctx.inCode)) {
+        // The code toggle is the exception: it is the toggle of the block
+        // the caret sits in, so it stays live in a fenced or indented
+        // block and a press takes the block away. A diagram keeps it
+        // down, because the fence there is the file's own wrapper and
+        // removing it would turn the diagram into a code block.
+        if (!(req.codeToggle && ctx.inCodeText && !ctx.diagram)) return false;
+    }
     if (req.needsJson && !ctx.jsonDocument) return false;
     // One CSV record needs the kind, the mode and a caret in the grid. The
     // gate runs before the kind blocks below, so a .json document can never
@@ -446,6 +463,19 @@ bool Enabled(CommandId id, const Context& ctx) {
     return true;
 }
 
+BarBlock BlockOf(const Context& ctx) {
+    // A CSV table and a .json document are structures the bar cannot
+    // format at all: their bytes belong to another program, so the popup
+    // must never name them Body Text. The two checks come first, so a
+    // caret in a JSON row (which is code-like) still reads Json.
+    if (ctx.tableDocument) return BarBlock::Table;
+    if (ctx.jsonDocument) return BarBlock::Json;
+    // A fence, an indented block and a diagram are all code: the block the
+    // caret sits in is not prose, so the bar names it Code.
+    if (ctx.inCode) return BarBlock::Code;
+    return BarBlock::TextStyle;
+}
+
 bool DocumentHitTargetsLive(bool welcome, bool source_view) {
     // Two ways the document can stop being the thing on screen, and both
     // mean the same thing for a target drawn from it: not drawn, not
@@ -465,6 +495,7 @@ Context FromDocument(DocumentController& controller) {
     ctx.tableDocument = controller.InTableDocument();
     ctx.jsonDocument = controller.InJsonDocument();
     ctx.inCode = controller.CaretInCodeBlock();
+    ctx.inCodeText = controller.CaretInCodeTextBlock();
     ctx.hasSelection = !controller.selection().Empty();
     ctx.canUndo = controller.undo().CanUndo();
     ctx.canRedo = controller.undo().CanRedo();

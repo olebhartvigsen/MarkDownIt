@@ -74,6 +74,12 @@ struct Context {
     // The caret sits in a code-like block: a fence, an indented block or
     // a diagram inside a markdown document.
     bool inCode = false;
+    // The caret sits in the form of code the code toggle can take away: a
+    // fenced or indented code block. A diagram and a .json row are code
+    // too, but their source is wrapped in a fence the file kind owns, so
+    // toggling there would unwrap something the reader never wrote as a
+    // fence.
+    bool inCodeText = false;
     bool hasSelection = false;
     bool canUndo = false;
     bool canRedo = false;
@@ -118,6 +124,28 @@ enum class Mark : uint8_t { None, Off, On };
 // fact.
 Mark Checked(CommandId id, const Context& ctx);
 
+// The block the caret sits in, as the format bar names it.
+//
+// Enabled answers whether a control can act; the bar also has to show
+// where the caret is. The block-style popup and the `</>` control (the
+// Code command) answer from this one place, so the Windows format group
+// and the mac format bar cannot disagree about the caret's block:
+//
+//   TextStyle  a paragraph or a heading: the popup names Body Text or the
+//              heading level, and the `</>` control is the inline mark.
+//   Code       a fence, an indented block or a diagram: the popup names
+//              Code, and the `</>` control stands for that block, so it
+//              draws pressed while the caret is in it.
+//   Table      a CSV table: a structure the bar cannot format at all.
+//   Json       a .json document: the same.
+//
+// Table and Json never claim Body Text, because the text under the caret
+// is not a page with markdown around it.
+enum class BarBlock : uint8_t { TextStyle, Code, Table, Json };
+
+// The block the caret sits in, as the format bar names it.
+BarBlock BlockOf(const Context& ctx);
+
 // What a command needs. Every field is a gate the context must satisfy.
 struct Requirements {
     // False when the table grew a command this header has not classified
@@ -127,6 +155,11 @@ struct Requirements {
     bool needsEditing = false;
     // Markdown formatting: refused in a diagram document and inside code.
     bool needsMarkdown = false;
+    // The one markdown command that still acts inside a code block: the
+    // code toggle, because it is the block's own toggle and a press has
+    // to be able to take the block away. Every other markdown command
+    // stays refused there.
+    bool codeToggle = false;
     // The command changes the text, so a read-only document has no place
     // for it. needsEditing covers the mode; this one covers the kind.
     bool needsWritable = false;
