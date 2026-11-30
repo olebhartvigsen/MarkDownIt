@@ -164,6 +164,7 @@ public:
     void JsonAddElement();
     void JsonRemoveElement();
     void JsonRenameKey();
+    void JsonFold();
 
     // Appends a blank row to the table the caret is in, the way Tab
     // from the last cell does.

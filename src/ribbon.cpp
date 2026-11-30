@@ -669,6 +669,7 @@ STDMETHODIMP CRibbonCommandHandler::Execute(
     case IDC_CMD_JSON_ADD_ELEMENT:   m_pApp->JsonAddElement(); break;
     case IDC_CMD_JSON_REMOVE_ELEMENT: m_pApp->JsonRemoveElement(); break;
     case IDC_CMD_JSON_RENAME_KEY:    m_pApp->JsonRenameKey(); break;
+    case IDC_CMD_JSON_FOLD:          m_pApp->JsonFold(); break;
     case IDC_CMD_CLEARFORMAT: m_pApp->ClearFormat();  break;
     case IDC_CMD_H1:      m_pApp->SetHeading(1);       break;
     case IDC_CMD_H2:      m_pApp->SetHeading(2);       break;

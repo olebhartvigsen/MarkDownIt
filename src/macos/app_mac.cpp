@@ -426,6 +426,14 @@ void App::JsonRemoveElement() {
 }
 
 // The caret into the key of the member it is in; typing does the rename.
+void App::JsonFold() {
+    if (!controller_.InJsonDocument()) return;
+    std::string path;
+    if (!controller_.JsonFoldAtCaret(&path)) return;
+    controller_.ToggleJsonNode(path);
+    Reparse();
+}
+
 void App::JsonRenameKey() {
     controller_.BeginJsonRename();
 }

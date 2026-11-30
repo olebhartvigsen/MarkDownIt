@@ -652,6 +652,46 @@ TEST(CommandState, RenameJsonKeyIsLiveWhereTheRenameResolves) {
     EXPECT_FALSE(Enabled(CommandId::JsonRenameKey, outside));
 }
 
+// Fold (menu review L4) closes the container whose row the caret is on,
+// so its gate wants a foldable row there and nothing else will do.
+TEST(CommandState, JsonFoldNeedsAFoldableRowAtTheCaret) {
+    using commands::CommandId;
+    commands::Context ctx = Editing();
+    ctx.jsonDocument = true;
+    EXPECT_FALSE(Enabled(CommandId::JsonFold, ctx));
+    ctx.jsonFoldTarget = true;
+    EXPECT_TRUE(Enabled(CommandId::JsonFold, ctx));
+    ctx.jsonDocument = false;
+    EXPECT_FALSE(Enabled(CommandId::JsonFold, ctx));
+
+    DocumentController json;
+    json.LoadFile("{\"a\": {\"b\": 1}}", "e.json");
+    json.SetEditing(true);
+    const std::string text = json.buffer().Text();
+    const std::uint32_t innerBrace = static_cast<std::uint32_t>(
+        text.find('{', text.find('{') + 1));
+    json.selection().Collapse(CaretPos{innerBrace});
+    const commands::Context onContainer = commands::FromDocument(json);
+    EXPECT_TRUE(onContainer.jsonFoldTarget);
+    EXPECT_TRUE(Enabled(CommandId::JsonFold, onContainer));
+
+    // The row the caret resolves is the inner member, not the root.
+    std::string path;
+    EXPECT_TRUE(json.JsonFoldAtCaret(&path));
+    EXPECT_EQ(path, std::string("/a"));
+
+    // A leaf row has nothing to fold, and neither has prose outside a
+    // container.
+    const std::uint32_t leaf = static_cast<std::uint32_t>(
+        text.find('1', text.find('b')));
+    json.selection().Collapse(CaretPos{leaf});
+    EXPECT_FALSE(commands::FromDocument(json).jsonFoldTarget);
+    EXPECT_FALSE(Enabled(CommandId::JsonFold, commands::FromDocument(json)));
+
+    json.selection().Collapse(CaretPos{0});
+    EXPECT_FALSE(Enabled(CommandId::JsonFold, commands::FromDocument(json)));
+}
+
 TEST(CommandState, FromDocumentReadsJsonFileKind) {
     DocumentController json;
     json.LoadFile("{\"a\":1}", "e.json");

@@ -341,15 +341,25 @@ NSMenu* BuildMainMenu() {
              {"Align Center", @selector(alignCenter:)},
              {"Align Right", @selector(alignRight:)},
              {"Delete Table", @selector(removeTable:)}});
-        AddSubmenu(
-            tableMenu, "JSON",
-            BuildSubmenu("JSON",
-                         {{"Add Member", @selector(jsonAddMember:)},
-                          {"Remove Member", @selector(jsonRemoveMember:)},
-                          {"Add Element", @selector(jsonAddElement:)},
-                          {"Remove Element", @selector(jsonRemoveElement:)},
-                          {"Rename Key", @selector(jsonRenameKey:)}}));
         AddTopLevel(mainMenu, "Table", tableMenu);
+    }
+
+    // JSON. A JSON member is not a table row, so the commands that act on
+    // one get their own section, the twin of the JSON group on the Format
+    // tab (menu review L4, owner decision). Add Member and Add Element
+    // name the container each writes into, the two Remove items name what
+    // they take out, Rename Key starts a rename, and Fold closes or opens
+    // the container on the caret's row.
+    {
+        NSMenu* jsonMenu = BuildSubmenu(
+            "JSON",
+            {{"Add Member", @selector(jsonAddMember:)},
+             {"Add Element", @selector(jsonAddElement:)},
+             {"Remove Member", @selector(jsonRemoveMember:)},
+             {"Remove Element", @selector(jsonRemoveElement:)},
+             {"Rename Key", @selector(jsonRenameKey:)},
+             {"Fold", @selector(jsonFold:)}});
+        AddTopLevel(mainMenu, "JSON", jsonMenu);
     }
 
     // Window. NSApp gets the menu as well, so the system can append

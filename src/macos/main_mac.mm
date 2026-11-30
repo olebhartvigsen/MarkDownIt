@@ -3318,6 +3318,7 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 - (void)jsonAddElement:(id)sender { (void)sender; [self OnJsonAddElement]; }
 - (void)jsonRemoveElement:(id)sender { (void)sender; [self OnJsonRemoveElement]; }
 - (void)jsonRenameKey:(id)sender { (void)sender; [self OnJsonRenameKey]; }
+- (void)jsonFold:(id)sender { (void)sender; [self OnJsonFold]; }
 - (void)addColumnLeft:(id)sender { (void)sender; [self OnAddTableColumn:NO]; }
 - (void)addColumnRight:(id)sender { (void)sender; [self OnAddTableColumn:YES]; }
 - (void)removeColumn:(id)sender { (void)sender; [self OnRemoveTableColumn]; }
@@ -4573,6 +4574,11 @@ static const commands::CommandSpec* ToolbarCommand(NSString* identifier) {
 
 - (void)OnJsonRenameKey {
     app_->JsonRenameKey();
+    [view_ setNeedsDisplay:YES];
+}
+
+- (void)OnJsonFold {
+    app_->JsonFold();
     [view_ setNeedsDisplay:YES];
 }
 

@@ -93,6 +93,28 @@ a copy does not touch the document that is open. The marker is not a
 document edit: it lives in a sidecar file, so it works while reading,
 which is the whole point of marking a page you are reading.
 
+## The JSON document
+
+A `.json` file is edited one value at a time, like a table cell, and its
+six JSON commands are gated by the caret's own row rather than by the
+file kind alone. They sit in their own group on the Format tab and in
+their own mac menu section (menu review L4), because a JSON member is
+not a table row.
+
+| Command | Needs | Where the caret must be |
+|---------|-------|--------------------------|
+| Add Member, Remove Member | a `.json` document in edit mode | inside an object |
+| Add Element, Remove Element | a `.json` document in edit mode | inside an array |
+| Rename Key | a `.json` document in edit mode | inside an object member: the key's text or its value, since the handler clears the key from either |
+| Fold | a `.json` document in edit mode | on the row of a container that holds children |
+
+The rename row is the one that changed. It used to ask for key text
+alone, while `DocumentController::BeginJsonRename` resolves the member
+from a caret anywhere in it, so the item was greyed where the command
+would have acted. The gate now asks `JsonRenameTarget`, the handler's
+own question. Fold is view state: it closes or opens a row, creates no
+undo entry and writes nothing to disk.
+
 ## Why a fence and a diagram file are one case
 
 A standalone `.mmd` or `.svg` file is bare source. The document model

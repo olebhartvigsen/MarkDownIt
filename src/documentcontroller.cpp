@@ -1243,6 +1243,23 @@ bool DocumentController::JsonRenameTarget() const {
     return jsonedit::MemberKey(buffer_.Text(), sel_.active.offset, &key);
 }
 
+bool DocumentController::JsonFoldAtCaret(std::string* path) const {
+    if (path) path->clear();
+    if (!fileFormat_.isJson || !editing_ || !sel_.Empty()) return false;
+    const jsontree::Tree tree = jsontree::Scan(buffer_.Text());
+    if (!tree.ok) return false;
+    const std::uint32_t at = sel_.active.offset;
+    const jsontree::Row* found = nullptr;
+    for (const jsontree::Row& row : tree.rows) {
+        if (!row.canCollapse) continue;
+        if (at < row.start || at > row.end + 1) continue;
+        if (!found || row.depth > found->depth) found = &row;
+    }
+    if (!found) return false;
+    if (path) *path = found->path;
+    return true;
+}
+
 void DocumentController::PruneJsonFolds() {
     if (jsonView_.Empty()) return;
     const jsontree::Tree tree = jsontree::Scan(buffer_.Text());

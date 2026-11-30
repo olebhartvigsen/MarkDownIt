@@ -213,6 +213,7 @@ ribbon command needs a row here or a row in the next section.
 | cmdJsonAddMember | jsonAddMember |
 | cmdJsonRemoveElement | jsonRemoveElement |
 | cmdJsonRemoveMember | jsonRemoveMember |
+| cmdJsonFold | jsonFold |
 | cmdJsonRenameKey | jsonRenameKey |
 | cmdLink | toggleLink |
 | cmdLineNumbers | toggleLineNumbers |
@@ -302,7 +303,7 @@ side.
 | Home | Home tab > Documents | View > Home | Each window puts the way back to the recent page where its own chrome expects it. |
 | Quick Access Toolbar | Save, Undo and Redo repeat on the QAT | the toolbar carries its own buttons | The ribbon guideline pairs a QAT with the ribbon; the mac toolbar is the equivalent surface. |
 | Office submenu | four items flat in the File menu | File > Office submenu | The ribbon menu has the room; the mac File menu groups them by source. |
-| JSON commands | inside the Table Tools dropdown | inside the Table menu, under a JSON submenu | Both ports keep the JSON structure commands beside the table commands. A JSON member is not a table row, but the placement is shared, so it is not drift between the ports. |
+| JSON commands | the JSON group on the Format tab | the JSON menu | Both ports give the JSON structure commands, plus Fold, their own group and their own menu section, outside Table: a JSON member is not a table row (menu review L4, owner decision). The group and the menu are the same six commands in the same order. |
 
 ## The mac format bar
 

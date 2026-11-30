@@ -82,6 +82,9 @@ struct Context {
     bool jsonInObject = false;
     bool jsonInArray = false;
     bool jsonRenameTarget = false;
+    // A container the reader can fold sits on the caret's row, so Fold
+    // has a node to act on. A view fact like the fold marks themselves.
+    bool jsonFoldTarget = false;
     bool hasSelection = false;
     bool canUndo = false;
     bool canRedo = false;
@@ -149,6 +152,7 @@ struct Requirements {
     bool needsJsonMember = false;
     bool needsJsonElement = false;
     bool needsJsonRename = false;
+    bool needsJsonFold = false;
     bool needsSelection = false;
     bool needsQuery = false;
     bool needsUndo = false;

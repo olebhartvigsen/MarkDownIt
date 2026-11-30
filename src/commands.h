@@ -71,7 +71,7 @@ enum class CommandId : uint8_t {
     // body, so these are their own ids too. Rename moves the caret into a
     // key and changes no text.
     JsonAddMember, JsonRemoveMember, JsonAddElement, JsonRemoveElement,
-    JsonRenameKey,
+    JsonRenameKey, JsonFold,
     // Office.
     ImportWord, ImportPdf, ExportWord, ExportPdf,
     // App menu.
@@ -338,6 +338,11 @@ inline constexpr CommandSpec kCommands[] = {
      10239, "jsonRemoveElement:", true, NoWin, NoMac},
     {CommandId::JsonRenameKey, "Rename JSON Key", "cmdJsonRenameKey", 10240,
      "jsonRenameKey:", true, NoWin, NoMac},
+    // Fold is a view command: it closes or opens the container whose row
+    // the caret is on, and the file on disk never changes. It is the
+    // keyboard, ribbon and menu twin of the fold mark the tree draws.
+    {CommandId::JsonFold, "Fold", "cmdJsonFold", 10241, "jsonFold:", false,
+     NoWin, NoMac},
     {CommandId::AlignLeft, "Align Left", "cmdAlignLeft", 10220, "alignLeft:",
      true, NoWin, NoMac},
     {CommandId::AlignCenter, "Align Center", "cmdAlignCenter", 10221,

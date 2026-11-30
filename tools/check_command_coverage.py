@@ -38,7 +38,7 @@ STRUCTURAL = {
     "cmdTabHome", "cmdTabInsert",
 } | {  # ribbon groups, including the width split button
     "cmdGroupEdit", "cmdGroupFile", "cmdGroupFind", "cmdGroupFormat",
-    "cmdGroupHeadings", "cmdGroupHistory", "cmdGroupMarkers",
+    "cmdGroupHeadings", "cmdGroupHistory", "cmdGroupJson", "cmdGroupMarkers",
     "cmdGroupOffice", "cmdGroupParagraph", "cmdGroupRecent", "cmdGroupTable",
     "cmdGroupView",
     "cmdWidthMenu",

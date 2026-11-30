@@ -6118,6 +6118,17 @@ void AppWindow::JsonRenameKey() {
     controller_.BeginJsonRename();
 }
 
+// Fold is the keyboard and ribbon twin of the fold mark: it closes or
+// opens the container on the caret's row, and the page is parsed again
+// so Find and the drawn tree see the same rows. The fold state is view
+// state, so no undo entry and nothing written to disk.
+void AppWindow::JsonFold() {
+    std::string path;
+    if (!controller_.JsonFoldAtCaret(&path)) return;
+    controller_.ToggleJsonNode(path);
+    OnReparseTimer();
+}
+
 bool AppWindow::AddTableColumn(bool right) {
     return controller_.AddTableColumn(right);
 }

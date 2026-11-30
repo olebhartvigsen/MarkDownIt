@@ -207,6 +207,7 @@ public:
     void JsonAddElement();
     void JsonRemoveElement();
     void JsonRenameKey();
+    void JsonFold();
     // One typed character, by the shared route (decision D6): a CSV field and
     // a JSON scalar go through their shared planners, the source view edits
     // the file's bytes as typed, and markdown keeps its escaping.

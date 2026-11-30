@@ -358,6 +358,12 @@ public:
     // the item where the command would work (menu review, L3).
     bool JsonRenameTarget() const;
 
+    // The foldable row the caret sits on, as its tree path, so Fold can
+    // close or open the node the reader is looking at. False when the
+    // row holds no children, the body does not scan, or the document is
+    // not a .json one. A view fact: nothing is written to disk.
+    bool JsonFoldAtCaret(std::string* path) const;
+
     // Whether the document may be written, and the reason when it may not:
     // a .json whose fence body no longer parses is refused with the parser's
     // own error, line and column included (decision D4). Every other kind

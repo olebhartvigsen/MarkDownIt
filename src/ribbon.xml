@@ -51,6 +51,11 @@
         <String>Table</String>
       </Command.LabelTitle>
     </Command>
+    <Command Name="cmdGroupJson" Symbol="IDC_GROUP_JSON" Id="10060">
+      <Command.LabelTitle>
+        <String>JSON</String>
+      </Command.LabelTitle>
+    </Command>
     <Command Name="cmdGroupHistory" Symbol="IDC_GROUP_HISTORY" Id="10012">
       <Command.LabelTitle>
         <String>History</String>
@@ -629,6 +634,20 @@
         <Image Source="icons/edit_16.png" MinDPI="96"/>
       </Command.SmallImages>
     </Command>
+    <Command Name="cmdJsonFold" Symbol="IDC_CMD_JSON_FOLD" Id="10241">
+      <Command.LabelTitle>
+        <String>Fold</String>
+      </Command.LabelTitle>
+      <Command.TooltipTitle>
+        <String>Fold</String>
+      </Command.TooltipTitle>
+      <Command.TooltipDescription>
+        <String>Close or open the JSON container on the cursor's row</String>
+      </Command.TooltipDescription>
+      <Command.SmallImages>
+        <Image Source="icons/table-remove-row_16.png" MinDPI="96"/>
+      </Command.SmallImages>
+    </Command>
     <Command Name="cmdRemoveTable" Symbol="IDC_CMD_REMOVE_TABLE" Id="10216">
       <Command.LabelTitle>
         <String>Delete Table</String>
@@ -1147,13 +1166,6 @@
                 <Button CommandName="cmdCsvRemoveColumn" />
               </MenuGroup>
               <MenuGroup>
-                <Button CommandName="cmdJsonAddMember" />
-                <Button CommandName="cmdJsonRemoveMember" />
-                <Button CommandName="cmdJsonAddElement" />
-                <Button CommandName="cmdJsonRemoveElement" />
-                <Button CommandName="cmdJsonRenameKey" />
-              </MenuGroup>
-              <MenuGroup>
                 <Button CommandName="cmdAlignLeft" />
                 <Button CommandName="cmdAlignCenter" />
                 <Button CommandName="cmdAlignRight" />
@@ -1162,6 +1174,14 @@
                 <Button CommandName="cmdRemoveTable" />
               </MenuGroup>
             </DropDownButton>
+          </Group>
+          <Group CommandName="cmdGroupJson" SizeDefinition="SixButtons">
+            <Button CommandName="cmdJsonAddMember" />
+            <Button CommandName="cmdJsonAddElement" />
+            <Button CommandName="cmdJsonRemoveMember" />
+            <Button CommandName="cmdJsonRemoveElement" />
+            <Button CommandName="cmdJsonRenameKey" />
+            <Button CommandName="cmdJsonFold" />
           </Group>
         </Tab>
       </Ribbon.Tabs>

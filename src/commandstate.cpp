@@ -59,10 +59,11 @@ bool CsvEditCommand(CommandId id) {
     }
 }
 
-// The commands that add, remove or rename a JSON member, element or key
-// (plan 2026-11-29, slice 6). They are live in a .json document in edit
-// mode, narrowed by the caret's container, and the markdown and CSV
-// structure commands stay down there.
+// The commands that act on a .json document in edit mode (plan
+// 2026-11-29, slice 6): add, remove and rename a member, element or key,
+// plus the fold of the row under the caret. They are narrowed by the
+// caret's own container, and the markdown and CSV structure commands
+// stay down there.
 bool JsonStructureCommand(CommandId id) {
     switch (id) {
     case CommandId::JsonAddMember:
@@ -70,6 +71,7 @@ bool JsonStructureCommand(CommandId id) {
     case CommandId::JsonAddElement:
     case CommandId::JsonRemoveElement:
     case CommandId::JsonRenameKey:
+    case CommandId::JsonFold:
         return true;
     default:
         return false;
@@ -208,6 +210,11 @@ const Requirements& RequirementsOf(CommandId id) {
     static const Requirements kJsonRename = [] {
         Requirements r = Doc(true);
         r.needsJsonRename = true;
+        return r;
+    }();
+    static const Requirements kJsonFold = [] {
+        Requirements r = Doc(true);
+        r.needsJsonFold = true;
         return r;
     }();
     // One entry per TableNeed, in declaration order, so the table rows
@@ -373,6 +380,8 @@ const Requirements& RequirementsOf(CommandId id) {
         return kJsonElement;
     case CommandId::JsonRenameKey:
         return kJsonRename;
+    case CommandId::JsonFold:
+        return kJsonFold;
     case CommandId::AlignLeft:
     case CommandId::AlignCenter:
     case CommandId::AlignRight:
@@ -442,6 +451,13 @@ bool Enabled(CommandId id, const Context& ctx) {
     // command would have acted (menu review, L3).
     if (req.needsJsonRename &&
         !(ctx.jsonDocument && ctx.editing && ctx.jsonRenameTarget)) {
+        return false;
+    }
+    // Fold closes the row the caret is on, so the gate wants a foldable
+    // row there: a leaf, an array's scalar or the prose around a .json
+    // document has nothing to fold.
+    if (req.needsJsonFold &&
+        !(ctx.jsonDocument && ctx.editing && ctx.jsonFoldTarget)) {
         return false;
     }
     if (ctx.jsonDocument) {
@@ -548,6 +564,7 @@ Context FromDocument(DocumentController& controller) {
         ctx.jsonInObject = inObject;
         ctx.jsonInArray = inArray;
         ctx.jsonRenameTarget = controller.JsonRenameTarget();
+        ctx.jsonFoldTarget = controller.JsonFoldAtCaret(nullptr);
     }
     if (ctx.inTable) {
         const TableCapabilities caps = controller.CaretTableCapabilities();
