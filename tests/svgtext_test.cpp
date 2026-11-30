@@ -1,4 +1,5 @@
 #include "gtest_lite.h"
+#include "macos/svg_mac.h"
 #include "svgappearance.h"
 #include "svgtext.h"
 
@@ -1197,4 +1198,307 @@ TEST(SvgColour, KeepsTheAlphaOfAFadedSource) {
     dark.ink = platform::Color{0.9f, 0.9f, 0.9f, 1.0f};
     const platform::Color faded{0.0f, 0.0f, 0.0f, 0.35f};
     EXPECT_NEAR(svg::ForAppearance(faded, dark).a, 0.35f, 0.001);
+}
+
+// ---------------------------------------------------------------------------
+// A dark page and an SVG document: what the shared scene draws.
+//
+// Each case below is one way a colour can arrive in an SVG, taken from the
+// audit in references/night-mode-reference.md section 42. The document is
+// built from a string, drawn through the render target seam into a
+// recorder, and the colour that reaches the recorder is the assertion. No
+// raster and no platform graphics, so both runners print the same bytes.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+constexpr float kInk = 0.902f;      // #e6e6e6, the dark page's text
+constexpr float kPaper = 0.118f;    // #1e1e1e, the dark page itself
+constexpr float kSurface = 0.153f;  // #272727, the card a picture sits in
+
+svg::Appearance DarkPage() {
+    svg::Appearance appearance;
+    appearance.dark = true;
+    appearance.ink = platform::Color{kInk, kInk, kInk, 1.0f};
+    appearance.paper = platform::Color{kPaper, kPaper, kPaper, 1.0f};
+    appearance.surface = platform::Color{kSurface, kSurface, kSurface, 1.0f};
+    return appearance;
+}
+
+// The fixed-width stand-in for a text engine, the one the parity dumps use.
+class SvgNightMetrics final : public platform::TextEngine {
+public:
+    std::vector<platform::TextLine> MeasureWrapped(
+        const std::vector<platform::GlyphRun>& runs, float, float) override {
+        platform::TextLine line;
+        line.runs = runs;
+        for (const auto& run : runs) {
+            line.width += static_cast<float>(run.text.size()) * run.font.size * 0.5f;
+            line.height = std::max(line.height, run.font.size);
+            line.ascent = run.font.size * 0.8f;
+        }
+        return {line};
+    }
+    uint32_t HitTestOffset(const platform::TextLine&, float, bool*) const override {
+        return 0;
+    }
+    platform::Rect OffsetToRect(const platform::TextLine&, uint32_t) const override {
+        return platform::Rect{};
+    }
+    float LineHeight(const platform::FontSpec& font) const override {
+        return font.size;
+    }
+};
+
+// Records the colours that reach the target, in draw order.
+class SvgNightRecorder final : public platform::RenderTarget {
+public:
+    struct Text {
+        std::string text;
+        platform::Color colour;
+    };
+    std::vector<platform::Color> fills;
+    std::vector<platform::Color> strokes;
+    std::vector<Text> texts;
+
+    void FillRect(const platform::Rect&, const platform::Color& c) override {
+        fills.push_back(c);
+    }
+    void FillRoundedRect(const platform::Rect&, float,
+                         const platform::Color& c) override {
+        fills.push_back(c);
+    }
+    void StrokeRect(const platform::Rect&, const platform::Color& c, float) override {
+        strokes.push_back(c);
+    }
+    void StrokeRoundedRect(const platform::Rect&, float,
+                           const platform::Color& c, float) override {
+        strokes.push_back(c);
+    }
+    void StrokeLine(float, float, float, float, const platform::Color& c,
+                    float) override {
+        strokes.push_back(c);
+    }
+    void DrawText(const std::string& text, const platform::FontSpec&, float,
+                  float, const platform::Color& c) override {
+        texts.push_back(Text{text, c});
+    }
+    void DrawBitmap(platform::BitmapHandle, const platform::Rect&) override {}
+    void FillEllipse(const platform::Rect&, const platform::Color& c) override {
+        fills.push_back(c);
+    }
+    void StrokeEllipse(const platform::Rect&, const platform::Color& c,
+                       float) override {
+        strokes.push_back(c);
+    }
+    void FillPolygon(const std::vector<platform::Point>&,
+                     const platform::Color& c) override {
+        fills.push_back(c);
+    }
+    void StrokePolygon(const std::vector<platform::Point>&,
+                       const platform::Color& c, float, bool) override {
+        strokes.push_back(c);
+    }
+    void FillPieSlice(const platform::Rect&, float, float,
+                      const platform::Color&) override {}
+    void PushClip(const platform::Rect&) override {}
+    void PopClip() override {}
+};
+
+std::string SvgHead() {
+    return "<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'>";
+}
+
+// Loads the document for the dark page, draws it, and answers the recorder.
+SvgNightRecorder SvgDrawDark(const std::string& xml) {
+    platform::SvgDoc doc;
+    doc.SetAppearance(DarkPage());
+    SvgNightRecorder recorder;
+    SvgNightMetrics engine;
+    if (!doc.Load(svg::ResolveLightDark(xml, true))) return recorder;
+    doc.Draw(&recorder, &engine, 0.0f, 0.0f, 200.0f, 200.0f);
+    return recorder;
+}
+
+// Eight bits of a channel is far finer than any difference the page shows.
+bool SvgIsColour(const platform::Color& c, float r, float g, float b) {
+    return std::abs(c.r - r) < 0.01f && std::abs(c.g - g) < 0.01f &&
+           std::abs(c.b - b) < 0.01f;
+}
+
+bool SvgIsInk(const platform::Color& c) {
+    return SvgIsColour(c, kInk, kInk, kInk);
+}
+bool SvgIsPaper(const platform::Color& c) {
+    return SvgIsColour(c, kPaper, kPaper, kPaper);
+}
+bool SvgIsSurface(const platform::Color& c) {
+    return SvgIsColour(c, kSurface, kSurface, kSurface);
+}
+
+}  // namespace
+
+// 1. A presentation attribute: the form the reader has always understood.
+TEST(SvgNightMode, PresentationAttributeBlackIsInk) {
+    const SvgNightRecorder r = SvgDrawDark(SvgHead() +
+        "<text x='5' y='20' fill='#000000'>A</text></svg>");
+    ASSERT_TRUE(r.texts.size() == 1u);
+    EXPECT_TRUE(SvgIsInk(r.texts.front().colour));
+}
+
+// 2. An inline style attribute. The reader ignored fill here, so the label
+// fell back to the black default and vanished on a dark page.
+TEST(SvgNightMode, InlineStyleBlackIsInk) {
+    const SvgNightRecorder r = SvgDrawDark(SvgHead() +
+        "<text x='5' y='20' style='fill:#000000'>A</text></svg>");
+    ASSERT_TRUE(r.texts.size() == 1u);
+    EXPECT_TRUE(SvgIsInk(r.texts.front().colour));
+}
+
+// 3. A stylesheet rule with a class selector.
+TEST(SvgNightMode, ClassRuleBlackIsInk) {
+    const SvgNightRecorder r = SvgDrawDark(SvgHead() +
+        "<style>.label { fill: #000000; }</style>"
+        "<text class='label' x='5' y='20'>A</text></svg>");
+    ASSERT_TRUE(r.texts.size() == 1u);
+    EXPECT_TRUE(SvgIsInk(r.texts.front().colour));
+}
+
+// 4. A stylesheet rule with an element selector.
+TEST(SvgNightMode, ElementRuleBlackIsInk) {
+    const SvgNightRecorder r = SvgDrawDark(SvgHead() +
+        "<style>text { fill: #000000; }</style>"
+        "<text x='5' y='20'>A</text></svg>");
+    ASSERT_TRUE(r.texts.size() == 1u);
+    EXPECT_TRUE(SvgIsInk(r.texts.front().colour));
+}
+
+// 5. An inherited colour from an ancestor group.
+TEST(SvgNightMode, InheritedBlackIsInk) {
+    const SvgNightRecorder r = SvgDrawDark(SvgHead() +
+        "<g fill='#000000'><text x='5' y='20'>A</text></g></svg>");
+    ASSERT_TRUE(r.texts.size() == 1u);
+    EXPECT_TRUE(SvgIsInk(r.texts.front().colour));
+}
+
+// 6. currentColor, resolved against the inherited `color`.
+TEST(SvgNightMode, CurrentColorBlackIsInk) {
+    const SvgNightRecorder r = SvgDrawDark(SvgHead() +
+        "<g color='#000000'><text x='5' y='20' fill='currentColor'>A</text>"
+        "</g></svg>");
+    ASSERT_TRUE(r.texts.size() == 1u);
+    EXPECT_TRUE(SvgIsInk(r.texts.front().colour));
+}
+
+// 7. Nothing is stated at all: the document default is black.
+TEST(SvgNightMode, DefaultBlackIsInk) {
+    const SvgNightRecorder r =
+        SvgDrawDark(SvgHead() + "<text x='5' y='20'>A</text></svg>");
+    ASSERT_TRUE(r.texts.size() == 1u);
+    EXPECT_TRUE(SvgIsInk(r.texts.front().colour));
+}
+
+// A shape, not a label: a black fill and a black stroke are the ink too.
+TEST(SvgNightMode, BlackShapeAndStrokeAreInk) {
+    const SvgNightRecorder r = SvgDrawDark(SvgHead() +
+        "<rect x='4' y='4' width='20' height='20' fill='#000000'"
+        " stroke='#000000'/></svg>");
+    ASSERT_TRUE(r.fills.size() == 1u);
+    ASSERT_TRUE(r.strokes.size() == 1u);
+    EXPECT_TRUE(SvgIsInk(r.fills.front()));
+    EXPECT_TRUE(SvgIsInk(r.strokes.front()));
+}
+
+// A saturated colour is itself, on every path it can arrive by. Turning it
+// into its inverse would change what the diagram means (section 4.1).
+TEST(SvgNightMode, SaturatedColourDoesNotMove) {
+    const SvgNightRecorder attribute = SvgDrawDark(SvgHead() +
+        "<text x='5' y='20' fill='#cc0000'>A</text></svg>");
+    ASSERT_TRUE(attribute.texts.size() == 1u);
+    EXPECT_TRUE(SvgIsColour(attribute.texts.front().colour, 0.8f, 0.0f, 0.0f));
+
+    const SvgNightRecorder styled = SvgDrawDark(SvgHead() +
+        "<text x='5' y='20' style='fill: rgb(204, 0, 0)'>A</text></svg>");
+    ASSERT_TRUE(styled.texts.size() == 1u);
+    EXPECT_TRUE(SvgIsColour(styled.texts.front().colour, 0.8f, 0.0f, 0.0f));
+
+    const SvgNightRecorder byClass = SvgDrawDark(SvgHead() +
+        "<style>.error { fill: #cc0000; }</style>"
+        "<text class='error' x='5' y='20'>A</text></svg>");
+    ASSERT_TRUE(byClass.texts.size() == 1u);
+    EXPECT_TRUE(SvgIsColour(byClass.texts.front().colour, 0.8f, 0.0f, 0.0f));
+
+    // A dark navy is dark, but it is a hue, not a neutral, so it stays.
+    const SvgNightRecorder navy = SvgDrawDark(SvgHead() +
+        "<rect x='4' y='4' width='20' height='20' fill='#000080'/></svg>");
+    ASSERT_TRUE(navy.fills.size() == 1u);
+    EXPECT_TRUE(SvgIsColour(navy.fills.front(), 0.0f, 0.0f, 0.502f));
+}
+
+// A white canvas becomes the surface the picture sits in; a white shape
+// that is not the canvas becomes the paper. Neither glows on a dark page.
+TEST(SvgNightMode, WhiteCanvasBecomesTheSurface) {
+    const SvgNightRecorder r = SvgDrawDark(SvgHead() +
+        "<rect x='0' y='0' width='100' height='100' fill='#ffffff'/>"
+        "<text x='5' y='20'>A</text></svg>");
+    ASSERT_TRUE(r.fills.size() == 1u);
+    EXPECT_TRUE(SvgIsSurface(r.fills.front()));
+}
+
+TEST(SvgNightMode, WhiteShapeThatIsNotTheCanvasBecomesThePaper) {
+    const SvgNightRecorder r = SvgDrawDark(SvgHead() +
+        "<rect x='4' y='4' width='20' height='20' fill='#ffffff'/></svg>");
+    ASSERT_TRUE(r.fills.size() == 1u);
+    EXPECT_TRUE(SvgIsPaper(r.fills.front()));
+}
+
+// A dark grey that can still be read on the dark page keeps its value. The
+// rule is not a blunt inversion.
+TEST(SvgNightMode, ReadableDarkGreyDoesNotMove) {
+    const SvgNightRecorder r = SvgDrawDark(SvgHead() +
+        "<text x='5' y='20' fill='#555555'>A</text></svg>");
+    ASSERT_TRUE(r.texts.size() == 1u);
+    EXPECT_TRUE(SvgIsColour(r.texts.front().colour, 0.333f, 0.333f, 0.333f));
+}
+
+// A near black grey is still invisible on the dark page, so it is ink.
+TEST(SvgNightMode, NearBlackGreyIsInk) {
+    const SvgNightRecorder r = SvgDrawDark(SvgHead() +
+        "<text x='5' y='20' fill='#3f3f3f'>A</text></svg>");
+    ASSERT_TRUE(r.texts.size() == 1u);
+    EXPECT_TRUE(SvgIsInk(r.texts.front().colour));
+}
+
+// The document is never touched. A dark draw leaves the source string and
+// the parsed colour as they were, and the same markup still draws black for
+// a light page.
+TEST(SvgNightMode, DocumentIsUnchangedByADarkDraw) {
+    const std::string xml = SvgHead() +
+        "<g fill='#000000'><text x='5' y='20'>A</text></g></svg>";
+    const std::string before = xml;
+
+    platform::SvgDoc doc;
+    doc.SetAppearance(DarkPage());
+    ASSERT_TRUE(doc.Load(svg::ResolveLightDark(xml, true)));
+    // The parsed style holds the colour the file wrote, not the one drawn.
+    ASSERT_TRUE(doc.shapes().size() == 1u);
+    EXPECT_TRUE(SvgIsColour(doc.shapes().front().style.fill, 0.0f, 0.0f, 0.0f));
+
+    SvgNightRecorder dark;
+    SvgNightMetrics engine;
+    doc.Draw(&dark, &engine, 0.0f, 0.0f, 200.0f, 200.0f);
+    ASSERT_TRUE(dark.texts.size() == 1u);
+    EXPECT_TRUE(SvgIsInk(dark.texts.front().colour));
+
+    // Neither the caller's string nor the scene's own style moved.
+    EXPECT_TRUE(xml == before);
+    EXPECT_TRUE(SvgIsColour(doc.shapes().front().style.fill, 0.0f, 0.0f, 0.0f));
+
+    // And a light draw of the same document is still black on white.
+    platform::SvgDoc light;
+    ASSERT_TRUE(light.Load(svg::ResolveLightDark(xml, false)));
+    SvgNightRecorder onPaper;
+    light.Draw(&onPaper, &engine, 0.0f, 0.0f, 200.0f, 200.0f);
+    ASSERT_TRUE(onPaper.texts.size() == 1u);
+    EXPECT_TRUE(SvgIsColour(onPaper.texts.front().colour, 0.0f, 0.0f, 0.0f));
 }
