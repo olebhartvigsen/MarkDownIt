@@ -1039,3 +1039,114 @@ Therefore:
 ```
 
 Both modes must ultimately represent **the same underlying document**.
+
+---
+
+# 42. SVG documents: the path a colour takes to the screen
+
+This section is the audit behind the rule in section 4 and section 5. It
+names every way a fill or a stroke can arrive in an SVG document, says
+where the value is read today, and says why a black value survives the
+dark page. It is written before the scene remap so the list is complete
+before any code moves.
+
+Scope: an SVG that the reader parses into a scene. That is a fenced
+```svg block, an inline SVG block in a markdown file, and a standalone
+.svg file opened as a document. An SVG referenced as an image
+(``![x](drawing.svg)``) is decoded by the image service and is not part
+of this path; section 7 governs it and it stays unmodified.
+
+## 42.1 The path, end to end
+
+1. ``DocumentRenderer::GetSvgDoc`` (src/document_renderer.cpp) takes the
+   fence bytes from ``Node::raw``, converts them to UTF-8, and runs
+   ``svg::PrepareSvgForAppearance`` on the string. The Windows picture
+   path does the same in ``Renderer::GetSvgDoc`` (src/renderer.cpp), and
+   the home screen does it in ``WelcomeScreen::SetRecentFiles``
+   (src/welcome_screen.cpp).
+2. ``PrepareSvgForAppearance`` (src/svgtext.cpp) is three passes over the
+   markup: ``ResolveLightDark``, then ``AdaptForDark``, then
+   ``InkBareText``. All three rewrite characters in the XML string. None
+   of them parses a document.
+3. ``SvgScene::Load`` hands the rewritten string to the platform's
+   reader. Both ports end in the same one: macOS through
+   ``src/macos/svg_raster_mac.cpp`` and Windows through
+   ``src/windows/svg_raster_win.cpp``, both to ``platform::SvgDoc``
+   (src/macos/svg_mac.cpp, despite the directory). ``SvgDoc::Load``
+   parses with pugixml and ``ReadShapes`` builds a ``Shape`` per element,
+   each with a ``Style`` from ``ReadStyle``.
+4. ``SvgDoc::Draw`` (src/macos/svg_mac.cpp) walks the shapes and calls
+   ``FillRect``, ``FillRoundedRect``, ``FillEllipse``, ``FillPolygon``,
+   ``StrokeRect``, ``StrokeLine``, ``StrokePolygon`` and ``DrawText`` on
+   the ``RenderTarget`` seam, passing ``shape.style.fill`` and
+   ``shape.style.stroke`` unchanged.
+5. The rasters only forward. ``SvgRenderTarget::Brush`` in
+   src/svgdoc.cpp sets the Direct2D brush to the colour it was handed;
+   the mac side draws through the same seam. Neither raster reads the
+   theme, and neither should.
+
+So the colour decision has to sit at step 3 or 4, in the shared scene.
+Nothing below step 4 knows that a dark page exists, and nothing above
+step 3 understands an attribute.
+
+## 42.2 Why black survives
+
+The scene has no appearance of its own. ``ReadStyle`` copies what the
+markup says and ``Draw`` paints it. Three separate things then go wrong,
+and only the first is covered by the textual remap.
+
+- The scene reads only presentation attributes. ``ReadStyle`` reads
+  ``fill=`` and ``stroke=`` and nothing else for colour. A fill written
+  in a style attribute or in a stylesheet never reaches the ``Style``.
+  ``AdaptForDark`` does rewrite ``fill:#000000`` inside a style
+  attribute or a ``<style>`` block, but the reader never looks there, so
+  the rewritten value is dropped on the floor and the shape falls back
+  to the default fill, which is black (``SvgDoc::Load`` seeds the root
+  style with ``Color{0, 0, 0, 1}``). A label written
+  ``<text style="fill:#000000">`` draws black on a dark page. Measured
+  before the change: ``fill='#000000'`` gives #e6e6e6, and
+  ``style='fill:#000000'`` gives #000000.
+- ``currentColor`` is not resolved anywhere in the scene. ``ReadColor``
+  refuses the keyword, ``ReadStyle`` has no ``color`` property, and
+  ``AdaptForDark`` leaves the keyword alone on purpose. The element ends
+  up with no fill at all and takes the same black default. Measured
+  before the change: ``<g color="#000000"><text fill="currentColor">``
+  gives #000000.
+- The textual remap is a blunt lightness flip, not the rule in section
+  4.1. ``AdaptForDark`` maps lightness ``l`` to ``1 - l`` for every
+  colour it can read. A saturated red #cc0000 becomes #f04242, and a
+  dark grey #333333 becomes #cccccc. Both are inversions of colours that
+  were never black or white, which section 4.1 forbids.
+
+## 42.3 Every way a colour can arrive
+
+The list is the test list. "Reaches the Style" means the value is
+present when ``Draw`` paints, before any remap.
+
+| How the colour is written | Example | Read today | Reaches the Style |
+|---|---|---|---|
+| Presentation attribute | ``<text fill="#000000">``, ``stroke=`` | ``ReadStyle``, ``ReadColor`` | yes |
+| Inline style attribute | ``<text style="fill:#000000">`` | not read for colour; only ``font-style`` is checked | no |
+| Stylesheet rule, class selector | ``.label { fill: #000000 }`` with ``class="label"`` | not read; only ``ExtractTextRuns`` parses stylesheets, and that pass does not build the scene | no |
+| Stylesheet rule, element selector | ``text { fill: #000000 }`` | not read | no |
+| Inherited from an ancestor group | ``<g fill="#000000"><text>`` | ``ReadStyle`` starts from the parent's ``Style`` | yes |
+| ``currentColor`` | ``<g color="#000000"><text fill="currentColor">`` | keyword refused, no ``color`` property | no |
+| Default when nothing is stated | ``<text>`` with no colour | root style is black, and ``Draw`` falls back to black for text | yes, as black |
+
+Two more forms sit outside colour but change what is painted, and the
+remap must not disturb them: ``fill="none"`` as an attribute, which the
+reader honours by clearing the fill, and paint servers such as
+``url(#grad)``, which the reader treats as no fill at all. The style
+form ``style="fill:none"`` is not read, so such a shape keeps the
+inherited black fill and paints a black box; that is the same missing
+style plumbing as the second row of the table. ``stop-color`` and
+``flood-color`` belong to gradients and filters that this reader does
+not draw.
+
+## 42.4 What the audit asks for
+
+The scene has to learn the paths it does not read (style attribute,
+stylesheet with a class or an element selector, ``currentColor``), and
+the decision about a colour has to move out of the string passes and
+into one function in the shared scene, so both ports get it from one
+place and a test can see the colour that is drawn.
