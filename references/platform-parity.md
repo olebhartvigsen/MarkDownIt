@@ -280,10 +280,29 @@ listed here with its reason, so the set stays deliberate.
 | shareDocument | Share is a platform service with no Windows twin in this app. |
 | toggleTabBar | The mac window has a tab bar setting with no Windows twin; the Windows frame uses the ribbon. |
 | setBodyText | The Windows ribbon sets a heading but never takes one off, so the command has no ribbon twin. The mac format bar's style popup names Body Text directly, and the Blocks menu carries it. Give Windows a row when the ribbon grows one. |
-| setHeading4 | The Windows ribbon offers levels 1 to 3; the mac menu and the format bar offer the six levels markdown has. Levels 4 to 6 stay reachable on Windows through their accelerators. |
+| setHeading4 | The Windows ribbon offers levels 1 to 3; the mac menu and the format bar offer the six levels markdown has. Levels 4 to 6 stay reachable on Windows through Ctrl+4 to Ctrl+6, and the mac menu now gives them Cmd+4 to Cmd+6. |
 | setHeading5 | Same as setHeading4. |
 | setHeading6 | Same as setHeading4. |
 | zoomReset | The Windows zoom resets through the width or zoom commands. |
+
+## Deliberate wording and shortcut differences
+
+`references/menu-review.md` confirms these as surface choices. They are
+rows here so a later reader does not treat them as drift and "fix" one
+side.
+
+| Difference | Windows | macOS | Reason |
+|---|---|---|---|
+| Application menu | About and Set as Default Reader sit in the File menu | About, Settings, Set as Default Reader, Services, Hide, Hide Others, Show All and Quit sit in the MarkDownIt menu | The mac application menu is the platform's own, and its items stay in their standard places. |
+| Shortcut modifier | Control | Command | The platform's own modifier, with the same letters, on every command that has a key on both sides. |
+| Code | Ctrl+backtick | no key | Cmd+backtick is AppKit's window cycling, and taking it would break a system shortcut. The command is in the Format menu on both ports. |
+| Zoom keys | Ctrl and plus, Ctrl and minus, Ctrl+0 for Actual Size | Cmd and plus (also Cmd and equals), Cmd and minus, Cmd+0 | The same three commands under the platform modifier. The Windows keys are the early branches in `AppWindow::OnKeyDown`. |
+| Find Next and Find Previous | buttons in the find bar | Edit > Find menu items with Cmd+G and Cmd+Shift+G | The Windows find bar is where the query is typed, so the steps live there. |
+| Ribbon captions | Table, H1 to H3, Bullets, Numbering | Insert Table…, Heading 1 to 3, Bulleted List, Numbered List | The ribbon group label carries the missing word and the buttons are narrow; the mac menu has no group label above the item. |
+| Home | Home tab > Documents | View > Home | Each window puts the way back to the recent page where its own chrome expects it. |
+| Quick Access Toolbar | Save, Undo and Redo repeat on the QAT | the toolbar carries its own buttons | The ribbon guideline pairs a QAT with the ribbon; the mac toolbar is the equivalent surface. |
+| Office submenu | four items flat in the File menu | File > Office submenu | The ribbon menu has the room; the mac File menu groups them by source. |
+| JSON commands | inside the Table Tools dropdown | inside the Table menu, under a JSON submenu | Both ports keep the JSON structure commands beside the table commands. A JSON member is not a table row, but the placement is shared, so it is not drift between the ports. |
 
 ## The mac format bar
 
