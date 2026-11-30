@@ -365,7 +365,7 @@ control carried a visible state at all.
 | Highlight | mac Format menu and toolbar, Windows ribbon | both marked | on while the selection touches a marker | Right answer. Unchanged, and the shared `SelectionHasMarker` is the source for all three. |
 | Body Text, Heading 1 to 6 | mac Format > Blocks, Windows ribbon (1 to 3) | mac nothing, Windows pressed for the caret's level | the level the caret is in | The mac blocks menu carried no checkmark at all, so the Blocks submenu could not say where the caret was. Added from `GetFormatState().headingLevel`. |
 | Bulleted List, Numbered List, Quote | mac Format > Blocks, Windows ribbon | mac nothing, Windows pressed | on while the caret is in that block | Same gap as the headings. Added from `FormatState`. |
-| Show Tab Bar | mac View menu | title swaps Show/Hide, no checkmark | the title names the next state | This is the AppKit convention for a window switch, and the item is not a checkmark. Kept, and now recorded below. |
+| Show Tab Bar | mac View menu | title swaps Show/Hide, no checkmark | the title names the next state | This is the AppKit convention for a window switch, and the item is not a checkmark, so it stays a title. Kept. |
 | Enter Full Screen | mac View menu | title swaps Enter/Exit | the title names the next state | AppKit's own convention. Kept. |
 | Edit Mode (toolbar) | mac toolbar | title swaps Edit/Done | the title says what the press does | The mac way to show a mode in the toolbar. Kept, and it now syncs through the same path. |
 | Set as Default Reader | Windows File menu | label swaps Associate/Unassociate | the label says which way the press goes | The two-state label is the menu idiom in a ribbon menu, which has no checkmark control (`ribbon-menu-guidelines` section 11). Kept. |
@@ -393,10 +393,11 @@ Two things the audit turned up beyond the marks:
 ## What changed
 
 The 15 wording findings and the 2 shortcut findings were fixed in
-commits 6ed47ea (names) and e5cb3a9 (keys), and the state marks in the
-commit that added this section. The tables above record the
-surfaces as the review found them at 74ea1a8, so a name that no longer
-exists on one port is the finding itself, not today's label.
+commits 6ed47ea (names) and e5cb3a9 (keys). The deliberate differences
+went into the ledger in f6d05df, and the state marks in c9c9143. The
+tables above record the surfaces as the review found them at 74ea1a8,
+so a name that no longer exists on one port is the finding itself, not
+today's label.
 
 F18 and F19 stay open, as do L1 to L4. The differences this review
 confirmed as deliberate now have rows in
