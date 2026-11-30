@@ -203,6 +203,11 @@ public:
     bool VerticalNeighbour(uint32_t offset, float desiredX, int delta,
                            uint32_t* outOffset);
 
+    // Where a page key lands: the drawn line nearest the point one page
+    // away from the caret, in the direction the key moves.
+    uint32_t PageTarget(uint32_t offset, float* desiredX, float distance,
+                        bool up) const;
+
     // The nearest drawn position to a source offset, so a caret from
     // outside the document model never lands inside a marker.
     uint32_t NormalizeToRenderedCaret(uint32_t offset) const;

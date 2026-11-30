@@ -498,6 +498,11 @@ bool ContentView::VerticalNeighbour(uint32_t offset, float desiredX, int delta,
     return moved;
 }
 
+uint32_t ContentView::PageTarget(uint32_t offset, float* desiredX,
+                                 float distance, bool up) const {
+    return renderer_.PageKeyTarget(offset, desiredX, distance, up);
+}
+
 bool ContentView::TableFilterAt(float x, float y, size_t* column) const {
     return renderer_.TableFilterAt(x, y, column);
 }
