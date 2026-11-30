@@ -102,8 +102,9 @@ MIN_INK = 0.5  # percent of the pane
 # The source view is one monospace buffer, and the two monospace fonts
 # wrap it at different words, so its text rows cannot be paired by
 # index; it is measured by its pitch instead, with a wider count margin
-# for the wrap difference.
-WRAP_STATES = {"source"}
+# for the wrap difference. json-edit is a source-view frame too since
+# 2026-11-30, so it takes the same measure.
+WRAP_STATES = {"source", "json-edit"}
 WRAP_TOL_COUNT = 4
 
 TRIM_RIGHT = 20  # the scrollbar edge

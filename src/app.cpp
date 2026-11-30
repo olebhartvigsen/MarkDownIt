@@ -4377,6 +4377,14 @@ void AppWindow::QAAdvance() {
             // typed characters are plain bytes into the file. The frame
             // photographs that view, and the logged growth is the buffer's,
             // so a state whose edit stopped happening logs a zero delta.
+            // The previous state (csv-edit) leaves edit mode on, and a mode
+            // switch that is already on does not re-enter the view, so the
+            // walk flips it off and on to land in the same place the reader
+            // lands in.
+            if (editing_) {
+                SetEdit(false);
+                SetEdit(true);
+            }
             const std::string& text = buffer_.Text();
             const size_t at = text.find("\"Odense\"");
             const uint32_t caret = static_cast<uint32_t>(
@@ -5098,7 +5106,6 @@ commands::Context AppWindow::CommandContext() {
     ctx.wrap = renderer_.Wrap();
     ctx.outlineVisible = IsOutlineVisible();
     ctx.darkMode = appearance_ == theme::Appearance::Dark;
-    ctx.analyticsEnabled = settings_.analyticsEnabled;
     ctx.lineNumbers = settings_.documentLineNumbers;
     return ctx;
 }
@@ -6703,16 +6710,12 @@ bool AppWindow::IsOutlineVisible() const {
     return outline_.IsCreated() && outline_.IsVisible();
 }
 
-// The Windows opt-out. There is no settings dialog on this port, so the
-// View group toggle is the one place the choice is made; the setting is
-// the same field both ports store (AnalyticsEnabled in the registry).
-void AppWindow::ToggleUsageStatistics() {
-    settings_.analyticsEnabled = !settings_.analyticsEnabled;
-    SaveSettings(settings_);
-    if (g_pRibbonFramework)
-        g_pRibbonFramework->InvalidateUICommand(IDC_CMD_USAGE_STATS,
-            UI_INVALIDATIONS_PROPERTY, &UI_PKEY_BooleanValue);
-}
+// Usage statistics has no ribbon toggle since 2026-11-30: the owner keeps
+// the setting in the settings surface only. Windows has no settings window
+// of its own, so the REG value (AnalyticsEnabled) is read at launch and
+// written only by a settings surface that does not exist here yet; the mac
+// settings window carries the checkbox. The stored field is unchanged, and
+// there is no command row left.
 
 // Line numbers in the rendered document, the same stored field the mac
 // checkbox writes (DocumentLineNumbers in the registry). It is off by
