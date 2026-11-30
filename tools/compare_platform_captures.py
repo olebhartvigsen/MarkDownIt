@@ -44,6 +44,8 @@ from PIL import Image
 # csv-edit and json-edit photograph an edit in progress: the same cell with
 # two typed characters in it, and the same JSON value with two typed
 # characters in the source view (a .json is edited there since 2026-11-30).
+# json-return is the same tree before and after one edit session: it
+# photographs the page a .json returns to when the mode leaves.
 # Their counts are asserted by the smoke scripts, so the frame only has to
 # show that the edit is drawn where the reader left it.
 # The six diagram states open one page each,
@@ -54,7 +56,7 @@ from PIL import Image
 # artifacts from a walk that predates a state still compare cleanly.
 STATES = ["doc", "find", "edit", "outline", "source", "lines-on", "lower", "end",
           "tail", "shared", "csv-pinned", "csv-find", "json-tree", "json-find",
-          "csv-edit", "json-edit",
+          "csv-edit", "json-edit", "json-return",
           "dark", "settings",
           "diagram-sequence", "diagram-gantt", "diagram-pie",
           "diagram-state", "diagram-pie-uneven", "diagram-pie-many"]

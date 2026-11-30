@@ -42,7 +42,7 @@ $log = (Resolve-Path $OutDir).Path + "\walk.log"
 # must see the pristine page comes first.
 $states = @("doc", "find", "edit", "outline", "source", "lines-on", "lower", "end", "tail", "tail2",
             "dark", "welcome-dark", "print-pages", "shared", "csv-pinned", "csv-find",
-            "json-tree", "json-find", "csv-edit", "json-edit",
+            "json-tree", "json-find", "csv-edit", "json-edit", "json-return",
             "diagram-sequence", "diagram-gantt", "diagram-pie", "diagram-state",
             "diagram-pie-uneven", "diagram-pie-many")
 $env:MARKDOWNIT_QA_STATES = ($states -join ",")
@@ -256,6 +256,26 @@ if (Test-Path $log) {
         exit 1
     }
     Write-Host "windows smoke: csv-edit typed two characters ($cellMatch), json-edit typed two ($byteMatch)"
+
+    # json-return walks one .json through both directions: tree, source view,
+    # tree again. The row count and the three view flags fail a source view
+    # that outlives edit mode (the regression of 2026-11-30) on the numbers,
+    # so the frame only has to show the tree it came back to.
+    $jsonReturn = Get-Content $log | Where-Object { $_ -match '^qa json-return:' } |
+        Select-Object -First 1
+    if (-not $jsonReturn) {
+        Write-Host "windows smoke FAILED: the json-return state reported nothing"
+        exit 1
+    }
+    if ($jsonReturn -notmatch 'rows=(\d+) view=0 edit=1 back=0') {
+        Write-Host "windows smoke FAILED: a .json did not return to its tree ($jsonReturn)"
+        exit 1
+    }
+    if ([int](([regex]'rows=(\d+)').Match($jsonReturn)).Groups[1].Value -lt 3) {
+        Write-Host "windows smoke FAILED: the json-return tree drew no rows ($jsonReturn)"
+        exit 1
+    }
+    Write-Host "windows smoke: a .json returns to its tree after an edit ($jsonReturn)"
 }
 
 # The gutter counts: the source view always numbers its lines, a CSV

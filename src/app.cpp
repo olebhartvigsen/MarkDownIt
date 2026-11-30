@@ -4482,6 +4482,50 @@ void AppWindow::QAAdvance() {
                      rows, cellBefore, cellAfter);
             QALogLine(line);
         }
+    } else if (state == "json-return") {
+        // The JSON page in both directions, the regression of 2026-11-30:
+        // the tree while reading, the source view while editing, and the
+        // tree again when edit mode leaves. The trace carries the view flag
+        // at each of the three moments, so a source view that outlives the
+        // mode fails on the numbers; the frame is the tree it returned to.
+        std::wstring dir;
+        const size_t slash = file_path_.find_last_of(L"\\/");
+        if (slash != std::wstring::npos) {
+            dir = file_path_.substr(0, slash + 1);
+        }
+        const std::wstring path = dir + L"json-tree.json";
+        std::ifstream f(path.c_str(), std::ios::binary);
+        size_t rows = 0;
+        int view = 0;
+        int edit = 0;
+        int back = 0;
+        if (f.is_open()) {
+            std::stringstream ss;
+            ss << f.rdbuf();
+            LoadDocumentText(ss.str(), path);
+            if (editing_) SetEdit(false);
+            for (const Node& node : doc_.nodes) {
+                if (node.block == BlockKind::JsonRow) ++rows;
+            }
+            view = source_view_ ? 1 : 0;
+            SetEdit(true);
+            edit = source_view_ ? 1 : 0;
+            SetEdit(false);
+            back = source_view_ ? 1 : 0;
+            if (renderer_inited_ && dw_factory_ && rt_) {
+                const D2D1_SIZE_F size = rt_->GetSize();
+                totalH_ = renderer_.Measure(doc_, size.width, 0.0f);
+            }
+            scrollY_ = 0.0f;
+            StopScrollAnimation();
+            UpdateScrollInfo();
+            Repaint();
+        }
+        char line[160];
+        snprintf(line, sizeof(line),
+                 "qa json-return: rows=%zu view=%d edit=%d back=%d", rows,
+                 view, edit, back);
+        QALogLine(line);
     } else if (state == "diagram-sequence" || state == "diagram-gantt" ||
                state == "diagram-pie" || state == "diagram-state" ||
                state == "diagram-pie-uneven" ||

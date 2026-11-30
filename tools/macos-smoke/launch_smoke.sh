@@ -138,7 +138,7 @@ if [ -f "$DOC" ] && [ "${SMOKE_QA:-1}" = "1" ]; then
     rm -rf "$QA_DIR"
     mkdir -p "$QA_DIR"
     rm -f "$LOG"
-    MARKDOWNIT_TRACE_HITIT=1 MARKDOWNIT_QA_PDF="$QA_DIR/print-pages.pdf" MARKDOWNIT_QA_PRINT_PDF="$QA_DIR/print-ink.pdf" MARKDOWNIT_QA_TRACE_PRINT=1 MARKDOWNIT_QA_STATES="doc,wheel,find,edit,format-bar,outline,source,lines-on,lower,end,tail,tail2,narrow,wide,no-outline,grow,no-headings,svg,svg-fresh,svg-swap,svg-drawio,svg-drawio-100,zoom-hud,zoom-hud-clear,zoom-reopen,mark,welcome,welcome-click,welcome-scrolled,welcome-dark,dark,zoom-hud-dark,zoom-hud-clear,settings,keys-source,click-scroll,keys-doc,nav,print-pages,print-file,diagram-sequence,diagram-gantt,diagram-pie,diagram-state,diagram-pie-uneven,diagram-pie-many,shared,csv-pinned,csv-find,json-tree,json-find,csv-edit,json-edit,cmd-z,print-panel" "$BIN" "$DOC" &
+    MARKDOWNIT_TRACE_HITIT=1 MARKDOWNIT_QA_PDF="$QA_DIR/print-pages.pdf" MARKDOWNIT_QA_PRINT_PDF="$QA_DIR/print-ink.pdf" MARKDOWNIT_QA_TRACE_PRINT=1 MARKDOWNIT_QA_STATES="doc,wheel,find,edit,format-bar,outline,source,lines-on,lower,end,tail,tail2,narrow,wide,no-outline,grow,no-headings,svg,svg-fresh,svg-swap,svg-drawio,svg-drawio-100,zoom-hud,zoom-hud-clear,zoom-reopen,mark,welcome,welcome-click,welcome-scrolled,welcome-dark,dark,zoom-hud-dark,zoom-hud-clear,settings,keys-source,click-scroll,keys-doc,nav,print-pages,print-file,diagram-sequence,diagram-gantt,diagram-pie,diagram-state,diagram-pie-uneven,diagram-pie-many,shared,csv-pinned,csv-find,json-tree,json-find,csv-edit,json-edit,json-return,cmd-z,print-panel" "$BIN" "$DOC" &
     PID=$!
     seen=" "
     waited=0
@@ -148,7 +148,7 @@ if [ -f "$DOC" ] && [ "${SMOKE_QA:-1}" = "1" ]; then
     # missing capture on the mac side. The six diagram states add
     # thirty seconds to the walk, so the budget keeps its headroom.
     while [ "$waited" -lt 720 ]; do
-        for name in doc wheel find edit format-bar outline source lines-on lower end tail tail2 narrow wide no-outline grow no-headings svg svg-fresh svg-swap svg-drawio svg-drawio-100 zoom-hud zoom-hud-clear zoom-reopen mark welcome welcome-scrolled dark zoom-hud-dark zoom-hud-clear settings keys-source keys-doc print-pages print-file diagram-sequence diagram-gantt diagram-pie diagram-state diagram-pie-uneven diagram-pie-many shared csv-pinned csv-find json-tree json-find csv-edit json-edit cmd-z print-panel; do
+        for name in doc wheel find edit format-bar outline source lines-on lower end tail tail2 narrow wide no-outline grow no-headings svg svg-fresh svg-swap svg-drawio svg-drawio-100 zoom-hud zoom-hud-clear zoom-reopen mark welcome welcome-scrolled dark zoom-hud-dark zoom-hud-clear settings keys-source keys-doc print-pages print-file diagram-sequence diagram-gantt diagram-pie diagram-state diagram-pie-uneven diagram-pie-many shared csv-pinned csv-find json-tree json-find csv-edit json-edit json-return cmd-z print-panel; do
             case "$seen" in *" $name "*) continue ;; esac
             if grep -q "qa state ready: $name" "$LOG" 2>/dev/null; then
                 sleep 0.6
@@ -311,6 +311,33 @@ if [ -f "$DOC" ] && [ "${SMOKE_QA:-1}" = "1" ]; then
         exit 1
     fi
     echo "launch smoke: an edit in progress holds its count (csv $EDIT_CHARS chars, json $EDIT_CHARS_JSON chars)"
+
+    # json-return walks one .json through both directions: tree, source view,
+    # tree again. The row count and the three view flags fail a source view
+    # that outlives edit mode (the regression of 2026-11-30) on the numbers,
+    # so the frame only has to show the tree it came back to.
+    JSON_RETURN=""
+    for _ in 1 2 3 4 5 6 7 8; do
+        JSON_RETURN=$(grep "qa json-return:" "$LOG" 2>/dev/null | head -1)
+        [ -n "$JSON_RETURN" ] && break
+        sleep 1
+    done
+    if [ -z "$JSON_RETURN" ]; then
+        echo "launch smoke FAILED: the json-return state reported nothing"
+        exit 1
+    fi
+    if ! printf '%s' "$JSON_RETURN" | grep -Eq 'rows=[0-9]+ view=0 edit=1 back=0'; then
+        echo "launch smoke FAILED: a .json did not return to its tree"
+        echo "  $JSON_RETURN"
+        exit 1
+    fi
+    RETURN_ROWS=$(printf '%s' "$JSON_RETURN" | sed -n 's/.*rows=\([0-9]*\).*/\1/p')
+    if [ -z "$RETURN_ROWS" ] || [ "$RETURN_ROWS" -lt 3 ]; then
+        echo "launch smoke FAILED: the json-return tree drew no rows"
+        echo "  $JSON_RETURN"
+        exit 1
+    fi
+    echo "launch smoke: a .json returns to its tree after an edit ($RETURN_ROWS rows)"
 
     # The gutter counts: the source view always numbers its lines, and a
     # CSV table numbers the source lines its rows came from. The walk logs

@@ -887,7 +887,7 @@ static std::string OcrPdfPage(void* data, const std::string& path,
         @"find", @"edit", @"outline", @"source", @"lower", @"end", @"tail",
         @"lines-on",
         @"shared", @"csv-pinned", @"csv-find", @"json-tree", @"json-find",
-        @"csv-edit", @"json-edit",
+        @"csv-edit", @"json-edit", @"json-return",
         @"dark", @"settings",
         @"diagram-sequence", @"diagram-gantt", @"diagram-pie",
         @"diagram-state", @"diagram-pie-uneven", @"diagram-pie-many"};
@@ -1808,6 +1808,38 @@ static std::string OcrPdfPage(void* data, const std::string& path,
         [clip scrollToPoint:NSMakePoint(0.0f, 0.0f)];
         [scrollView_ reflectScrolledClipView:clip];
         [view_ setNeedsDisplay:YES];
+    } else if ([state isEqualToString:@"json-return"]) {
+        // The JSON page in both directions, the regression of 2026-11-30:
+        // the tree while reading, the source view while editing, and the
+        // tree again when edit mode leaves, the twin of the Windows state.
+        // The trace carries the view flag at each of the three moments, so a
+        // source view that outlives the mode fails on the numbers; the frame
+        // is the tree it returned to.
+        app_->MarkClean();
+        [window_ setDocumentEdited:NO];
+        NSString* dir = [[window_ representedFilename]
+            stringByDeletingLastPathComponent];
+        if ([dir length] > 0) {
+            [self OpenPath:std::string(
+                [[dir stringByAppendingPathComponent:@"json-tree.json"]
+                    UTF8String])];
+        }
+        if (app_->Editing()) [self OnToggleEditMode];
+        size_t rows = 0;
+        for (const Node& node : app_->GetDocument().nodes) {
+            if (node.block == BlockKind::JsonRow) ++rows;
+        }
+        const int view = sourceView_ ? 1 : 0;
+        [self OnToggleEditMode];
+        const int edit = sourceView_ ? 1 : 0;
+        [self OnToggleEditMode];
+        const int back = sourceView_ ? 1 : 0;
+        [view_ syncFrameToContent];
+        [self layoutDocumentForWindow];
+        [self qaScrollToTop];
+        [view_ setNeedsDisplay:YES];
+        platform::TraceMac("qa json-return: rows=%zu view=%d edit=%d back=%d",
+                           rows, view, edit, back);
     } else if ([state isEqualToString:@"diagram-sequence"] ||
                [state isEqualToString:@"diagram-gantt"] ||
                [state isEqualToString:@"diagram-pie"] ||
