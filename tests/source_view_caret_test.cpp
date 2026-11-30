@@ -10,10 +10,10 @@
 // These cases build the cache the way the source view does, with the
 // fixed width engine, and ask the questions the arrow keys ask: where a
 // line starts, and where one step up or down lands. The documents are the
-// ones the reader edits as text: a fenced .svg, a fenced .mmd, and a
-// buffer with a short line, an empty line and a line wider than the column.
-// The keys that share the step are pinned here too: Home and End, and the
-// page probe.
+// ones the reader edits as text: a fenced .svg, a fenced .mmd, a .csv and
+// a .json buffer, and a buffer with a short line, an empty line and a line
+// wider than the column. The keys that share the step are pinned here too:
+// Home and End, and the page probe.
 
 #include "gtest_lite.h"
 
@@ -355,4 +355,51 @@ TEST(SourceViewCaret, HomeAndEndKeepToTheDrawnLine) {
     float py = 0.0f;
     ASSERT_TRUE(view.cache.OffsetToCaretRect(page, &x, &py, &h));
     EXPECT_GT(py, y);
+}
+
+// A .csv and a .json file edit as text in the source view now, so their
+// buffers are the same one block of monospaced lines. Their rows have
+// commas, quotes and braces, and their lines differ in length, which is
+// what the step has to survive: every line start is drawn on its own
+// line, and Down from the first column lands on the next one.
+TEST(SourceViewCaret, CsvAndJsonSourceLinesStepLikeTheSvgOne) {
+    const std::string documents[] = {
+        "name,qty,price\n"
+        "widget,3,9.50\n"
+        "\"long part, with a comma\",12,1.25\n"
+        "gadget,0,4.00\n",
+        "{\n"
+        "  \"name\": \"MarkDownIt\",\n"
+        "  \"items\": [1, 2, 3],\n"
+        "  \"nested\": {\"a\": true}\n"
+        "}\n",
+    };
+    for (const std::string& text : documents) {
+        fake::FakeTextEngine engine;
+        engine.BeginLayout();
+        SourceView view = Build(engine, text, 620.0f);
+        const std::vector<uint32_t> starts = SourceLineStarts(view.text);
+        ASSERT_TRUE(starts.size() >= 3u);
+
+        for (size_t i = 0; i < starts.size(); ++i) {
+            float x = 0.0f, y = 0.0f, h = 0.0f;
+            ASSERT_TRUE(view.cache.OffsetToCaretRect(starts[i], &x, &y, &h));
+            EXPECT_NEAR(y, LineTop(view.block, static_cast<int>(i)), 0.01);
+        }
+
+        float x = 0.0f, y = 0.0f, h = 0.0f;
+        ASSERT_TRUE(view.cache.OffsetToCaretRect(0, &x, &y, &h));
+        float desiredX = x;
+        const uint32_t down =
+            MoveVertical(view.cache, 0, 1, &desiredX, 0.0f, 30.0f);
+        EXPECT_EQ(down, starts[1]);
+        float my = 0.0f;
+        ASSERT_TRUE(view.cache.OffsetToCaretRect(down, &x, &my, &h));
+        EXPECT_NEAR(my, y + kCodeEm * 1.5f, 0.01);
+
+        desiredX = x;
+        const uint32_t up =
+            MoveVertical(view.cache, down, -1, &desiredX, 0.0f, 30.0f);
+        EXPECT_EQ(up, 0u);
+    }
 }
