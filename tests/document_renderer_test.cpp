@@ -3079,10 +3079,12 @@ TEST(DocumentRenderer, DocumentEdgeTargetsTheFirstAndLastDrawnLine) {
     EXPECT_EQ(renderer.DocumentEdge(middle, /*start=*/false),
               static_cast<uint32_t>(renderedSource.size()));
 
-    // The first edge draws on the document's first drawn line.
+    // The first edge draws on the document's first drawn line. The caret
+    // rect is in document coordinates, so the document's top inset is part
+    // of it, the way the layout puts the first line below the bar.
     float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;
     ASSERT_TRUE(renderer.OffsetToRect(0, &x, &y, &w, &h));
-    EXPECT_NEAR(y, renderer.blocks()[0].y, 0.01f);
+    EXPECT_NEAR(y, renderer.blocks()[0].y + kPadTop, 0.01f);
 
     // The source view asks the same function of its own blocks.
     const std::string source = kSourceSvg;
