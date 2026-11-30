@@ -68,7 +68,8 @@ commands away.
 | Cut | no | no | with a selection | with a selection |
 | Select All | no | yes | yes | yes |
 | Copy | no | with a selection | with a selection | with a selection |
-| Bold, Italic, Strikethrough, Code, Link | no | no | yes | no |
+| Bold, Italic, Strikethrough, Link | no | no | yes | no |
+| Code | no | no | yes | yes, as the block's own toggle |
 | Body Text, Heading 1 to 6, lists, Quote, Indent, Outdent | no | no | yes | no |
 | Clear Formatting | no | no | with a selection | no |
 | Insert Table | no | no | outside a table | no |
@@ -155,6 +156,54 @@ A new toggle therefore needs three things: the field on `Context`, the
 row in `Checked`, and a test in `tests/commandstate_test.cpp` that moves
 the field and watches the mark. The shells fill the field from the value
 the toggle writes, never from a flag of their own.
+
+## What the format bar shows for the caret's block
+
+Enabled says whether a control can act. A bar also has to show where the
+caret is, and until 2026-11-30 the mac format bar and the Windows format
+group did not: both read the caret's format state, which reports the
+inline spans and the heading level, and a fenced block is neither. The
+caret sat inside a fence, the popup said "Body Text" and the `</>`
+control looked like the inline code mark, unpressed and greyed. The
+owner's rule is the one the rest of the bar already follows: the bar
+shows the block the caret sits in.
+
+The controls below are the mac bar's, in its order, with the Windows
+ribbon's counterpart named where the shapes differ. "Live" and "greyed"
+are `commands::Enabled`; "pressed" is the mark the control draws.
+"Today" is the state before this audit's fix, "should" is the state the
+rest of this change lands.
+
+| Control | Plain paragraph | Heading | Inside a fenced block | In a markdown table cell |
+|---------|-----------------|---------|------------------------|--------------------------|
+| Block-style popup (mac only; Windows has the H1 to H3 buttons instead) | Body Text, live. Should stay. | Heading N, live. Should stay. | "Body Text", greyed. Should read Code: the block the caret sits in is code. | Body Text, live. Should stay: a cell holds prose. |
+| Bold | unpressed, live. Should stay. | unpressed, live. Should stay. | greyed, unpressed. Should stay: a markdown mark has no meaning in code. | unpressed, live. Should stay. |
+| Italic | unpressed, live. Should stay. | unpressed, live. Should stay. | greyed, unpressed. Should stay. | unpressed, live. Should stay. |
+| Strikethrough | unpressed, live. Should stay. | unpressed, live. Should stay. | greyed, unpressed. Should stay. | unpressed, live. Should stay. |
+| Inline code, the `</>` segment (the ribbon's Code toggle) | unpressed, live; a press at a caret inserts a backtick pair. Should stay. | unpressed, live. Should stay. | unpressed, greyed. Should be pressed and live: the control stands for the block the caret is in, and a press leaves it. | unpressed, live; a press at a caret inserts a backtick pair. Should stay. |
+| Link | live. Should stay. | live. Should stay. | greyed. Should stay. | live. Should stay. |
+| Insert Table | live outside a table. Should stay. | live. Should stay. | greyed. Should stay. | greyed, because a table may not hold a table. Should stay. |
+| Bulleted list, numbered list | unpressed, live. Should stay. | unpressed, live. Should stay. | greyed, unpressed. Should stay. | unpressed, live. Should stay. |
+| Quote | unpressed, live. Should stay. | unpressed, live. Should stay. | greyed, unpressed. Should stay. | unpressed, live. Should stay. |
+| Code block | no control of its own: the Code command fences the paragraph when the selection covers whole lines. Should stay. | the same. Should stay. | no control of its own; with a whole line selection it removed the fences, and with a bare caret it put backticks into the code. Should be the `</>` control above, pressed, and a press must leave the block. | the same command is the inline mark there. Should stay. |
+
+Two rows carry a verdict beyond the code block fix:
+
+- The inline mark buttons are right today. Inside a code block they are
+  already greyed, and the audit changes nothing about them.
+- The block commands are live in a markdown table cell, and pressing one
+  rewrites the row's line, which breaks the table. That is a separate
+  gate (the block commands have no meaning in a row) and this change
+  does not close it; the audit records it so the next table slice has
+  the row.
+
+The one control the audit found backwards is the `</>` button, and it
+was backwards in both directions at once: it showed no state while the
+caret was in a code block, and it was refused there even though it is
+the only control that can take the block away. The Windows keyboard map
+did not even refuse it: Ctrl+` ran `ToggleCode` with no gate, so a bare
+caret inside a fence typed a backtick pair into the code while the
+ribbon greyed the button.
 
 ## What stays native
 
