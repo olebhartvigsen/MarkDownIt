@@ -479,6 +479,14 @@ public:
                 if (line.right < line.left) line.right = line.left;
                 line.srcStart = SourceOfPosition(bl, start);
                 line.srcEnd = SourceOfLineEnd(bl, end);
+                // A line whose first byte follows a break begins a source
+                // line. The step reads that to know the caret at its start
+                // is on it, not at the end of the line above.
+                if (line.srcStart > 0 && lc_.SourceText() &&
+                    line.srcStart <= lc_.SourceText()->size()) {
+                    const char before = (*lc_.SourceText())[line.srcStart - 1];
+                    line.startsAfterBreak = before == '\n' || before == '\r';
+                }
                 out.push_back(line);
                 top += height;
             }
@@ -514,8 +522,12 @@ uint32_t MoveVerticalIn(const VerticalLayout& layout, uint32_t offset,
     int lineAbove = -1;
     for (size_t i = 0; i < lines.size(); ++i) {
         const VerticalLine& line = lines[i];
+        // A position at the start of a line that begins a new source line
+        // is on that line: a hard break has no upper side, so the step
+        // must not start from the line above it.
+        const bool beginsHere = offset == line.srcStart && line.startsAfterBreak;
         if (offset >= line.srcStart && offset <= line.srcEnd &&
-            (caretLine < 0 || caretOnLowerLine)) {
+            (caretLine < 0 || caretOnLowerLine || beginsHere)) {
             caretLine = static_cast<int>(i);
         }
         if (line.srcEnd < offset &&

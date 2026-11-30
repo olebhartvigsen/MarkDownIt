@@ -1913,7 +1913,9 @@ bool DocumentRenderer::VerticalNeighbour(uint32_t offset, float desiredX, int de
     // The shared step clamps to the document's first or last line when
     // there is nothing in that direction; the mac's answer to the same
     // question is "no such line", and a position that did not leave its
-    // own drawn line is exactly that case.
+    // own drawn line is exactly that case. The landed position is read on
+    // the line that begins at it: a step down onto a wrap boundary puts
+    // the caret on the lower line, so it did leave the one above.
     float x = 0.0f;
     float y = 0.0f;
     float h = 0.0f;
@@ -1921,7 +1923,8 @@ bool DocumentRenderer::VerticalNeighbour(uint32_t offset, float desiredX, int de
     float movedY = 0.0f;
     float movedH = 0.0f;
     if (caretCache_.OffsetToCaretRect(offset, &x, &y, &h) &&
-        caretCache_.OffsetToCaretRect(moved, &movedX, &movedY, &movedH) &&
+        caretCache_.OffsetToCaretRectOnLowerLine(moved, &movedX, &movedY,
+                                                 &movedH) &&
         std::fabs(movedY - y) < 0.01f) {
         return false;
     }

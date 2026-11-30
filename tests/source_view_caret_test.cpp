@@ -176,8 +176,8 @@ const char kMixed[] =
 // line. The step down lands on exactly such a position, so a model that
 // draws it at the end of the line above answers the reader's Down with a
 // caret that did not move (the owner's report: the source view of an .svg
-// keeps its caret on line 1). This is the gap the suite closes.
-TEST_XFAIL(SourceViewCaret, EverySourceLineStartIsDrawnOnItsOwnLine) {
+// keeps its caret on line 1). This is the gap the suite closed.
+TEST(SourceViewCaret, EverySourceLineStartIsDrawnOnItsOwnLine) {
     fake::FakeTextEngine engine;
     engine.BeginLayout();
     SourceView view = Build(engine, kSvgFence, 620.0f);
@@ -193,7 +193,7 @@ TEST_XFAIL(SourceViewCaret, EverySourceLineStartIsDrawnOnItsOwnLine) {
 
 // Down from the first column of a line lands on the next line, at the
 // same column, and the caret's rect follows it there.
-TEST_XFAIL(SourceViewCaret, DownFromTheFirstColumnLandsOnTheNextLine) {
+TEST(SourceViewCaret, DownFromTheFirstColumnLandsOnTheNextLine) {
     fake::FakeTextEngine engine;
     engine.BeginLayout();
     SourceView view = Build(engine, kSvgFence, 620.0f);
@@ -216,7 +216,7 @@ TEST_XFAIL(SourceViewCaret, DownFromTheFirstColumnLandsOnTheNextLine) {
 }
 
 // The same one line at a time, down the whole document and back up.
-TEST_XFAIL(SourceViewCaret, DownThenUpWalksTheSourceLinesOneAtATime) {
+TEST(SourceViewCaret, DownThenUpWalksTheSourceLinesOneAtATime) {
     fake::FakeTextEngine engine;
     engine.BeginLayout();
     SourceView view = Build(engine, kMmdFence, 620.0f);

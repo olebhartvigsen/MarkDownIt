@@ -73,6 +73,11 @@ struct VerticalLine {
     float right = 0.0f;
     uint32_t srcStart = 0;
     uint32_t srcEnd = 0;
+    // True when the line's first byte follows a line break in the source.
+    // Such a line begins a new source line, so a caret at its start is
+    // drawn on it and steps from it; only a soft wrap has an upper side
+    // for the model to choose.
+    bool startsAfterBreak = false;
 };
 
 // The page as the vertical step sees it: its drawn lines, and a hit test.

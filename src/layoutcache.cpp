@@ -536,6 +536,33 @@ bool LayoutCache::OffsetToCaretRect(uint32_t offset,
     return OffsetToCaretRectIn(pick, at, outX, outY, outH);
 }
 
+// True when the boundary at a UTF-16 position follows a line break in the
+// source. Such a boundary begins a new source line, so it has no upper
+// side for the model to draw the caret on: a hard break is not a soft
+// wrap. A record with no source text, or a position whose map does not
+// name a byte, keeps the model's own answer.
+static bool BoundaryFollowsBreak(const BlockLayout& bl,
+                                 const std::string* source,
+                                 uint32_t position) {
+    if (!source || position == 0 || position > bl.u16ToSrcEnd.size()) {
+        return false;
+    }
+    const uint32_t end = bl.u16ToSrcEnd[position - 1];
+    if (end == 0 || end > source->size()) return false;
+    const char last = (*source)[end - 1];
+    return last == '\n' || last == '\r';
+}
+
+bool LayoutCache::OffsetToCaretRectOnLowerLine(uint32_t offset,
+                                               float* outX, float* outY,
+                                               float* outH) const {
+    const bool saved = caretOnLowerLine_;
+    caretOnLowerLine_ = true;
+    const bool ok = OffsetToCaretRect(offset, outX, outY, outH);
+    caretOnLowerLine_ = saved;
+    return ok;
+}
+
 bool LayoutCache::OffsetToCaretRectIn(int blockIndex, uint32_t offset,
                                        float* outX, float* outY,
                                        float* outH) const {
@@ -593,7 +620,8 @@ bool LayoutCache::OffsetToCaretRectIn(int blockIndex, uint32_t offset,
                 const float height = bl.layout->LineHeightAt(i);
                 if (bl.layout->LineTextRange(i, lineWidth, &lineStart,
                                              &lineEnd) &&
-                    lineEnd == u16Pos && lineStart < u16Pos) {
+                    lineEnd == u16Pos && lineStart < u16Pos &&
+                    !BoundaryFollowsBreak(bl, srcText_, lineEnd)) {
                     const platform::TextLine& line = (*lines)[i];
                     caretX = bl.layout->LineX(line) + line.width;
                     caretY = top;

@@ -134,6 +134,15 @@ public:
                             float* outX, float* outY,
                             float* outH) const;
 
+    // The same, with the position drawn on the line that begins at it.
+    // A soft wrap boundary has an upper side, so the model's own flag
+    // decides where such a position sits; a vertical step that lands on
+    // one puts the caret on the line below it, and the caller that judges
+    // the step needs that side to see that it left its line.
+    bool OffsetToCaretRectOnLowerLine(uint32_t offset,
+                                       float* outX, float* outY,
+                                       float* outH) const;
+
     // The same, for one named block. A caller that resolved the block
     // itself (the last of two adjacent cells wins a position on their
     // seam) answers from that block instead of the first one found.
@@ -174,7 +183,10 @@ private:
 
     std::vector<BlockLayout> blocks_;
     const std::string* srcText_ = nullptr; // source text for offset calc
-    bool caretOnLowerLine_ = true;
+    // The side a soft wrap boundary is drawn on. The lower side is the
+    // seam's own answer; a step that lands on a boundary reads the moved
+    // position on the lower side whatever the model's current side is.
+    mutable bool caretOnLowerLine_ = true;
     bool syntaxRevealed_ = false;
 };
 

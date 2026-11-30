@@ -2748,3 +2748,175 @@ TEST(DocumentRenderer, TheDocumentGutterIsOutsideTheText) {
         EXPECT_GE(rect.x, head.x - 0.01f);
     }
 }
+
+// ---------------------------------------------------------------------------
+// The source view's arrow keys. The view is one block of monospaced text
+// with every drawn line in the caret cache, so a vertical step has to move
+// one drawn line at a time, from the first column as well as from a column
+// inside a line, and it has to stop at the top and the bottom. The owner's
+// report was Down in the source view of an .svg document: the caret stayed
+// on line 1 while the numbered column showed ten.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+const char kSourceSvg[] =
+    "```svg\n"
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"80\">\n"
+    "  <rect x=\"10\" y=\"10\" width=\"100\" height=\"60\" fill=\"#336699\"/>\n"
+    "  <circle cx=\"60\" cy=\"40\" r=\"20\" fill=\"white\"/>\n"
+    "</svg>\n"
+    "```\n";
+
+// The offsets of the source lines, the first byte and each byte after a
+// break.
+std::vector<uint32_t> SourceStarts(const std::string& text) {
+    std::vector<uint32_t> starts;
+    starts.push_back(0);
+    for (uint32_t i = 0; i < text.size(); ++i) {
+        if (text[i] == '\n' && i + 1 < text.size()) starts.push_back(i + 1);
+    }
+    return starts;
+}
+
+// The keys as the mac view drives them: the wrapped side of the caret is
+// remembered from the step that landed it, so a position at a wrap is
+// drawn on the line below the one it came from. A step is taken through
+// DocumentRenderer::VerticalNeighbour, the shared answer both shells run.
+struct SourceKeys {
+    uint32_t lowerSide = UINT32_MAX;
+
+    bool Press(DocumentRenderer& renderer, uint32_t caret, float desiredX,
+               int delta, uint32_t* out) {
+        renderer.SetWrappedCaretOnLowerLine(caret == lowerSide);
+        const bool moved =
+            renderer.VerticalNeighbour(caret, desiredX, delta, out);
+        renderer.SetWrappedCaretOnLowerLine(false);
+        if (moved) lowerSide = *out;
+        return moved;
+    }
+
+    bool Rect(DocumentRenderer& renderer, uint32_t caret, float* x, float* y,
+              float* w, float* h) {
+        renderer.SetWrappedCaretOnLowerLine(caret == lowerSide);
+        const bool ok = renderer.OffsetToRect(caret, x, y, w, h);
+        renderer.SetWrappedCaretOnLowerLine(false);
+        return ok;
+    }
+};
+
+}  // namespace
+
+// Down from the first column of line 1 lands on line 2, at the same
+// column, and the drawn caret follows it.
+TEST(DocumentRenderer, SourceViewDownFromTheFirstColumnMovesTheCaret) {
+    FakeEngine engine;
+    RecordingTarget target;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(BaseMetrics(), BasePalette());
+    renderer.SetRenderTarget(&target);
+
+    const std::string source = kSourceSvg;
+    renderer.RenderSourceView(source, 800.0f, 0.0f, 0.0f);
+    ASSERT_EQ(renderer.blocks().size(), 1u);
+    const LaidOutBlock& block = renderer.blocks()[0];
+    ASSERT_GE(block.lines.size(), 3u);
+    const float lineHeight = block.lines[0].height;
+
+    SourceKeys keys;
+    float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;
+    ASSERT_TRUE(keys.Rect(renderer, 0, &x, &y, &w, &h));
+    uint32_t moved = 0;
+    ASSERT_TRUE(keys.Press(renderer, 0, x, 1, &moved));
+    EXPECT_EQ(moved, SourceStarts(source)[1]);
+
+    float mx = 0.0f, my = 0.0f, mw = 0.0f, mh = 0.0f;
+    ASSERT_TRUE(keys.Rect(renderer, moved, &mx, &my, &mw, &mh));
+    EXPECT_NEAR(my, y + lineHeight, 0.01);
+    EXPECT_NEAR(mx, x, 9.0);
+}
+
+// The same step down the whole document and back up, one drawn line per
+// press, with the first and last lines as walls.
+TEST(DocumentRenderer, SourceViewDownAndUpWalkOneLineAtATime) {
+    FakeEngine engine;
+    RecordingTarget target;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(BaseMetrics(), BasePalette());
+    renderer.SetRenderTarget(&target);
+
+    const std::string source = kSourceSvg;
+    renderer.RenderSourceView(source, 800.0f, 0.0f, 0.0f);
+    const LaidOutBlock& block = renderer.blocks()[0];
+    const std::vector<uint32_t> starts = SourceStarts(source);
+    const float lineHeight = block.lines[0].height;
+
+    SourceKeys keys;
+    float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;
+    ASSERT_TRUE(keys.Rect(renderer, starts.front(), &x, &y, &w, &h));
+    const float top = y;
+    uint32_t caret = starts.front();
+    for (size_t line = 1; line < starts.size(); ++line) {
+        uint32_t moved = 0;
+        ASSERT_TRUE(keys.Press(renderer, caret, x, 1, &moved));
+        EXPECT_EQ(moved, starts[line]);
+        float mx = 0.0f;
+        float my = 0.0f;
+        ASSERT_TRUE(keys.Rect(renderer, moved, &mx, &my, &w, &h));
+        EXPECT_NEAR(my, top + lineHeight * static_cast<float>(line), 0.01);
+        caret = moved;
+    }
+    // Nothing below the last line.
+    uint32_t past = 0;
+    EXPECT_FALSE(keys.Press(renderer, caret, x, 1, &past));
+
+    // Up the same ladder, back to the first byte.
+    for (size_t line = starts.size() - 1; line-- > 0;) {
+        uint32_t moved = 0;
+        ASSERT_TRUE(keys.Press(renderer, caret, x, -1, &moved));
+        EXPECT_EQ(moved, starts[line]);
+        caret = moved;
+    }
+    uint32_t above = 0;
+    EXPECT_FALSE(keys.Press(renderer, caret, x, -1, &above));
+}
+
+// A source line wider than the column wraps, and a step down from its
+// first column reaches the continuation, one drawn line lower.
+TEST(DocumentRenderer, SourceViewDownStepsIntoAWrappedLine) {
+    FakeEngine engine;
+    RecordingTarget target;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(BaseMetrics(), BasePalette());
+    renderer.SetRenderTarget(&target);
+
+    const std::string source =
+        "```svg\n"
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 480\" "
+        "preserveAspectRatio=\"xMidYMid meet\" role=\"img\" "
+        "aria-label=\"a chart with a long description\">\n"
+        "</svg>\n"
+        "```\n";
+    renderer.RenderSourceView(source, 320.0f, 0.0f, 0.0f);
+    const LaidOutBlock& block = renderer.blocks()[0];
+    ASSERT_GE(block.lines.size(), 5u);  // the wide line wraps
+    const float lineHeight = block.lines[0].height;
+    const std::vector<uint32_t> starts = SourceStarts(source);
+
+    SourceKeys keys;
+    float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;
+    ASSERT_TRUE(keys.Rect(renderer, starts[1], &x, &y, &w, &h));
+    uint32_t moved = 0;
+    ASSERT_TRUE(keys.Press(renderer, starts[1], x, 1, &moved));
+    EXPECT_GT(moved, starts[1]);
+    // Still inside the same source line: the continuation, not the next.
+    EXPECT_LT(moved, starts[2]);
+    float mx = 0.0f;
+    float my = 0.0f;
+    ASSERT_TRUE(keys.Rect(renderer, moved, &mx, &my, &w, &h));
+    EXPECT_NEAR(my, y + lineHeight, 0.01);
+}
+
