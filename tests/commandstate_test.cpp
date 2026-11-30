@@ -20,6 +20,7 @@
 #include "documentcontroller.h"
 #include "parser.h"
 
+#include <algorithm>
 #include <string>
 
 namespace {
@@ -466,6 +467,162 @@ TEST(CommandState, TableCommandsFollowTheCaret) {
     EXPECT_TRUE(Enabled(commands::CommandId::AlignLeft, ctx));
     EXPECT_TRUE(Enabled(commands::CommandId::AlignCenter, ctx));
     EXPECT_TRUE(Enabled(commands::CommandId::RemoveTable, ctx));
+}
+
+// The block commands rewrite the line's block marker. A markdown table
+// cell is a field inside the row's line, not a paragraph, so there is no
+// line for them to rewrite there, and a press used to collapse the row and
+// break the table. The gate reads Context::inTable, the fact the command
+// state already carries from DocumentController::CaretInTable
+// (IsOffsetInTable), so it needs no new scan of the text.
+//
+// Each command is checked against both surfaces that read the answer: the
+// ribbon button by its command name and the mac item by its selector. Both
+// resolve to the one command row, and both ask the one Enabled.
+void ExpectBlockCommandAroundATable(commands::CommandId id, const char* ribbon,
+                                    const char* selector) {
+    const commands::CommandSpec* byRibbon = commands::FindByRibbon(ribbon);
+    const commands::CommandSpec* bySelector = commands::FindBySelector(selector);
+    ASSERT_TRUE(byRibbon != nullptr);
+    ASSERT_TRUE(bySelector != nullptr);
+    EXPECT_EQ(static_cast<int>(byRibbon->id), static_cast<int>(id));
+    EXPECT_EQ(static_cast<int>(bySelector->id), static_cast<int>(id));
+
+    // The paragraph on the line above the table, which is the header row's
+    // neighbour, and the paragraph on the line below it.
+    const commands::Context above = Editing();
+    const commands::Context below = Editing();
+    commands::Context cell = Editing();
+    cell.inTable = true;
+
+    EXPECT_TRUE(Enabled(id, above));
+    EXPECT_TRUE(Enabled(id, below));
+    EXPECT_FALSE(Enabled(id, cell));
+}
+
+TEST(CommandState, AHeadingStandsDownInATableCell) {
+    ExpectBlockCommandAroundATable(commands::CommandId::Heading1, "cmdHeading1",
+                                   "setHeading1:");
+}
+
+TEST(CommandState, ABulletedListStandsDownInATableCell) {
+    ExpectBlockCommandAroundATable(commands::CommandId::Bullets, "cmdBullets",
+                                   "toggleBullets:");
+}
+
+TEST(CommandState, ANumberedListStandsDownInATableCell) {
+    ExpectBlockCommandAroundATable(commands::CommandId::Numbering,
+                                   "cmdNumbering", "toggleNumbering:");
+}
+
+TEST(CommandState, AQuoteStandsDownInATableCell) {
+    ExpectBlockCommandAroundATable(commands::CommandId::Quote, "cmdQuote",
+                                   "toggleQuote:");
+}
+
+// The same rule where the fact comes from the parse: a real markdown table,
+// a caret in its header cell and in a body cell, and the paragraphs on
+// either side. This is the state the owner saw, so the offsets are the
+// document's own and not a hand-set field.
+TEST(CommandState, ATableCellRefusesTheBlockCommandsFromTheParse) {
+    using commands::CommandId;
+    DocumentController controller;
+    const std::string doc =
+        "above\n"
+        "\n"
+        "| H1 | H2 |\n"
+        "| --- | --- |\n"
+        "| a | b |\n"
+        "\n"
+        "below\n";
+    controller.LoadFile(doc, "t.md");
+    ParseMarkdown(controller.buffer().Text(), controller.document());
+    controller.SetEditing(true);
+
+    const std::string& text = controller.buffer().Text();
+    auto at = [&text](const char* needle) {
+        return static_cast<uint32_t>(text.find(needle));
+    };
+    auto place = [&controller](uint32_t offset) {
+        controller.selection().anchor.offset = offset;
+        controller.selection().active.offset = offset;
+    };
+
+    const CommandId blocks[] = {CommandId::Heading1, CommandId::Bullets,
+                                CommandId::Numbering, CommandId::Quote};
+
+    // The header cell.
+    place(at("H1"));
+    commands::Context ctx = commands::FromDocument(controller);
+    EXPECT_TRUE(ctx.inTable);
+    for (CommandId id : blocks) EXPECT_FALSE(Enabled(id, ctx));
+
+    // A body cell.
+    place(at("| a |") + 2);
+    ctx = commands::FromDocument(controller);
+    EXPECT_TRUE(ctx.inTable);
+    for (CommandId id : blocks) EXPECT_FALSE(Enabled(id, ctx));
+
+    // The paragraph above the table, the header row's neighbour, and the
+    // paragraph below it: both are paragraphs, so the commands stand.
+    place(at("above"));
+    ctx = commands::FromDocument(controller);
+    EXPECT_FALSE(ctx.inTable);
+    for (CommandId id : blocks) EXPECT_TRUE(Enabled(id, ctx));
+
+    place(at("below"));
+    ctx = commands::FromDocument(controller);
+    EXPECT_FALSE(ctx.inTable);
+    for (CommandId id : blocks) EXPECT_TRUE(Enabled(id, ctx));
+}
+
+// The fifth block command the owner named, the code block, is already
+// refused in a cell by another rule, so it keeps a guard instead of a new
+// gate. The code block is the whole-line branch of Code: it fences the
+// lines a selection covers, and a cell cannot give a whole-line selection
+// because the line starts on the row's leading pipe, outside the cell. The
+// command itself must stay live in a cell, where it is the inline mark, so
+// this pins the branch: a selection inside one cell gets backticks, the
+// row keeps its pipes, and the table survives.
+TEST(CommandState, ACodeBlockIsAlreadyRefusedInATableCell) {
+    using commands::CommandId;
+    DocumentController controller;
+    const std::string doc =
+        "above\n"
+        "\n"
+        "| H1 | H2 |\n"
+        "| --- | --- |\n"
+        "| a | b |\n"
+        "\n"
+        "below\n";
+    controller.LoadFile(doc, "t.md");
+    ParseMarkdown(controller.buffer().Text(), controller.document());
+    controller.SetEditing(true);
+    controller.SetDocumentChangedHandler([&controller] {
+        ParseMarkdown(controller.buffer().Text(), controller.document());
+    });
+
+    const std::string& text = controller.buffer().Text();
+    const uint32_t cell = static_cast<uint32_t>(text.find("| a |") + 2);
+    controller.selection().anchor.offset = cell;
+    controller.selection().active.offset = cell + 1;
+    const commands::Context ctx = commands::FromDocument(controller);
+    EXPECT_TRUE(ctx.inTable);
+    // Inline code is a markdown mark with meaning in a cell, so it stays.
+    EXPECT_TRUE(Enabled(CommandId::Code, ctx));
+
+    const std::string before = controller.buffer().Text();
+    const size_t pipesBefore = std::count(before.begin(), before.end(), '|');
+    controller.ToggleCode();
+    const std::string after = controller.buffer().Text();
+    // The inline branch ran: the cell's word is wrapped in backticks.
+    EXPECT_TRUE(after.find("| `a` | b |") != std::string::npos);
+    // The block branch did not: the row's pipe count is unchanged, so the
+    // table still has its two cells.
+    EXPECT_EQ(static_cast<int>(std::count(after.begin(), after.end(), '|')),
+              static_cast<int>(pipesBefore));
+    // The caret's cell is still a cell.
+    EXPECT_TRUE(commands::FromDocument(controller).inTable);
 }
 
 TEST(CommandState, FindStepsNeedAQuery) {
