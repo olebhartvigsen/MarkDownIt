@@ -124,6 +124,9 @@ public:
     void SetEdit(bool on);
     bool IsEditing() const { return editing_; }
     void ToggleSourceView();
+    // The one place the source-view flag moves: the toggle, the mode hook
+    // and a document open all call it.
+    void SetSourceView(bool on);
     bool IsSourceView() const { return source_view_; }
     bool CanUndo() const { return undo_stack_.CanUndo(); }
     bool CanRedo() const { return undo_stack_.CanRedo(); }

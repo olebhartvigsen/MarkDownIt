@@ -1455,13 +1455,23 @@ void AppWindow::ScheduleReparse() {
 }
 
 void AppWindow::ToggleSourceView() {
-    const bool leaving = source_view_;
-    source_view_ = !source_view_;
-    // The source view does not force edit mode, except in a .json document,
-    // where it is the only editable surface: leaving it there means leaving
-    // edit mode and going back to the read-only tree (owner decision,
-    // 2026-11-30). SetEdit does not touch this flag, so this cannot loop.
-    if (leaving && controller_.EditsInSourceView()) SetEdit(false);
+    // A .json tree is a view, so leaving its source view means leaving edit
+    // mode and going back to the read-only tree (owner decision,
+    // 2026-11-30). The mode hook is the one that moves this flag, so it is
+    // asked first; SetEdit turns the view off on its way.
+    if (source_view_ && controller_.EditsInSourceView()) {
+        SetEdit(false);
+        return;
+    }
+    SetSourceView(!source_view_);
+}
+
+// The one place the source-view flag moves. The toggle, the mode hook and
+// a document open all end here, so all three refresh the same things: the
+// view's own layout, the scroll, the ribbon toggle and the find scope.
+void AppWindow::SetSourceView(bool on) {
+    if (source_view_ == on) return;
+    source_view_ = on;
     // Invalidate the ribbon toggle state.
     if (g_pRibbonFramework) {
         g_pRibbonFramework->InvalidateUICommand(IDC_CMD_SOURCE,
@@ -2907,6 +2917,11 @@ void AppWindow::LoadDocumentText(const std::string& raw, const std::wstring& pat
     // Update source text pointers (buffer may have been reallocated).
     layout_cache_.SetSourceText(&buffer_.Text());
     renderer_.SetSourceText(&buffer_.Text());
+    // A .json opens as its tree. Its view follows the mode, so a source
+    // view left on by an earlier document does not survive the open; the
+    // controller owns that rule and this is where the shell applies it on
+    // load, as SetEdit does on a mode change (owner rule, 2026-11-30).
+    SetSourceView(controller_.SourceViewForMode(source_view_));
 
     std::wstring title = L"MarkDownIt";
     if (!path.empty()) {
@@ -4394,7 +4409,13 @@ void AppWindow::QAAdvance() {
                 const D2D1_SIZE_F size = rt_->GetSize();
                 totalH_ = renderer_.Measure(doc_, size.width, 0.0f);
             }
-            if (!editing_) SetEdit(true);
+            // The state sets its own mode, so the frame never depends on
+            // what the state before it left behind: reading first, then the
+            // edit toggle, which is the way a reader lands here. A .json
+            // enters its source view from the mode hook, in both
+            // directions, so one toggle is enough.
+            if (editing_) SetEdit(false);
+            SetEdit(true);
             scrollY_ = 0.0f;
             StopScrollAnimation();
             UpdateScrollInfo();
@@ -4405,14 +4426,6 @@ void AppWindow::QAAdvance() {
             // typed characters are plain bytes into the file. The frame
             // photographs that view, and the logged growth is the buffer's,
             // so a state whose edit stopped happening logs a zero delta.
-            // The previous state (csv-edit) leaves edit mode on, and a mode
-            // switch that is already on does not re-enter the view, so the
-            // walk flips it off and on to land in the same place the reader
-            // lands in.
-            if (editing_) {
-                SetEdit(false);
-                SetEdit(true);
-            }
             const std::string& text = buffer_.Text();
             const size_t at = text.find("\"Odense\"");
             const uint32_t caret = static_cast<uint32_t>(
@@ -5056,13 +5069,11 @@ void AppWindow::SetEdit(bool on) {
     // edit flag in step, so a family command in read mode is a no-op
     // there too.
     controller_.SetEditing(on);
-    // A .json document is edited in the source view, never in the rendered
-    // tree (owner decision, 2026-11-30). The controller owns the decision;
-    // the view is the shell's, so the switch is made here once. Entering
-    // edit mode is entering the bytes.
-    if (on && controller_.EditsInSourceView() && !source_view_) {
-        ToggleSourceView();
-    }
+    // A .json document is edited in the source view and read as its tree
+    // (owner decision, 2026-11-30). The controller owns the rule, the view
+    // is the shell's, so it is applied here once and in both directions:
+    // entering edit mode enters the bytes, leaving it goes back to the tree.
+    SetSourceView(controller_.SourceViewForMode(source_view_));
     // The layout follows the mode: reading draws the blank line next
     // to a list as a thin strip, editing keeps its full line. The next
     // paint re-measures and picks the new height up.

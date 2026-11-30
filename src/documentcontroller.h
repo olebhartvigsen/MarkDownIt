@@ -303,6 +303,15 @@ public:
     // node either.
     bool EditsInSourceView() const { return fileFormat_.isJson; }
 
+    // The source view a mode implies, the mirror of EditsInSourceView. A
+    // .json is edited in its source view and read as its tree, so its flag
+    // is the mode in both directions. A kind that is read and edited in the
+    // rendered page keeps whatever the reader chose. Both shells ask this
+    // where they move their own view flag, on a mode change and on a load.
+    bool SourceViewForMode(bool sourceView) const {
+        return EditsInSourceView() ? editing_ : sourceView;
+    }
+
     // One JSON scalar was one token of the buffer with jsonedit planning
     // the splice. Since 2026-11-30 no surface reaches these: a .json is
     // edited in the source view as bytes, and the rendered tree takes no

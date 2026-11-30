@@ -181,6 +181,8 @@ bool OpenExternalUrl(const std::string& url) {
 // Puts the stored document line-number setting back after lines-on, which
 // keeps it on for its own frame only.
 - (void)qaRestoreLineNumbers;
+// The one place the delegate's source-view flag moves.
+- (void)setSourceView:(BOOL)on;
 - (void)qaScrollToHeading:(int)index drop:(float)drop;
 - (void)qaKeysRun:(const char*)label;
 - (void)qaNavMatrix:(const char*)label;
@@ -1746,6 +1748,11 @@ static std::string OcrPdfPage(void* data, const std::string& path,
         }
         [window_ makeKeyAndOrderFront:nil];
         [window_ makeFirstResponder:view_];
+        // The state sets its own mode, so the frame never depends on what
+        // the state before it left behind: reading first, then the edit
+        // toggle, which is the way a reader lands here. A .json enters its
+        // source view from the mode hook, in both directions.
+        if (app_->Editing()) [self OnToggleEditMode];
         if (!app_->Editing()) [self OnToggleEditMode];
         if ([state isEqualToString:@"json-edit"]) {
             // The edit happens in the source view (owner decision,
@@ -2819,6 +2826,13 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 
     // The page now belongs to that file, so the disk is read for it.
     [self startFileWatch:path];
+
+    // A .json opens as its tree. Its view follows the mode, so a source
+    // view left on by an earlier document does not survive the open; the
+    // controller owns that rule and this is where the delegate applies it
+    // on load, as OnToggleEditMode does on a mode change (owner rule,
+    // 2026-11-30).
+    [self setSourceView:app_->controller().SourceViewForMode(sourceView_)];
 
     [self refreshWindowTitle:path];
     // A page without headings stands the pane down, and one with
@@ -3930,14 +3944,24 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 }
 
 - (void)OnToggleSourceView {
-    const BOOL leaving = sourceView_;
     // A .json tree is a view, so leaving its source view means leaving edit
     // mode and going back to the read-only tree (owner decision,
-    // 2026-11-30). SetEditing does not touch this flag, so this cannot loop.
-    if (leaving && app_->Editing() && app_->controller().EditsInSourceView()) {
-        app_->SetEditing(false);
+    // 2026-11-30). The mode hook is the one that moves this flag, so it is
+    // asked first; it turns the view off on its way.
+    if (sourceView_ && app_->Editing() &&
+        app_->controller().EditsInSourceView()) {
+        [self OnToggleEditMode];
+        return;
     }
-    sourceView_ = !sourceView_;
+    [self setSourceView:!sourceView_];
+}
+
+// The one place the source view moves on this port: the toggle, the mode
+// hook and a document open all end here, so all three refresh the same
+// things (the app's flag, the content view, the find scope and the bar).
+- (void)setSourceView:(BOOL)on {
+    if (sourceView_ == on) return;
+    sourceView_ = on;
     // The app needs the flag too: it decides what a copy carries
     // (spec C2) and which bytes the find scope accepts.
     app_->SetSourceView(sourceView_);
@@ -4430,15 +4454,13 @@ static const commands::CommandSpec* ToolbarCommand(NSString* identifier) {
 
 - (void)OnToggleEditMode {
     app_->ToggleEditing();
-    // A .json document is edited in the source view, never in the rendered
-    // tree (owner decision, 2026-11-30). The controller owns the decision;
-    // the view belongs to this delegate, so entering edit mode enters the
-    // bytes here, through the one path that also syncs the app's flag, the
-    // menu mark and the drawing.
-    if (app_->Editing() && app_->controller().EditsInSourceView() &&
-        !sourceView_) {
-        [self OnToggleSourceView];
-    }
+    // A .json document is edited in the source view and read as its tree
+    // (owner decision, 2026-11-30). The controller owns the rule, the view
+    // belongs to this delegate, so it is applied here once and in both
+    // directions: entering edit mode enters the bytes, leaving it goes back
+    // to the tree. A kind that keeps its view as the reader left it is
+    // answered unchanged by the same call.
+    [self setSourceView:app_->controller().SourceViewForMode(sourceView_)];
     // Entering edit mode has to leave the reader able to type. The
     // command can arrive from a control that holds the keyboard (the
     // toolbar switch, a menu item, an open find field), and then every
