@@ -172,9 +172,9 @@ Text: #000000
 
 ### 4.1 Black and white inversion
 
-The implementation **SHOULD NOT simply invert every RGB value**.
+The implementation **MUST NOT invert the RGB channels**.
 
-Naive inversion:
+Channel inversion:
 
 ```text
 black → white
@@ -183,9 +183,19 @@ red   → cyan
 blue  → yellow
 ```
 
-can produce highly undesirable results.
+changes the hue of every colour, and a hue is what a diagram means: a red
+error box would come out cyan.
 
-Instead, Night Mode should use a controlled rendering transformation.
+For an SVG document this application flips lightness and only lightness.
+The colour goes to HSL, `l` becomes `1 - l`, the hue stays, the saturation
+becomes 0.85 of what it was, and alpha is carried across. Red stays red and
+blue stays blue; what changes is how light the colour is. Section 43
+describes the composition, and it is the owner's choice of 2026-12-01.
+
+The earlier reading of this section, that a colour which is neither black
+nor white must be drawn at the value the document wrote, is overridden for
+SVG documents on that date. The channel-inversion rule above is not
+overridden: flipping lightness in HSL is not a channel inversion.
 
 ---
 
@@ -209,19 +219,20 @@ The exact display color may depend on the application's theme.
 
 ### 5.2 Colored text
 
-Explicitly colored text should normally remain distinguishable as the same semantic color.
+Explicitly colored text keeps its hue, and in an SVG document its lightness
+is flipped. Measured on the dark page: a red label written #cc0000 is drawn
+as #f04242, a light red; a navy node written #1f3a93 is drawn as #758cd7; a
+yellow marker written #ffcc00 is drawn as #ecc113. Each is recognisably the
+colour the author meant, and none is the value the author wrote.
 
-For example:
+The two clamps are the only exception to the flip. A colour whose flipped
+lightness lands under 0.09 is drawn as the theme's paper, and one whose
+flipped lightness lands over 0.93 as its ink.
 
-```text
-Red text
-Blue text
-Green text
-```
-
-should not simply be inverted.
-
-However, colors that have poor contrast against a dark background **SHOULD be adjusted for display**.
+This is the owner's decision of 2026-12-01, recorded in section 43. The
+earlier preference here, that a coloured value be displayed as the same
+value, is overridden for SVG documents. The stored colour is still not
+touched (section 5.3).
 
 ### 5.3 Document color preservation
 
@@ -231,11 +242,10 @@ If the user explicitly selected:
 
 > Red text
 
-Night Mode must not change the document's actual formatting to:
-
-> Light red text.
-
-Only the rendering changes.
+the stored formatting stays red, and the screen may show it as a light red.
+That light red is a display value produced at draw time (section 43); it is
+never written back, never offered to undo, and a light-mode draw of the same
+document shows the stored red again.
 
 ---
 
@@ -310,7 +320,10 @@ Images with transparency must continue to composite correctly against the Night 
 
 # 8. Shapes, drawings and diagrams
 
-Shapes and drawings should be rendered according to their document formatting while ensuring that they remain visible.
+Shapes and drawings are rendered from their document formatting, with the
+display-only adjustment section 43 describes: in an SVG scene the fill and
+the stroke each go through the lightness flip, a near white becomes the
+page's paper and a near black its ink.
 
 For example:
 
@@ -318,9 +331,12 @@ For example:
 White shape on white page
 ```
 
-may need a display-only adjustment when the page becomes dark.
+is drawn as paper on paper on the dark page, exactly as it was on the light
+one, because the flip sends both to the same clamp.
 
-**MUST NOT** permanently alter the shape's fill or outline color.
+**MUST NOT** permanently alter the shape's fill or outline color. The
+adjustment is made on the way to the render target and never reaches the
+document or the parsed scene.
 
 ---
 
@@ -648,6 +664,16 @@ For example, black text stored in the document should print as black text—not 
 
 Print Preview **SHOULD** represent the actual printed output rather than the Night Mode screen representation.
 
+### 24.2 SVG documents
+
+Printing passes the light appearance, and this is the one place where the
+composition in section 43 must not apply. `Renderer::PrintLayout`
+(src/renderer.cpp) builds the page with `BasePalette()` and `dark = false`
+whatever the window is wearing, and the print targets replay the display
+list, which carries no SVG scene. An SVG fence is measured for its size so
+the page can reserve room for it; its colours are never composed for a dark
+page. PDF export writes through the same light layout (section 25).
+
 ---
 
 # 25. PDF export
@@ -780,16 +806,20 @@ Colors that carry meaning must retain their semantic relationship.
 
 For example:
 
-| Meaning     | Light Mode      | Night Mode              |
-| ----------- | --------------- | ----------------------- |
-| Error       | Red             | Readable red            |
-| Warning     | Orange          | Readable orange         |
-| Success     | Green           | Readable green          |
-| Information | Blue            | Readable blue           |
-| Selection   | Selection color | High-contrast selection |
-| Highlight   | Yellow          | Recognizably yellow     |
+| Meaning     | Light Mode      | Night Mode                                     |
+| ----------- | --------------- | ---------------------------------------------- |
+| Error       | Red             | Red with flipped lightness (#cc0000 → #f04242) |
+| Warning     | Orange          | Orange with flipped lightness                  |
+| Success     | Green           | Green with flipped lightness                   |
+| Information | Blue            | Blue with flipped lightness (#1f3a93 → #758cd7) |
+| Selection   | Selection color | High-contrast selection                        |
+| Highlight   | Yellow          | Yellow with flipped lightness (#ffcc00 → #ecc113) |
 
-The exact RGB value may change for readability, but the **semantic color must remain recognizable**.
+The hue is preserved, so the semantic color stays recognizable. The
+lightness is flipped, so the exact RGB value changes by design, not only for
+readability. The arrows are the measured SVG values from section 43.
+Selection is drawn from the theme and does not go through the SVG
+composition.
 
 ---
 
@@ -1008,7 +1038,7 @@ The implementation can be tested against the following requirements.
 * [ ] Support Light / Dark UI / Dark Document modes.
 * [ ] Support following the OS theme.
 * [ ] Persist the user's theme preference.
-* [ ] Preserve semantic colors.
+* [ ] Preserve the hue of semantic colors in SVG documents (the lightness is flipped, section 43).
 * [ ] Provide sufficient contrast for accessibility.
 * [ ] Keep images visually unchanged.
 * [ ] Keep page boundaries visible.
@@ -1064,10 +1094,12 @@ of this path; section 7 governs it and it stays unmodified.
    path does the same in ``Renderer::GetSvgDoc`` (src/renderer.cpp), and
    the home screen does it in ``WelcomeScreen::SetRecentFiles``
    (src/welcome_screen.cpp).
-2. ``PrepareSvgForAppearance`` (src/svgtext.cpp) is three passes over the
-   markup: ``ResolveLightDark``, then ``AdaptForDark``, then
-   ``InkBareText``. All three rewrite characters in the XML string. None
-   of them parses a document.
+2. ``PrepareSvgForAppearance`` (src/svgtext.cpp) resolves ``light-dark()``
+   to the branch the page shows. That is the only colour work left on the
+   markup, and it has to be there: the value is a CSS function, not a
+   colour. The colour decision itself is not a string pass any more.
+   Before 31d5cfc two more passes rewrote the string, ``AdaptForDark`` and
+   ``InkBareText``; both are gone, and section 43.4 says what that costs.
 3. ``SvgScene::Load`` hands the rewritten string to the platform's
    reader. Both ports end in the same one: macOS through
    ``src/macos/svg_raster_mac.cpp`` and Windows through
@@ -1078,8 +1110,10 @@ of this path; section 7 governs it and it stays unmodified.
 4. ``SvgDoc::Draw`` (src/macos/svg_mac.cpp) walks the shapes and calls
    ``FillRect``, ``FillRoundedRect``, ``FillEllipse``, ``FillPolygon``,
    ``StrokeRect``, ``StrokeLine``, ``StrokePolygon`` and ``DrawText`` on
-   the ``RenderTarget`` seam, passing ``shape.style.fill`` and
-   ``shape.style.stroke`` unchanged.
+   the ``RenderTarget`` seam. Each colour goes through
+   ``svg::ForAppearance`` on the way, with the appearance the caller set
+   through ``SvgScene::SetAppearance``. ``shape.style.fill`` and
+   ``shape.style.stroke`` are not modified.
 5. The rasters only forward. ``SvgRenderTarget::Brush`` in
    src/svgdoc.cpp sets the Direct2D brush to the colour it was handed;
    the mac side draws through the same seam. Neither raster reads the
@@ -1112,11 +1146,12 @@ and only the first is covered by the textual remap.
   up with no fill at all and takes the same black default. Measured
   before the change: ``<g color="#000000"><text fill="currentColor">``
   gives #000000.
-- The textual remap is a blunt lightness flip, not the rule in section
-  4.1. ``AdaptForDark`` maps lightness ``l`` to ``1 - l`` for every
-  colour it can read. A saturated red #cc0000 becomes #f04242, and a
-  dark grey #333333 becomes #cccccc. Both are inversions of colours that
-  were never black or white, which section 4.1 forbids.
+- The textual remap was a lightness flip. ``AdaptForDark`` mapped
+  lightness ``l`` to ``1 - l`` for every colour it could read, so a
+  saturated red #cc0000 became #f04242 and a dark grey #333333 became
+  #cccccc. It is recorded here because it is the composition the owner
+  asked to have back: 31d5cfc replaced it with a neutral-only rule, and
+  section 43 describes the flip as it stands now, at draw time.
 
 ## 42.3 Every way a colour can arrive
 
@@ -1143,112 +1178,186 @@ style plumbing as the second row of the table. ``stop-color`` and
 ``flood-color`` belong to gradients and filters that this reader does
 not draw.
 
-## 42.4 What the audit asks for
+## 42.4 What the audit asked for
 
-The scene has to learn the paths it does not read (style attribute,
+The scene had to learn the paths it did not read (style attribute,
 stylesheet with a class or an element selector, ``currentColor``), and
-the decision about a colour has to move out of the string passes and
-into one function in the shared scene, so both ports get it from one
-place and a test can see the colour that is drawn.
+the decision about a colour had to move out of the string passes and into
+one function in the shared scene, so both ports get it from one place and
+a test can see the colour that is drawn. 31d5cfc did that. The seven
+arrival paths above are the test list, and they pass under the composition
+section 43 describes.
 
 ---
 
-# 43. An SVG that carries its own dark palette
+# 43. The SVG dark composition
 
-## 43.1 Both branches in one file
+## 43.1 The composition
 
-`light-dark(light, dark)` is how a modern exporter writes both palettes
-into one document, and it is the only colour decision that still happens
-on the markup: the value is a CSS function, not a colour, so the reader
-cannot parse it. The caller resolves it to the branch the page shows
-before the document is parsed (src/svgtext.cpp, `ResolveLightDark`), and
-the scene then applies the rule from section 42 to whatever the file
-chose.
+Every colour an SVG scene paints goes through `svg::ForAppearance`
+(src/svgappearance.h) on its way to the render target. It takes the colour
+the document wrote and the appearance of the page, and answers the colour to
+paint. It is the only colour decision on this path, it runs at draw time on
+both ports, and it writes nothing back: the source bytes and the parsed
+style keep the value the file wrote.
+
+The composition is the one the string pass in src/svgtext.cpp used before
+31d5cfc, recovered from `31d5cfc^` and lifted into the scene:
+
+- The colour goes to HSL.
+- The lightness flips: `l` becomes `1 - l`.
+- A flipped lightness under 0.09 is drawn as the theme's paper.
+- A flipped lightness over 0.93 is drawn as the theme's ink.
+- Everything between keeps the hue, takes the saturation at 0.85 of what it
+  was, and keeps the flipped lightness.
+- Alpha is carried across untouched.
+
+The two clamps are what put a white canvas and a black label on the page's
+own paper and ink instead of at #fefefe and #010101. Nothing else is a
+threshold: a mid grey is flipped like any other colour.
+
+The owner asked for this composition on 2026-12-01, after the neutral-only
+rule 31d5cfc introduced changed the look of saturated and mid-dark colours.
+It is his choice, recorded here with its cost (43.5) rather than as the
+guide's own preference. The seam is kept: one function, draw time, both
+ports, reached through `SvgScene::SetAppearance`, so every arrival path in
+section 42.3 lands in it.
+
+## 43.2 Why this is not a channel inversion
+
+Section 4.1 forbids inverting the RGB channels, and this composition does
+not do that. A channel inversion sends red to cyan because it flips the red
+channel while leaving green and blue alone. Flipping lightness in HSL keeps
+the hue: #cc0000 stays red, #1f3a93 stays blue, #ffcc00 stays yellow. What
+changes is how light the colour is, and the saturation comes down by 15
+percent so a pastel fill does not turn neon.
+
+A saturated colour is still visibly different from the value the author
+wrote. Sections 4.1, 5.2 and 31 used to read the rule as forbidding that.
+The owner overrode that reading on 2026-12-01. What survives is the part
+that can still be kept: the hue is preserved, so a reader can tell the error
+red from the information blue.
+
+## 43.3 Proof: the old pass and the new function agree
+
+The table sends the same colours through both implementations, with the same
+appearance, paper #1e1e1e and ink #e6e6e6. The middle column is
+`AdaptForDark` compiled from `31d5cfc^:src/svgtext.cpp`, reading the colour
+as CSS text and printing the CSS it wrote. The right column is
+`svg::ForAppearance` from src/svgappearance.h, reading the parsed colour and
+printing eight-bit hex.
+
+| Written | Old AdaptForDark | Restored ForAppearance |
+| --- | --- | --- |
+| #000000 | #e6e6e6 | #e6e6e6 |
+| #ffffff | #1e1e1e | #1e1e1e |
+| #333333 | #cccccc | #cccccc |
+| #555555 | #aaaaaa | #aaaaaa |
+| #cc0000 | #f04242 | #f04242 |
+| #1f3a93 | #758cd7 | #758cd7 |
+| #ffcc00 | #ecc113 | #ecc113 |
+| #e6e6e6 | #191919 | #191919 |
+| #808080 | #7f7f7f | #7f7f7f |
+| #0d1117 | #e9ecf1 | #e9ecf1 |
+| #000080 | #8989f5 | #8989f5 |
+| #cc0000, alpha 0.35 | rgba(240,66,66,0.35) | rgba(240,66,66,0.35) |
+| #333333, alpha 0.5 | rgba(204,204,204,0.5) | rgba(204,204,204,0.5) |
+
+The two columns are identical to the byte, not merely to the eye. The old
+pass wrote an #rrggbb string and the reader parsed it back, so the colour
+that reached the target was already quantized to eight bits per channel. The
+new function quantizes the flipped value the same way, and the numbers
+therefore agree exactly.
+
+## 43.4 What the draw-time seam cannot reproduce
+
+Three things the old string pass did have no equivalent at draw time. None
+of them is a colour the scene used to draw correctly:
+
+- Named CSS colours and other values the old parser could not read. It
+  understood hex, `rgb()` and `rgba()`, plus the keywords black and white,
+  and copied everything else through unchanged: `fill="red"`,
+  `fill="hsl(...)"`, `fill="currentColor"` and `fill="url(#g)"`. The new
+  function sees the colour the reader resolved and composes it, so
+  `fill="red"` is now drawn as a flipped red instead of as red. That is the
+  behaviour the seam exists to give: the value is a colour, so it gets the
+  composition.
+- `InkBareText` gave every `<text>` without its own fill an explicit ink
+  fill, which also overrode a colour inherited from a `<g>`. The seam keeps
+  the inherited colour and flips it, so a label under `<g fill="#cc0000">`
+  is a flipped red instead of the page ink. The old result was a side
+  effect of rewriting markup, not a decision.
+- `stop-color` and `flood-color` were rewritten for gradients and filters
+  the reader does not draw. The scene never sees them, so nothing is lost
+  on screen.
+
+## 43.5 What the composition costs
+
+- A saturated colour changes. Measured: #cc0000 is drawn as #f04242, a
+  light red; #1f3a93 as #758cd7; #ffcc00 as #ecc113. The hue survives, the
+  value does not.
+- A mid grey changes too: #555555 is drawn as #aaaaaa and #333333 as
+  #cccccc, so a diagram that used grey for shading has its shading
+  inverted.
+- A white background and a white stroke behave as they did before the scene
+  took the decision: both become the paper. A baked white canvas is drawn as
+  the page it sits on, not as a lighter card. White text on that canvas
+  disappears with it, on the dark page as on the light one.
+- A near black becomes a near white: #3f3f3f is drawn as #c0c0c0. The flip
+  applies before any legibility rule would, so only the two clamps are
+  thresholds.
+- The clamp has an edge. A colour whose flipped lightness lands just above
+  0.09 is drawn a hair off the page: #e6e6e6 becomes #191919, which is about
+  1.05:1 against a #1e1e1e page. Section 40's "Text remains readable" is not
+  true for that value. It is the one measured hole in the composition, and
+  it is recorded here rather than papered over.
+- Alpha is kept. A faded label keeps its fade; only the colour moves.
+- Printing is not affected. It passes the light appearance (section 24.2),
+  and the print targets never load a scene.
+- Mermaid diagrams are not on this path. src/mermaid/painter.cpp draws them
+  from the theme's own tokens (`mermaidNodeFill`, `mermaidText` and the
+  rest), and src/layout/svg_mermaid_layout.cpp only measures an SVG fence,
+  so neither has a colour from a file to compose.
+
+## 43.6 A file that carries its own dark palette
+
+`light-dark(light, dark)` is how a modern exporter writes both palettes into
+one document, and it is the only colour decision that still happens on the
+markup: the value is a CSS function, not a colour, so the reader cannot
+parse it. The caller resolves it to the branch the page shows before the
+document is parsed (src/svgtext.cpp, `ResolveLightDark`), and the scene then
+applies the composition from 43.1 to whatever the file chose.
 
 What that means in practice:
 
-- A file with a real dark branch keeps it. On a dark page the scene
-  receives the dark branch, and a dark branch is usually written as a
-  dark neutral against a slightly lighter neutral. The near black in it
-  becomes the theme's ink and the near white becomes its paper, so the
-  palette stays coherent instead of becoming a light diagram in the
-  middle of a dark page.
+- A file with a real dark branch keeps that branch as its input. On a dark
+  page the scene receives the dark branch, and a dark branch is usually
+  written as a dark neutral against a slightly lighter neutral. The
+  composition flips both, so the palette stays coherent instead of becoming
+  a light diagram in the middle of a dark page, but the values drawn are the
+  flipped ones, not the ones the dark branch wrote.
 - A file with only one palette, or with no `light-dark()` at all, has
-  nothing to choose, and its black and white neutrals are mapped.
-- `color-scheme: light dark` on the root declares that the file is safe
-  to show either way. It is not a colour and the reader ignores it.
-- A file that pre-renders a dark page inside itself (a dark rect plus
-  light text) comes out as the dark surface plus ink on a dark page, and
-  as the same pairing on a light page: the pairing survives because both
-  sides of it are neutrals.
+  nothing to choose, and every colour it draws is flipped.
+- `color-scheme: light dark` on the root declares that the file is safe to
+  show either way. It is not a colour and the reader ignores it.
+- A file that pre-renders a dark page inside itself (a dark rect plus light
+  text) comes out as the same pairing with its two values exchanged, on a
+  dark page as on a light one. #111111 becomes the ink and #eeeeee becomes
+  the paper, so the text is still drawn against its box; what reverses is
+  which of the two is light.
 
-## 43.2 What is not evaluated
+## 43.7 What is not evaluated
 
-- Media queries. The stylesheet reader skips an `@media` block whole, so
-  a rule inside `@media (prefers-color-scheme: dark)` applies on neither
-  page. A file that keeps its dark rules there is shown with its light
-  rules and then remapped, which reads the same as any single-palette
-  file. Ignoring the query is the safe direction: applying a dark block
-  to a light page would hide the diagram on the page most readers use.
-- Custom properties. `fill: var(--node, #ffffff)` is not a colour the
-  reader can parse, so the element keeps the inherited colour, and an
-  inherited default of black is ink on a dark page. The shape is still
+- Media queries. The stylesheet reader skips an `@media` block whole, so a
+  rule inside `@media (prefers-color-scheme: dark)` applies on neither page.
+  A file that keeps its dark rules there is shown with its light rules and
+  then composed, which reads the same as any single-palette file. Ignoring
+  the query is the safe direction: applying a dark block to a light page
+  would hide the diagram on the page most readers use.
+- Custom properties. `fill: var(--node, #ffffff)` is not a colour the reader
+  can parse, so the element keeps the inherited colour, and an inherited
+  default of black is composed to the ink on a dark page. The shape is still
   visible; it just does not get the colour the variable held.
-- `currentColor` is resolved, against the element's own `color` or the
-  one it inherits from its group.
-
-## 43.3 The grey that is only nearly black
-
-The rule is a threshold on two things, not a flip of lightness.
-
-A colour counts as a neutral when its widest and narrowest channel are
-within 0.08 (20 of 255) of each other. Below that the eye reads a grey;
-above it the colour is a hue, and a hue is the document's meaning, so it
-is passed through untouched. That is what keeps a saturated red, a navy
-node or a yellow marker recognisably itself, which section 4.1 and
-section 31 require.
-
-A neutral is drawn as the ink at or below 0.05 relative luminance (the
-WCAG definition, not an average of the channels). 0.05 is about
-#3f3f3f: on the dark page (#1e1e1e, luminance 0.013) that grey has under
-1.6:1 contrast, so it is not a colour a reader can use, it is a hole.
-Everything darker, down to pure black, is the range that vanishes.
-
-A neutral is drawn as the paper at or above 0.80, which is about
-#e7e7e7: 13:1 against the dark page. That is where a neutral stops
-reading as a wash and starts reading as a sheet of paper.
-
-Between the two thresholds nothing moves.
-
-| Written | Relative luminance | Drawn on a dark page as |
-|---|---|---|
-| #000000 | 0.000 | the ink |
-| #1a1a1a | 0.010 | the ink |
-| #3f3f3f | 0.050 | the ink |
-| #444444 | 0.058 | unchanged |
-| #555555 | 0.091 | unchanged |
-| #808080 | 0.216 | unchanged |
-| #e7e7e7 | 0.800 | the paper, or the surface for the canvas |
-| #ffffff | 1.000 | the paper, or the surface for the canvas |
-
-The cost of stopping at #3f3f3f is that a mid dark grey such as #4d4d4d
-stays at about 1.7:1 against the page, which is still hard to read. That
-is the author's value and the author's choice: a document that wanted
-more contrast would have written a lighter grey. Lifting it would be the
-blunt inversion section 4.1 forbids, and it would also lighten greys that
-are deliberate shading in a diagram.
-
-## 43.4 Consequences worth stating
-
-- White text becomes the paper, so a label that was written white to
-  disappear on a white canvas still disappears on a dark one. That is
-  the black/white swap the guide asks for, applied without a special
-  case for text.
-- A white stroke around a white shape becomes paper around paper and
-  disappears with it; a black stroke around the same shape becomes ink
-  and stays, which is the outline a diagram needs.
-- Alpha is kept. A faded label keeps its fade; only the colour moves.
-- Mermaid diagrams are not on this path. `src/mermaid/painter.cpp` draws
-  them from the theme's own tokens (`mermaidNodeFill`, `mermaidText` and
-  the rest), and `src/layout/svg_mermaid_layout.cpp` only measures an
-  SVG fence, so neither has a colour from a file to remap.
+- `currentColor` is resolved, against the element's own `color` or the one
+  it inherits from its group, and the resolved colour is composed like any
+  other.
