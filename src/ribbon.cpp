@@ -85,6 +85,37 @@ IUIFramework* g_pRibbonFramework = NULL;
 // documents: a VT_BOOL at id 2004 on the framework's property store.
 // Spelled out here rather than included from a header, because no SDK
 // header carries it.
+//
+// What the flag does and does not reach.
+//
+// The tab strip and its captions are the framework's pixels. Nothing in
+// this repository draws them: the app hands over the markup
+// (src/ribbon.xml, cmdTabHome Id 10001) and, here, one boolean. The
+// framework never asks the app about a tab, so no caption can be a
+// command state or a theme token of ours: the QA trace of run
+// 46601131443 carries no UpdateProperty for 10001 or 10002, and no
+// property of any kind is queried for them.
+//
+// With the flag on, the framework paints the ribbon body and the
+// selected tab's card at #202020 and the captions from two of its own
+// entries: the selected tab's caption from a selected-tab entry, the
+// others from the tab text entry. Measured in that run: selected
+// #ffffff, other #efefef, a disabled button's label #b8b8b8. In light
+// mode both captions are #3c3c3c, so the selected tab has a caption
+// entry of its own only in dark mode. That is why a fault in it shows
+// up only in dark mode, and why the Home tab (the tab the window opens
+// on, so the selected one) can read grey while Format reads normal.
+//
+// The framework offers no property for that entry. Its documented colour
+// keys are UI_PKEY_GlobalBackgroundColor, UI_PKEY_GlobalHighlightColor
+// and UI_PKEY_GlobalTextColor (the Ribbon "Customizing Ribbon Colors"
+// guide): HSB, global, applied to every element, and described for a
+// light scheme where the text is darker than the ribbon's lightest
+// shade. None of them addresses one caption, so the honest answer is the
+// documented limit, not a second tab strip. references/
+// night-mode-reference.md, "The ribbon in dark mode on Windows", carries
+// the measurement, the limit and the fallback if a future build makes
+// the caption unreadable.
 #ifndef UI_PKEY_DarkModeRibbon
 DEFINE_UIPROPERTYKEY(UI_PKEY_DarkModeRibbon, VT_BOOL, 2004);
 #endif

@@ -37,6 +37,13 @@ bool GetRibbonButtonRect(HWND hwnd, const wchar_t* label, RECT* bounds);
 // drops the property leaves a light ribbon inside a dark window, which
 // is the fallback this project accepts and records in the ledger, not a
 // reason to fail the paint.
+//
+// The tab captions are the framework's, not this app's: the framework
+// never asks about a tab command, and the only colour properties it
+// documents are the three global HSB keys. src/ribbon.cpp above
+// SetRibbonDarkMode says what that means for the Home tab in dark mode,
+// and references/night-mode-reference.md records the measurement and the
+// limit.
 void SetRibbonDarkMode(bool dark);
 
 // Notify the ribbon that the wrap toggle state changed.
