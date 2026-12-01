@@ -731,6 +731,11 @@ jobs:
       - name: Show what was downloaded
         run: find captures -type f | sort
 
+      - name: Check the ribbon's tab captions
+        run: |
+          python3 -m pip install --quiet "pillow==13.0.0"
+          python3 tools/check_ribbon_caption.py captures/windows
+
       - name: Compare the states
         run: |
           python3 -m pip install --quiet "pillow==13.0.0"

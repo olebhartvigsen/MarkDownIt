@@ -33,6 +33,7 @@ run python3 tools/test_check_no_telemetry.py
 run python3 tools/check_no_telemetry.py
 run python3 tools/test_check_painter_seam.py
 run python3 tools/check_painter_seam.py
+run python3 tools/test_check_ribbon_caption.py
 
 # Advisory only, same as in CI.
 python3 tools/check_paired_changes.py --base "${1:-HEAD~1}" --head HEAD || true
