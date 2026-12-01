@@ -1361,3 +1361,28 @@ What that means in practice:
 - `currentColor` is resolved, against the element's own `color` or the one
   it inherits from its group, and the resolved colour is composed like any
   other.
+
+## 43.8 What the gates see
+
+- The SVG drawing parity job records the scene's drawing commands for the
+  seven fixtures in tests/fixtures and tests/markdown-mermaid, and compares
+  Windows with macOS. `tests/svg_parity_dump.cpp` sets no appearance, so the
+  scene draws every colour at the value the file wrote, and the dump is
+  byte-identical before and after this composition: 42 cases, 3096 drawing
+  commands, the same bytes. The job neither moves nor protects the
+  composition. The table in 43.3 and the tests in tests/svgtext_test.cpp do.
+- The capture states do not move. `dark` shows
+  tests/fixtures/layout-showcase.md, whose one diagram is a Mermaid fence
+  drawn from the theme's tokens, not through this function. `welcome-dark`
+  shows the home screen, and a recent-file card previews an SVG only when the
+  recent list holds an .svg file, which the QA walk does not seed. No capture
+  is a golden: the job compares Windows with macOS, and both run the same
+  shared function, so there is no number to regenerate.
+- The Mermaid goldens in tests/mermaid/golden carry the engine's own output.
+  The pie goldens hold the pie palette (#ECECFF, #ffffde) from the Mermaid
+  source and the rest hold geometry. None of them passes through the SVG
+  scene, and the suite is unchanged under the composition.
+- The layout dump and the transcript digests do not see it either: the
+  composition runs at draw time and changes no geometry and no text.
+- If the dark composition is to be gated, it needs a dark dump of its own.
+  The existing parity job runs light and cannot see it.
