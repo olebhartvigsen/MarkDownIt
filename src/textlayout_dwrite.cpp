@@ -14,6 +14,7 @@
 
 #include <dwrite.h>
 
+#include <cmath>
 #include <vector>
 
 namespace textlayout {
@@ -109,6 +110,26 @@ Hit HitTestPoint(TextLayoutHandle handle, float x, float y, bool* outTrailing) {
     hit.height = htm.height;
     hit.trailing = isTrailing != FALSE;
     hit.inside = isInside != FALSE;
+
+    // At an exact CaretAtOffset boundary DirectWrite can keep the glyph's
+    // run/cluster metrics and trailing side instead of naming the insertion
+    // position. Compare the point with every caret boundary named by the hit
+    // cluster, and return the exact boundary before returning its side state.
+    const uint32_t first = htm.textPosition;
+    const uint32_t last = first + htm.length;
+    for (uint32_t position = first; position <= last; ++position) {
+        FLOAT caretX = 0.0f;
+        FLOAT caretY = 0.0f;
+        DWRITE_HIT_TEST_METRICS caretMetrics = {};
+        handle->HitTestTextPosition(position, FALSE, &caretX, &caretY,
+                                    &caretMetrics);
+        if (std::fabs(caretX - x) <= 0.01f &&
+            std::fabs(caretY - y) <= 0.5f) {
+            hit.textPosition = position;
+            hit.trailing = false;
+            break;
+        }
+    }
     if (outTrailing) *outTrailing = hit.trailing;
     return hit;
 }
