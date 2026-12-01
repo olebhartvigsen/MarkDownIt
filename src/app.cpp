@@ -5184,7 +5184,11 @@ void AppWindow::SetEdit(bool on) {
     // Rebuild layout synchronously before positioning the caret. An
     // asynchronous InvalidateRect can leave layout_cache_ empty, in which
     // case EnsureCaretVisible/UpdateCaretPosition answer with no rectangle.
+    Repaint();
     ForceRepaintNow();
+    if (on && has_focus_ && !caret_visible_) {
+        EnsureCaretVisible();
+    }
 }
 
 // The format state query lives in the document controller (family 3):
