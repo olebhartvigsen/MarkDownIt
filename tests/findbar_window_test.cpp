@@ -39,6 +39,37 @@ HWND CreateOwnerWindow() {
 
 }  // namespace
 
+TEST(FindBarWindow, NativeCaretCreateSetAndShowProbe) {
+    HWND owner = CreateOwnerWindow();
+    if (!owner) return;
+    ShowWindow(owner, SW_SHOW);
+    WNDCLASSW wc = {};
+    wc.lpfnWndProc = &OwnerWindowProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"MarkDownItCaretRuntimeTestContent";
+    RegisterClassW(&wc);
+    HWND content = CreateWindowExW(0, wc.lpszClassName, L"", WS_CHILD | WS_VISIBLE,
+                                   0, 0, 300, 200, owner, nullptr,
+                                   GetModuleHandleW(nullptr), nullptr);
+    ASSERT_TRUE(content != nullptr);
+    SetFocus(content);
+    EXPECT_TRUE(GetFocus() == content);
+
+    HBITMAP bitmap = CreateBitmap(2, 16, 1, 1, nullptr);
+    ASSERT_TRUE(bitmap != nullptr);
+    EXPECT_TRUE(CreateCaret(content, bitmap, 2, 16) != FALSE);
+    DeleteObject(bitmap);
+    EXPECT_TRUE(SetCaretPos(7, 9) != FALSE);
+    POINT pos = {};
+    EXPECT_TRUE(GetCaretPos(&pos) != FALSE);
+    EXPECT_TRUE(pos.x == 7 && pos.y == 9);
+    EXPECT_TRUE(ShowCaret(content) != FALSE);
+
+    DestroyCaret();
+    DestroyWindow(content);
+    DestroyWindow(owner);
+}
+
 TEST(FindBarWindow, ControlsExistAndMessagesReachTheBar) {
     HWND owner = CreateOwnerWindow();
     if (!owner) {

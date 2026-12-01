@@ -116,15 +116,17 @@ void ApplyPreferredAppMode(theme::ThemeMode mode) {
 // whose bits are all one inverts the pixels beneath it, so the same
 // caret is visible on white paper and on the dark one, with no colour
 // table and no per-appearance bookkeeping.
-void CreateInvertingCaret(HWND hwnd, int width, int height) {
-    if (!hwnd || width <= 0 || height <= 0) return;
+bool CreateInvertingCaret(HWND hwnd, int width, int height) {
+    if (!hwnd || width <= 0 || height <= 0) return false;
+    if (GetFocus() != hwnd) return false;
     const int stride = ((width + 15) / 16) * 2;
     std::vector<BYTE> bits(static_cast<size_t>(stride) *
                                static_cast<size_t>(height),
                            0xFF);
     HBITMAP bitmap = CreateBitmap(width, height, 1, 1, bits.data());
-    CreateCaret(hwnd, bitmap, width, height);
-    if (bitmap) DeleteObject(bitmap);
+    if (!bitmap) return false;
+    const BOOL created = CreateCaret(hwnd, bitmap, width, height);
+    return created != FALSE;
 }
 
 }  // namespace
@@ -1668,13 +1670,14 @@ void AppWindow::UpdateCaretPosition() {
         if (!qa_active_ && caret_height_ != newH) {
             DestroyCaret();
             caret_visible_ = false; // caret destroyed; must re-show
-            CreateInvertingCaret(hwnd_content_, SystemCaretWidthPixels(), newH);
+            if (!CreateInvertingCaret(hwnd_content_, SystemCaretWidthPixels(), newH))
+                return;
             caret_height_ = newH;
         }
         SetCaretPos(cx, cy);
         if (!qa_active_ && !caret_visible_) {
-            ShowCaret(hwnd_content_);
-            caret_visible_ = true;
+            const BOOL shown = ShowCaret(hwnd_content_);
+            caret_visible_ = shown != FALSE;
         }
     } else {
         // OffsetToCaretRect failed (offset not in any block or block has
@@ -2610,7 +2613,9 @@ bool AppWindow::EnsureCaretVisible() {
     const float dpix = static_cast<float>(dpi_) / 96.0f;
     int height = static_cast<int>(h * dpix);
     if (height < 1) height = 1;
-    CreateInvertingCaret(hwnd_content_, SystemCaretWidthPixels(), height);
+    // Create/set the native caret only after focus has been restored.
+    if (!CreateInvertingCaret(hwnd_content_, SystemCaretWidthPixels(), height))
+        return false;
     caret_height_ = height;
     if (haveRect) {
         SetCaretPos(static_cast<int>(x * dpix),
@@ -2618,9 +2623,9 @@ bool AppWindow::EnsureCaretVisible() {
     } else {
         SetCaretPos(0, 0);  // defined origin until the layout exists
     }
-    ShowCaret(hwnd_content_);
-    caret_visible_ = true;
-    return true;
+    const BOOL shown = ShowCaret(hwnd_content_);
+    caret_visible_ = shown != FALSE;
+    return caret_visible_;
 }
 
 void AppWindow::OnSetFocus(HWND hwnd) {
@@ -5142,10 +5147,10 @@ void AppWindow::SetEdit(bool on) {
         caret_visible_ = false;
         caret_height_ = 0;
     }
-    // A ribbon button click steals focus to the ribbon; keyboard input
-    // (arrows, PgUp/PgDn, typing) would then go to the ribbon instead
-    // of the document. Always return focus to the content window.
-    if (hwnd_content_) SetFocus(hwnd_content_);
+    // The previous focus was the ribbon or find control. Return it here so
+    // WM_SETFOCUS can synchronously establish has_focus_ before layout and
+    // caret work. The final focus restoration below happens after ribbon
+    // invalidation, so framework property callbacks cannot steal it again.
     // Invalidate the Edit toggle and all format buttons so the ribbon
     // re-queries their pressed and enabled state.
     if (g_pRibbonFramework) {

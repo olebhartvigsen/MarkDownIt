@@ -19,6 +19,8 @@
 #include "../src/csvdocument.h"
 
 #include <cmath>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -2073,6 +2075,44 @@ TEST(DocumentRenderer, SvgCentresAMiddleAnchoredLabel) {
     // starts ten points left of its anchor. Drawing from the anchor
     // itself would shift every label in a diagram right by half.
     EXPECT_NEAR(target.texts[0].x, 90.0f, 0.01f);
+}
+
+TEST(DocumentRenderer, WindowsSetEditCaretAndTypingGate) {
+    std::ifstream app("../src/app.cpp");
+    if (!app) app.open("src/app.cpp");
+    ASSERT_TRUE(app.good());
+    std::string source((std::istreambuf_iterator<char>(app)),
+                       std::istreambuf_iterator<char>());
+
+    const std::size_t begin = source.find("void AppWindow::SetEdit(bool on)");
+    ASSERT_TRUE(begin != std::string::npos);
+    const std::size_t end = source.find("// The format state query", begin);
+    ASSERT_TRUE(end != std::string::npos);
+    const std::string setEdit = source.substr(begin, end - begin);
+
+    const std::size_t setFocus = setEdit.find("SetFocus(hwnd_content_);");
+    const std::size_t paint = setEdit.find("ForceRepaintNow();");
+    const std::size_t ensure = setEdit.find("EnsureCaretVisible();");
+    ASSERT_TRUE(setFocus != std::string::npos);
+    ASSERT_TRUE(paint != std::string::npos);
+    ASSERT_TRUE(ensure != std::string::npos);
+    EXPECT_TRUE(setFocus < paint);
+    EXPECT_TRUE(paint < ensure);
+
+    const std::size_t ensureBegin = source.find("bool AppWindow::EnsureCaretVisible()");
+    ASSERT_TRUE(ensureBegin != std::string::npos);
+    const std::size_t ensureEnd = source.find("void AppWindow::OnSetFocus", ensureBegin);
+    const std::string ensureBody = source.substr(ensureBegin, ensureEnd - ensureBegin);
+    EXPECT_TRUE(ensureBody.find("layout_cache_.OffsetToCaretRect") != std::string::npos);
+    EXPECT_TRUE(ensureBody.find("CreateInvertingCaret(") != std::string::npos);
+    EXPECT_TRUE(ensureBody.find("SetCaretPos(") != std::string::npos);
+    EXPECT_TRUE(ensureBody.find("ShowCaret(hwnd_content_)") != std::string::npos);
+
+    const std::size_t charCase = source.find("case WM_CHAR:");
+    ASSERT_TRUE(charCase != std::string::npos);
+    const std::size_t setFocusCase = source.find("case WM_SETFOCUS:", charCase);
+    EXPECT_TRUE(setFocusCase != std::string::npos);
+    EXPECT_TRUE(source.find("OnChar(hwnd,", charCase, 100) != std::string::npos);
 }
 
 TEST(DocumentRenderer, SvgKeepsTheStartAnchorAtItsOwnX) {
