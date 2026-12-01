@@ -479,7 +479,6 @@ uint32_t LayoutCache::PointToOffsetInBlock(int blockIndex, float x,
     const float localY = y - bl.y;
 
     const platform::TextHit hit = bl.layout->HitTestPoint(localX, localY);
-    const bool isTrailingHit = hit.trailing;
 
     // hit.textPosition is a UTF-16 code-unit position within the layout.
     // Use the u16ToSrc mapping to convert to a UTF-8 source offset.
@@ -487,7 +486,9 @@ uint32_t LayoutCache::PointToOffsetInBlock(int blockIndex, float x,
         const size_t pos = std::min<size_t>(hit.textPosition,
                                              bl.u16ToSrc.size() - 1);
         const uint32_t srcOff = bl.u16ToSrc[pos];
-        if (hit.textPosition >= bl.u16ToSrc.size() || isTrailingHit) {
+        // Trailing is native hit-test state, not a source caret offset.
+        // Do not use u16ToSrcEnd as a repeated-m boundary substitution.
+        if (hit.textPosition >= bl.u16ToSrc.size()) {
             if (pos < bl.u16ToSrcEnd.size())
                 return bl.u16ToSrcEnd[pos];
             if (pos + 1 < bl.u16ToSrc.size() &&

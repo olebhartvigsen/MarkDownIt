@@ -1,5 +1,6 @@
 #include "app.h"
 #include "analytics.h"
+#include "caretrecords.h"
 #include "json.h"
 #include "imagepath.h"
 #include "textenc.h"
@@ -1662,8 +1663,9 @@ void AppWindow::UpdateCaretPosition() {
         }
         // Convert DIPs to physical pixels for the caret.
         float dpix = static_cast<float>(dpi_) / 96.0f;
-        int cx = static_cast<int>(x * dpix);
-        int cy = static_cast<int>((y - scrollY_) * dpix);
+        int cx = 0;
+        int cy = 0;
+        caret::DocumentToClient(x, y, scrollX_, scrollY_, dpix, &cx, &cy);
         // Recreate the caret if its height changed (e.g. cursor moved
         // from body text to a heading or vice versa).
         int newH = static_cast<int>(h * dpix);
@@ -2619,8 +2621,10 @@ bool AppWindow::EnsureCaretVisible() {
         return false;
     caret_height_ = height;
     if (haveRect) {
-        SetCaretPos(static_cast<int>(x * dpix),
-                    static_cast<int>((y - scrollY_) * dpix));
+        int cx = 0;
+        int cy = 0;
+        caret::DocumentToClient(x, y, scrollX_, scrollY_, dpix, &cx, &cy);
+        SetCaretPos(cx, cy);
     } else {
         SetCaretPos(0, 0);  // defined origin until the layout exists
     }

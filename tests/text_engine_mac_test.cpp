@@ -213,14 +213,20 @@ TEST(TextEngineMac, CaretBetweenRepeatedMCharacters) {
         ASSERT_TRUE(block != nullptr);
 
         const uint32_t length = static_cast<uint32_t>(text.size());
-        float previous = block->CaretAtOffset(0).x;
         const float end = block->CaretAtOffset(length).x;
-        for (uint32_t offset = 1; offset <= length; ++offset) {
-            const float caret = block->CaretAtOffset(offset).x;
-            EXPECT_GT(caret, previous);
-            const float glyphWidth = (end - block->CaretAtOffset(0).x) / static_cast<float>(length);
-            EXPECT_NE(caret, previous + glyphWidth * 0.5f);
-            previous = caret;
+        float previous = block->CaretAtOffset(0).x;
+        for (uint32_t offset = 0; offset <= length; ++offset) {
+            const platform::TextHit caret = block->CaretAtOffset(offset);
+            if (offset > 0) EXPECT_GT(caret.x, previous);
+            if (offset > 0) {
+                const float glyphWidth = (end - block->CaretAtOffset(0).x) /
+                                         static_cast<float>(length);
+                EXPECT_NE(caret.x, previous + glyphWidth * 0.5f);
+            }
+            const platform::TextHit hit = block->HitTestPoint(caret.x,
+                                                               caret.y + 0.25f);
+            EXPECT_EQ(hit.textPosition, offset);
+            previous = caret.x;
         }
     }
 }

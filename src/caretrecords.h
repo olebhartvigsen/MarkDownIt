@@ -27,6 +27,13 @@
 
 namespace caret {
 
+inline void DocumentToClient(float documentX, float documentY,
+                             float scrollX, float scrollY,
+                             float dpiScale, int* outX, int* outY) {
+    if (outX) *outX = static_cast<int>((documentX - scrollX) * dpiScale);
+    if (outY) *outY = static_cast<int>((documentY - scrollY) * dpiScale);
+}
+
 // The height of a region: the sum of its line boxes, or the empty height
 // when it draws no line at all (a cell keeps its row's height).
 inline float LinesHeight(const std::vector<platform::TextLine>& lines,
