@@ -480,15 +480,28 @@ uint32_t LayoutCache::PointToOffsetInBlock(int blockIndex, float x,
 
     const platform::TextHit hit = bl.layout->HitTestPoint(localX, localY);
 
+    // Native hit testers can disagree on the side state at an exact caret
+    // boundary. An exact x/y obtained from CaretAtOffset is an insertion
+    // boundary, so prefer that boundary before consulting trailing state.
+    uint32_t nativePosition = hit.textPosition;
+    for (uint32_t i = 0; i <= bl.u16ToSrc.size(); ++i) {
+        const platform::TextHit boundary = bl.layout->CaretAtOffset(i);
+        if (std::fabs(boundary.x - localX) <= 0.01f &&
+            std::fabs(boundary.y - localY) <= 1.5f) {
+            nativePosition = i;
+            break;
+        }
+    }
+
     // hit.textPosition is a UTF-16 code-unit position within the layout.
     // Use the u16ToSrc mapping to convert to a UTF-8 source offset.
     if (!bl.u16ToSrc.empty()) {
-        const size_t pos = std::min<size_t>(hit.textPosition,
+        const size_t pos = std::min<size_t>(nativePosition,
                                              bl.u16ToSrc.size() - 1);
         const uint32_t srcOff = bl.u16ToSrc[pos];
         // Trailing is native hit-test state, not a source caret offset.
         // Do not use u16ToSrcEnd as a repeated-m boundary substitution.
-        if (hit.textPosition >= bl.u16ToSrc.size()) {
+        if (nativePosition >= bl.u16ToSrc.size()) {
             if (pos < bl.u16ToSrcEnd.size())
                 return bl.u16ToSrcEnd[pos];
             if (pos + 1 < bl.u16ToSrc.size() &&
@@ -498,7 +511,7 @@ uint32_t LayoutCache::PointToOffsetInBlock(int blockIndex, float x,
         return srcOff;
     }
     // Fallback: linear approximation (for blocks without mapping).
-    return bl.textStartOffset + hit.textPosition;
+    return bl.textStartOffset + nativePosition;
 }
 
 bool LayoutCache::OffsetToCaretRect(uint32_t offset,
