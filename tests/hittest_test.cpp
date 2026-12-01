@@ -93,7 +93,7 @@ TEST(Utf8Utf16, MixedAsciiDanish) {
     EXPECT_EQ(Utf16OffsetToUtf8(s, 4), 5u);   // full string
 }
 
-TEST(HitTest, CaretOffsetsUseTheGapBetweenRepeatedLetters) {
+TEST(HitTest, CaretBetweenRepeatedMCharacters) {
     fake::FakeTextEngine engine;
     platform::GlyphRun run;
     run.text = "mmmm";
@@ -110,6 +110,59 @@ TEST(HitTest, CaretOffsetsUseTheGapBetweenRepeatedLetters) {
         EXPECT_NE(caret, prev + fake::FakeTextEngine::kGlyphWidth * 0.5f);
         prev = caret;
     }
+    for (const std::string text : {std::string("m") , std::string("mmmm")}) {
+        platform::GlyphRun run;
+        run.text = text;
+        run.font.size = 14.0f;
+        const platform::TextLayoutHandle layout =
+            engine.BuildLayout({run}, 100.0f, platform::TextAlign::Left);
+        ASSERT_TRUE(layout != nullptr);
+
+        LayoutCache cache;
+        cache.SetSourceText(&text);
+        BlockLayout bl;
+        bl.layout = layout;
+        bl.x = 10.0f;
+        bl.y = 20.0f;
+        bl.width = 100.0f;
+        bl.height = layout->Height();
+        bl.srcOffset = 0;
+        bl.srcLength = static_cast<uint32_t>(text.size());
+        bl.textStartOffset = 0;
+        for (uint32_t i = 0; i < text.size(); ++i) {
+            bl.u16ToSrc.push_back(i);
+            bl.u16ToSrcEnd.push_back(i + 1);
+        }
+        cache.Add(bl);
+
+        const float advance = layout->CaretAtOffset(static_cast<uint32_t>(text.size())).x;
+        for (uint32_t offset = 0; offset <= text.size(); ++offset) {
+            float x = 0.0f, y = 0.0f, h = 0.0f;
+            ASSERT_TRUE(cache.OffsetToCaretRect(offset, &x, &y, &h));
+            EXPECT_NEAR(x, bl.x + layout->CaretAtOffset(offset).x, 0.01f);
+            if (text.size() > 0) {
+                EXPECT_NE(x, bl.x + advance * 0.5f);
+            }
+        }
+    }
+}
+
+TEST(HitTest, CaretBetweenRepeatedMCharactersKeepsGutterInvariant) {
+    LayoutCache cache;
+    cache.SetSourceText(nullptr);
+    BlockLayout block;
+    block.x = 40.0f;
+    block.y = 10.0f;
+    block.width = 100.0f;
+    block.height = 20.0f;
+    block.textStartOffset = 4;
+    block.srcOffset = 4;
+    block.srcLength = 4;
+    block.u16ToSrc = {4, 5, 6, 7};
+    block.u16ToSrcEnd = {5, 6, 7, 8};
+    cache.Add(block);
+
+    EXPECT_EQ(cache.PointToOffset(block.x - 8.0f, 20.0f), UINT32_MAX);
 }
 
 TEST(HitTest, SurrogateAndSourceBoundaryUsesUtf16AdvanceGap) {
