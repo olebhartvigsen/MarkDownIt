@@ -213,6 +213,42 @@ Check the picker with mouse and keyboard input, a narrow window, and more
 than one DPI setting. Check that Find occurs only once on the ribbon and
 that Replace stays under Format > Editing.
 
+## 13. The tab captions belong to the framework
+
+The tab strip and its captions are painted by the Windows Ribbon
+framework, not by this app. The app hands the framework the markup and
+one dark-mode boolean (`SetRibbonDarkMode`, src/ribbon.cpp), and the
+framework never asks about a tab: the QA trace carries no
+`UpdateProperty` for 10001 (Home) or 10002 (Format). So:
+
+- A tab caption cannot be coloured, restyled or answered from code. Do
+  not add a paint path for the strip, and do not read a dim caption as a
+  disabled command. A tab is not how this ribbon says no; disable the
+  commands inside it, as section 1 requires.
+- The selected tab has a caption entry of its own only in dark mode. In
+  light mode the selected and the unselected captions are the same value
+  (#3c3c3c on the runner); in dark mode the selected one comes from a
+  separate entry (#ffffff against #efefef on the runner).
+- On some Windows builds that entry resolves to the framework's dimmer
+  ink, and the selected tab reads grey while the others read normal.
+  That is a platform limit, measured and recorded in
+  `references/night-mode-reference.md` section 44, not a fault in this
+  markup. The fallback named there is to stop claiming the dark ribbon,
+  never to draw a strip of our own.
+- `tools/check_ribbon_caption.py` holds the reading to a number. It runs
+  in the capture parity job on the Windows captures of every build, and
+  it expects the QA walk to keep Home selected and the File tab, Home and
+  Format in that order. Its first run, on 61c0cc2, printed:
+
+| State | Selected caption | Next caption | Verdict |
+| --- | --- | --- | --- |
+| dark | #ffffff | #efefef | ok, delta +16 |
+| light | #3c3c3c | #3c3c3c | ok, delta 0 |
+
+- Keep tab labels short. The framework measures and truncates them
+  itself, so a caption that reads as cut off is a labelling problem
+  (section 3), not a styling one.
+
 ## Sources
 
 - [Windows Ribbons (Win32 apps (Microsoft Learn)](https://learn.microsoft.com/en-us/windows/win32/uxguide/cmd-ribbons)) the official Microsoft ribbon UX guideline; still the canonical reference for tabs, groups, galleries, KeyTips, and labeling rules.

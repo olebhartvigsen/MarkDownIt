@@ -1493,8 +1493,10 @@ plus this section updated with the reason.
 captures of every build. It finds the tab row by the File tab's blue
 block, reads the first two captions after it, and asserts that the
 selected one is at least as bright as the other in dark mode and at least
-as dark in light mode, within 8 levels of luminance. The numbers it
-printed on its first run are in the ribbon guidelines, section 13.
+as dark in light mode, within 8 levels of luminance. Its first run,
+on 61c0cc2 in run 46608909035, measured the dark captions at #ffffff
+and #efefef (delta +16) and both light captions at #3c3c3c (delta 0),
+and passed. The ribbon guidelines carry the same table in section 13.
 
 The check is Windows only on purpose. The mac window wears a native
 toolbar and has no ribbon, so there is no counterpart capture to compare
