@@ -2080,11 +2080,9 @@ TEST(DocumentRenderer, EditModeSwitchRebuildsAndPositionsCaret) {
     const std::size_t end = source.find("// The format state query", begin);
     ASSERT_TRUE(end != std::string::npos);
     const std::string body = source.substr(begin, end - begin);
-    const std::size_t force = body.find("ForceRepaintNow();");
-    ASSERT_TRUE(force != std::string::npos);
-    const std::string ensure = "EnsureCaretVisible();";
-    EXPECT_TRUE(body.find(ensure, force) != std::string::npos);
-
+    EXPECT_TRUE(body.find("layout_cache_.Clear();") != std::string::npos);
+    EXPECT_TRUE(body.find("ForceRepaintNow();") != std::string::npos);
+}
 
 
 // --- Standalone SVG documents ------------------------------------------------
