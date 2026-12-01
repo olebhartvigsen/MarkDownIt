@@ -112,6 +112,88 @@ TEST(HitTest, CaretOffsetsUseTheGapBetweenRepeatedLetters) {
     }
 }
 
+TEST(HitTest, MmmmAndMotherSourceUtf16BoundariesAreExactGaps) {
+    fake::FakeTextEngine engine;
+
+    for (const std::string text : {std::string("mmmm"), std::string("mother")}) {
+        platform::GlyphRun run;
+        run.text = text;
+        run.font.size = 14.0f;
+        const platform::TextLayoutHandle native =
+            engine.BuildLayout({run}, 100.0f, platform::TextAlign::Left);
+        ASSERT_TRUE(native != nullptr);
+
+        LayoutCache cache;
+        cache.SetSourceText(&text);
+        BlockLayout bl;
+        bl.layout = native;
+        bl.x = 10.0f;
+        bl.y = 20.0f;
+        bl.width = 100.0f;
+        bl.height = native->Height();
+        bl.srcOffset = 0;
+        bl.srcLength = static_cast<uint32_t>(text.size());
+        bl.textStartOffset = 0;
+        for (uint32_t i = 0; i < text.size(); ++i) {
+            bl.u16ToSrc.push_back(i);
+            bl.u16ToSrcEnd.push_back(i + 1);
+        }
+        cache.Add(bl);
+
+        for (uint32_t i = 0; i <= text.size(); ++i) {
+            float x = -1.0f, y = 0.0f, h = 0.0f;
+            ASSERT_TRUE(cache.OffsetToCaretRect(i, &x, &y, &h));
+            const float exact = bl.x + static_cast<float>(i) *
+                                fake::FakeTextEngine::kGlyphWidth;
+            EXPECT_NEAR(x, exact, 0.01f);
+            if (i > 0) EXPECT_GT(x, bl.x + static_cast<float>(i - 1) *
+                                            fake::FakeTextEngine::kGlyphWidth);
+            if (i < text.size()) EXPECT_LT(x, bl.x + static_cast<float>(i + 1) *
+                                            fake::FakeTextEngine::kGlyphWidth);
+        }
+    }
+}
+
+TEST(HitTest, RenderedMarkdownMarkerRunKeepsPlainTextUtf16Positions) {
+    const std::string source = "**mmmm**";
+    fake::FakeTextEngine engine;
+    platform::GlyphRun run;
+    run.text = "mmmm";
+    run.font.size = 14.0f;
+    const platform::TextLayoutHandle native =
+        engine.BuildLayout({run}, 100.0f, platform::TextAlign::Left);
+    ASSERT_TRUE(native != nullptr);
+
+    LayoutCache cache;
+    cache.SetSourceText(&source);
+    BlockLayout bl;
+    bl.layout = native;
+    bl.x = 10.0f;
+    bl.y = 20.0f;
+    bl.width = 100.0f;
+    bl.height = native->Height();
+    bl.srcOffset = 2;
+    bl.srcLength = 4;
+    bl.textStartOffset = 2;
+    // The real mapping is one run index per plain m, while the ** markers
+    // are hidden. Repeated source entries from styled/markdown runs must
+    // never make an m boundary resolve to marker run start.
+    bl.u16ToSrc = {2, 3, 4, 5, 6};
+    bl.u16ToSrcEnd = {3, 4, 5, 6, 7};
+    cache.Add(bl);
+
+    for (uint32_t i = 0; i <= 4; ++i) {
+        const uint32_t src = 2 + i;
+        float x = 0.0f, y = 0.0f, h = 0.0f;
+        ASSERT_TRUE(cache.OffsetToCaretRect(src, &x, &y, &h));
+        const float exact = bl.x + static_cast<float>(i) *
+                            fake::FakeTextEngine::kGlyphWidth;
+        EXPECT_NEAR(x, exact, 0.01f);
+        EXPECT_GE(src, bl.srcOffset);
+        EXPECT_LT(src, bl.srcOffset + bl.srcLength + 1u);
+    }
+}
+
 TEST(HitTest, SurrogateAndSourceBoundaryUsesUtf16AdvanceGap) {
     fake::FakeTextEngine engine;
     platform::GlyphRun run;

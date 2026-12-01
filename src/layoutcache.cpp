@@ -586,16 +586,28 @@ bool LayoutCache::OffsetToCaretRectIn(int blockIndex, uint32_t offset,
 
     uint32_t u16Pos = 0;
     if (!bl.u16ToSrc.empty()) {
-        // Binary search for the first u16 index whose src offset >= offset.
-        size_t lo = 0, hi = bl.u16ToSrc.size();
-        while (lo < hi) {
-            size_t mid = (lo + hi) / 2;
-            if (bl.u16ToSrc[mid] < offset) lo = mid + 1;
-            else hi = mid;
+        bool exact = false;
+        // Repeated entries are common for surrogate units and styled/Markdown
+        // run seams. Prefer the exact source-byte entry: an ASCII m at source
+        // offset i belongs to UTF-16 run index i, not to marker/run start.
+        for (size_t i = 0; i < bl.u16ToSrc.size(); ++i) {
+            if (bl.u16ToSrc[i] == offset) {
+                u16Pos = static_cast<uint32_t>(i);
+                exact = true;
+                break;
+            }
         }
-        u16Pos = (lo < bl.u16ToSrc.size())
-            ? static_cast<uint32_t>(lo)
-            : static_cast<uint32_t>(bl.u16ToSrc.size());
+        if (!exact) {
+            size_t lo = 0, hi = bl.u16ToSrc.size();
+            while (lo < hi) {
+                size_t mid = (lo + hi) / 2;
+                if (bl.u16ToSrc[mid] < offset) lo = mid + 1;
+                else hi = mid;
+            }
+            u16Pos = (lo < bl.u16ToSrc.size())
+                ? static_cast<uint32_t>(lo)
+                : static_cast<uint32_t>(bl.u16ToSrc.size());
+        }
     } else {
         // Fallback: linear approximation.
         u16Pos = (offset >= bl.textStartOffset)
@@ -660,7 +672,32 @@ bool LayoutCache::OffsetToCaretRectIn(int blockIndex, uint32_t offset,
         }
     }
 
-    if (outX) *outX = bl.x + caretX;
+    // Native engines may answer an insertion position inside a glyph instead
+    // of at an advance boundary (Core Text/DirectWrite differ at ligatures
+    // and repeated glyph runs). Query exact UTF-16 boundaries and snap only
+    // when this answer is demonstrably in the glyph between two boundaries;
+    // never snap to a run/marker start. The mapping above has already kept
+    // the plain-text run index exact.
+    if (bl.layout) {
+        const uint32_t boundaryCount = static_cast<uint32_t>(bl.u16ToSrc.size() + 1u);
+        if (boundaryCount > u16Pos) {
+            const platform::TextHit exactHit = bl.layout->CaretAtOffset(u16Pos);
+            const float exactX = exactHit.x;
+            if (std::fabs(caretX - exactX) > 0.01f) {
+                const uint32_t prevPos = u16Pos > 0 ? u16Pos - 1u : u16Pos;
+                const uint32_t nextPos = u16Pos + 1u < boundaryCount
+                    ? u16Pos + 1u : u16Pos;
+                const float prevX = bl.layout->CaretAtOffset(prevPos).x;
+                const float nextX = bl.layout->CaretAtOffset(nextPos).x;
+                const float low = std::min(prevX, std::min(exactX, nextX));
+                const float high = std::max(prevX, std::max(exactX, nextX));
+                if (caretX > low + 0.01f && caretX < high - 0.01f) {
+                    caretX = exactX;
+                }
+            }
+        }
+    }
+
     // Vertically center the caret on the text within the line.
     // caretY is the top of the line; the text occupies roughly the
     // em-height portion, centered by the line-spacing/baseline ratio.

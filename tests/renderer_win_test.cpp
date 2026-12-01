@@ -841,6 +841,27 @@ TEST(RendererWin, FrameWashesCrossingBlocksMatchTheTwin) {
 // spreads them. The capture states on the runner have shown both, so
 // the engine itself is pinned here against the one authority there
 // is on a Windows runner: its own DirectWrite.
+TEST(RendererWin, MmmmCaretAtFourUTF16BoundariesIsIncreasing) {
+    platform::DWriteEngine engine;
+    platform::GlyphRun run;
+    run.text = "mmmm";
+    run.font.family = "Segoe UI";
+    run.font.size = 16.0f;
+    const platform::TextLayoutHandle layout =
+        engine.BuildLayout({run}, 1000.0f, platform::TextAlign::Left);
+    ASSERT_TRUE(layout != nullptr);
+
+    float previous = layout->CaretAtOffset(0).x;
+    float expectedWidth = layout->CaretAtOffset(4).x - previous;
+    for (uint32_t offset = 1; offset <= 4; ++offset) {
+        const float caret = layout->CaretAtOffset(offset).x;
+        EXPECT_GT(caret, previous);
+        EXPECT_TRUE(caret >= previous);
+        EXPECT_NE(caret, previous + expectedWidth * 0.125f);
+        previous = caret;
+    }
+}
+
 TEST(RendererWin, RealEngineSliceGapsMatchTheLayout) {
     platform::DWriteEngine engine;
     std::vector<platform::GlyphRun> runs;
