@@ -2098,6 +2098,7 @@ TEST(DocumentRenderer, WindowsSetEditCaretAndTypingGate) {
     ASSERT_TRUE(ensure != std::string::npos);
     EXPECT_TRUE(setFocus < paint);
     EXPECT_TRUE(paint < ensure);
+    EXPECT_TRUE(setEdit.find("SetTimer(hwnd_content_, 7") != std::string::npos);
 
     const std::size_t ensureBegin = source.find("bool AppWindow::EnsureCaretVisible()");
     ASSERT_TRUE(ensureBegin != std::string::npos);
@@ -2108,11 +2109,14 @@ TEST(DocumentRenderer, WindowsSetEditCaretAndTypingGate) {
     EXPECT_TRUE(ensureBody.find("SetCaretPos(") != std::string::npos);
     EXPECT_TRUE(ensureBody.find("ShowCaret(hwnd_content_)") != std::string::npos);
 
+    const std::size_t timerCase = source.find("else if (wp == 7)");
+    ASSERT_TRUE(timerCase != std::string::npos);
+    EXPECT_TRUE(source.find("UpdateCaretPosition();", timerCase) != std::string::npos);
     const std::size_t charCase = source.find("case WM_CHAR:");
     ASSERT_TRUE(charCase != std::string::npos);
     const std::size_t setFocusCase = source.find("case WM_SETFOCUS:", charCase);
     EXPECT_TRUE(setFocusCase != std::string::npos);
-    EXPECT_TRUE(source.find("OnChar(hwnd,", charCase, 100) != std::string::npos);
+    EXPECT_TRUE(source.find("OnChar(hwnd,", charCase) != std::string::npos);
 }
 
 TEST(DocumentRenderer, SvgKeepsTheStartAnchorAtItsOwnX) {

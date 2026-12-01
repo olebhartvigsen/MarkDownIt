@@ -126,6 +126,7 @@ bool CreateInvertingCaret(HWND hwnd, int width, int height) {
     HBITMAP bitmap = CreateBitmap(width, height, 1, 1, bits.data());
     if (!bitmap) return false;
     const BOOL created = CreateCaret(hwnd, bitmap, width, height);
+    DeleteObject(bitmap);
     return created != FALSE;
 }
 
@@ -5186,6 +5187,13 @@ void AppWindow::SetEdit(bool on) {
         if (hwnd_content_) SetFocus(hwnd_content_);
         ForceRepaintNow();
         EnsureCaretVisible();
+        // Ribbon property callbacks can finish after the execute verb and
+        // steal focus back or drop the first frame. Arm a short content
+        // window retry: it restores focus and the native caret after the
+        // framework has closed the Edit toggle's callback path.
+        if (hwnd_content_) SetTimer(hwnd_content_, 7, 50, nullptr);
+    } else if (hwnd_content_) {
+        KillTimer(hwnd_content_, 7);
     }
 }
 // The format state query lives in the document controller (family 3):
@@ -7505,6 +7513,13 @@ LRESULT AppWindow::ContentWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 } else if (zoom_hud_.Opacity(now) != zoom_hud_painted_opacity_) {
                     // The steady hold needs no document measure or render.
                     Repaint();
+                }
+            } else if (wp == 7) {
+                KillTimer(hwnd, 7);
+                if (editing_) {
+                    if (GetFocus() != hwnd) SetFocus(hwnd);
+                    UpdateCaretPosition();
+                    if (has_focus_ && !caret_visible_) EnsureCaretVisible();
                 }
             } else if (wp == 4) {
                 OnScrollTick();
