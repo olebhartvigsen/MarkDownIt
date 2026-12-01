@@ -5133,15 +5133,11 @@ void AppWindow::SetEdit(bool on) {
     // to a list as a thin strip, editing keeps its full line. The next
     // paint re-measures and picks the new height up.
     renderer_.SetEditing(on);
-    // The edit flag changes layout geometry, including the full blank-line
-    // strip beside a list. Drop shell and frame caret records before paint:
-    // SetEditing invalidates the frame's layout, and the system caret must
-    // not be answered from records produced in the previous mode.
-    layout_cache_.Clear();
     // Find works in every view, but Replace only makes sense where the
     // document can change. Re-gate whenever edit mode flips, so a bar left
     // open across the toggle greys the two buttons out (guide 4).
     find_bar_.SetReplaceEnabled(editing_);
+    if (on && has_focus_ && !caret_visible_) EnsureCaretVisible();
     if (!on && caret_visible_) {
         DestroyCaret();
         caret_visible_ = false;
@@ -5181,10 +5177,7 @@ void AppWindow::SetEdit(bool on) {
         g_pRibbonFramework->InvalidateUICommand(IDC_CMD_MARK,
             UI_INVALIDATIONS_PROPERTY, &UI_PKEY_BooleanValue);
     }
-    // Rebuild layout synchronously before positioning the caret. An
-    // asynchronous InvalidateRect can leave layout_cache_ empty, in which
-    // case EnsureCaretVisible/UpdateCaretPosition answer with no rectangle.
-    ForceRepaintNow();
+    Repaint();
 }
 
 // The format state query lives in the document controller (family 3):

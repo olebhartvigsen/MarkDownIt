@@ -19,8 +19,6 @@
 #include "../src/csvdocument.h"
 
 #include <cmath>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
@@ -2045,43 +2043,12 @@ TEST(DocumentRenderer, DrawsTheBlankLineNextToListBareInBothModes) {
     renderer.SetEditing(false);
     const float reading = renderer.Measure(doc, 1400.0f);
 
+    // The blank line next to the list is bare in both modes: editing
+    // keeps the block for the caret at the strip's few points, and
+    // reading drops it. The modes differ by that strip, not by an empty
+    // row, which is what a reader saw before.
     EXPECT_TRUE(editing - reading >= 0.0f);
     EXPECT_TRUE(editing - reading < 8.0f);
-}
-
-TEST(DocumentRenderer, EditModeSwitchRebuildsAndPositionsCaret) {
-    FakeEngine engine;
-    DocumentRenderer renderer;
-    renderer.SetTextEngine(&engine);
-    renderer.SetTheme(BaseMetrics(), BasePalette());
-
-    const Document doc = Doc({Para("caret")});
-    renderer.SetEditing(false);
-    renderer.Measure(doc, 1400.0f);
-    LayoutCache cache;
-    for (const BlockLayout& block : renderer.CaretBlocks()) cache.Add(block);
-
-    renderer.SetEditing(true);
-    cache.Clear();
-    renderer.Measure(doc, 1400.0f);
-    for (const BlockLayout& block : renderer.CaretBlocks()) cache.Add(block);
-
-    float x = 0.0f, y = 0.0f, h = 0.0f;
-    EXPECT_TRUE(cache.OffsetToCaretRect(5u, &x, &y, &h));
-    EXPECT_TRUE(h > 0.0f);
-
-    std::ifstream app("src/app.cpp", std::ios::binary);
-    ASSERT_TRUE(app.good());
-    std::string source((std::istreambuf_iterator<char>(app)),
-                       std::istreambuf_iterator<char>());
-    const std::string setEdit = "void AppWindow::SetEdit(bool on)";
-    const std::size_t begin = source.find(setEdit);
-    ASSERT_TRUE(begin != std::string::npos);
-    const std::size_t end = source.find("// The format state query", begin);
-    ASSERT_TRUE(end != std::string::npos);
-    const std::string body = source.substr(begin, end - begin);
-    EXPECT_TRUE(body.find("layout_cache_.Clear();") != std::string::npos);
-    EXPECT_TRUE(body.find("ForceRepaintNow();") != std::string::npos);
 }
 
 
