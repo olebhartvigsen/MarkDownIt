@@ -231,6 +231,22 @@ TEST(CommandState, WelcomeScreenHoldsNoDocument) {
     EXPECT_TRUE(Enabled(commands::CommandId::Help, welcome));
 }
 
+TEST(CommandState, OpeningAMarkdownDocumentEnablesEditMode) {
+    commands::Context ctx = Reading();
+    ctx.welcome = false;
+    ctx.tableDocument = false;
+    ctx.jsonDocument = false;
+
+    EXPECT_TRUE(Enabled(commands::CommandId::EditToggle, ctx));
+    EXPECT_FALSE(Checked(commands::CommandId::EditToggle, ctx) ==
+                 commands::Mark::On);
+
+    ctx.editing = true;
+    EXPECT_TRUE(Enabled(commands::CommandId::EditToggle, ctx));
+    EXPECT_TRUE(Checked(commands::CommandId::EditToggle, ctx) ==
+                commands::Mark::On);
+}
+
 TEST(CommandState, DocumentHitTargetsAreLiveOnlyWhileTheDocumentIsOnScreen) {
     // A target that exists only as pixels drawn from the document (a
     // table's column filter button, a JSON fold mark, a link inside a

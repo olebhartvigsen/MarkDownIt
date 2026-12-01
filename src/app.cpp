@@ -2968,6 +2968,17 @@ void AppWindow::LoadDocumentText(const std::string& raw, const std::wstring& pat
         watcher_.Stop();
         file_watch_.Forget();
     }
+
+    // A fresh open leaves welcome mode and invalidates the ribbon's file
+    // kind, edit mode and format state. The load itself changed every axis
+    // the shell previously reported, so letting the old welcome-state
+    // answers stay live leaves a document-open Edit button disabled on
+    // Windows even though commands::Enabled says it is live.
+    InvalidateCommandStates();
+    if (g_pRibbonFramework) {
+        g_pRibbonFramework->InvalidateUICommand(IDC_CMD_EDIT,
+            UI_INVALIDATIONS_PROPERTY, &UI_PKEY_BooleanValue);
+    }
 }
 
 void AppWindow::Reload() {

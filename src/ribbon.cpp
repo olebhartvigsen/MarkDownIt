@@ -609,6 +609,8 @@ STDMETHODIMP CRibbonCommandHandler::UpdateProperty(
             diag::TraceFmt("UpdateProperty GetFormatState done cmd=%u", nCmdID);
             switch (nCmdID)
             {
+            case IDC_CMD_EDIT:
+                on = m_pApp->CommandContext().editing; break;
             case IDC_CMD_MARK:
                 on = m_pApp && m_pApp->SelectionHasMarker();  break;
             case IDC_CMD_BOLD:     on = fs.bold;      break;
