@@ -14,7 +14,6 @@
 #define MARKDOWNIT_SRC_LAYOUT_PRINT_PAGES_H_
 
 #include "layout/displaylist.h"
-#include "layout/display_player.h"
 #include "layout/document_layout.h"
 
 #include <cstddef>
@@ -39,7 +38,6 @@ struct PrintBand {
     float bottom = 0.0f;
     size_t firstBlock = 0;  // index into DocumentLayout::blocks
     size_t lastBlock = 0;   // one past the last block the band touches
-    size_t pageNumber = 0;  // 1-based; zero means not yet numbered
 };
 
 // Where a band's content sits on its page, in seam units: the page's own
@@ -84,10 +82,6 @@ display::DisplayList SliceForBand(const display::DisplayList& list,
 void PaintBandPage(platform::RenderTarget& target,
                    const DocumentLayout& laid, const PrintPage& page,
                    const std::vector<PrintBand>& bands, size_t index);
-void PaintBandPage(platform::RenderTarget& target,
-                   const DocumentLayout& laid, const PrintPage& page,
-                   const std::vector<PrintBand>& bands, size_t index,
-                   const display::ImageResolver& resolver);
 
 // The page from a print panel's description: the sheet's own size, and
 // the imageable rectangle the printer can actually reach, both in seam

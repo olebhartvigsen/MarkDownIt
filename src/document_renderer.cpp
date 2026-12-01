@@ -1136,9 +1136,6 @@ layout::ImageSize DocumentRenderer::ImageSizeForUrl(const Document& doc,
     return size;
 }
 
-BitmapHandle DocumentRenderer::ResolvePrintImage(const display::Image& item) {
-    return ImageHandleFor(item);
-}
 BitmapHandle DocumentRenderer::ImageHandleFor(const display::Image& item) {
     // The picture of a standalone .svg is drawn by the renderer from
     // its own parsed document, so the item answers nothing here and

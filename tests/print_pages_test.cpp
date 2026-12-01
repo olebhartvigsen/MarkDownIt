@@ -352,24 +352,6 @@ TEST(PrintPages, APageCarriesItsTablesWords) {
 
 // Paper is not a window: a page sets smaller type than the reading view, and
 // it sets the spacing that belongs to that type, or the column reads airy.
-TEST(PrintPages, PageNumbersAndPrintScaleAreRecorded) {
-    layout::DocumentLayout laid;
-    layout::PrintPage page;
-    laid.blocks.push_back(layout::LaidBlock{});
-    laid.blocks[0].kind = BlockKind::Paragraph;
-    laid.blocks[0].y = 0.0f;
-    laid.blocks[0].height = page.ContentHeight() * 2.5f;
-    const auto bands = layout::PaginateDocument(laid, page);
-    ASSERT_TRUE(bands.size() >= 2);
-    for (size_t i = 0; i < bands.size(); ++i)
-        EXPECT_EQ(bands[i].pageNumber, i + 1);
-
-    const LayoutMetrics base = BaseMetrics();
-    const LayoutMetrics half = PaperMetricsScaled(base, 0.5f);
-    const LayoutMetrics doubleSize = PaperMetricsScaled(base, 2.0f);
-    EXPECT_LT(half.bodyFontSize, doubleSize.bodyFontSize);
-}
-
 TEST(PrintPages, PaperSetsSmallerTypeThanTheReadingView) {
     const LayoutMetrics screen = ScaleMetrics(BaseMetrics(), 1.0f);
     const LayoutMetrics paper = PaperMetrics(BaseMetrics());

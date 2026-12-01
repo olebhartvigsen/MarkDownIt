@@ -274,11 +274,8 @@ public:
     std::shared_ptr<const layout::DocumentLayout> PrintLayout(
         const Document& doc, float contentWidthSeam);
 
-    // Resolves one raster/SVG image for the print band player. SVG scenes
-    // stay renderer-owned; raster images come from the frame image cache.
-    BitmapHandle ResolvePrintImage(const display::Image& item);
-
     // Draws the laid out document.
+    //
     // `scrollOffset` is the vertical scroll in points and
     // `scrollOffsetX` the horizontal one. The mac view scrolls its own
     // surface, so it passes zero for both; the Windows shell draws the

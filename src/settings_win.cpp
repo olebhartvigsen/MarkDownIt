@@ -85,19 +85,7 @@ AppSettings LoadSettings() {
         }
     }
 
-    val = 0; sz = sizeof(val); type = 0;
-    if (RegQueryValueExW(hKey, L"PrintScale", nullptr, &type,
-            reinterpret_cast<BYTE*>(&val), &sz) == ERROR_SUCCESS &&
-        type == REG_DWORD) {
-        float ps = 0.0f;
-        memcpy(&ps, &val, sizeof(ps));
-        if (std::isfinite(ps)) {
-            if (ps < 0.5f) ps = 0.5f;
-            if (ps > 2.0f) ps = 2.0f;
-            s.printScale = ps;
-        }
-    }
-
+    // Outline pane: visible flag and width in DIP.
     val = 0; sz = sizeof(val); type = 0;
     if (RegQueryValueExW(hKey, L"OutlineVisible", nullptr, &type,
             reinterpret_cast<BYTE*>(&val), &sz) == ERROR_SUCCESS &&
@@ -196,12 +184,6 @@ void SaveSettings(const AppSettings& s) {
     memcpy(&zBits, &zf, sizeof(zBits));
     RegSetValueExW(hKey, L"ZoomFactor", 0, REG_DWORD,
         reinterpret_cast<BYTE*>(&zBits), sizeof(zBits));
-
-    float ps = s.printScale;
-    DWORD psBits = 0;
-    memcpy(&psBits, &ps, sizeof(psBits));
-    RegSetValueExW(hKey, L"PrintScale", 0, REG_DWORD,
-        reinterpret_cast<BYTE*>(&psBits), sizeof(psBits));
 
     DWORD ov = s.outlineVisible ? 1u : 0u;
     RegSetValueExW(hKey, L"OutlineVisible", 0, REG_DWORD,

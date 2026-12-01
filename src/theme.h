@@ -595,19 +595,8 @@ inline LayoutMetrics ScaleMetrics(const LayoutMetrics& base, float zoom) {
 // hierarchy readable there; applying the same rule to the scaled body puts
 // the paper's headings in the same proportion. The page's own width is the
 // walk's contentWidth, so no column cap applies.
-inline LayoutMetrics PaperMetricsScaled(const LayoutMetrics& base,
-                                         float printScale);
-
 inline LayoutMetrics PaperMetrics(const LayoutMetrics& base) {
-    return PaperMetricsScaled(base, 1.0f);
-}
-
-inline LayoutMetrics PaperMetricsScaled(const LayoutMetrics& base,
-                                         float printScale) {
-    if (!(printScale > 0.0f)) printScale = 1.0f;
-    if (printScale < 0.5f) printScale = 0.5f;
-    if (printScale > 2.0f) printScale = 2.0f;
-    const float kPaperScale = (5.0f / 6.0f) * printScale;
+    const float kPaperScale = 5.0f / 6.0f;
     LayoutMetrics m = ScaleMetrics(base, kPaperScale);
     m.bodyFontSize = base.bodyFontSize * kPaperScale;
     m.codeFontSize = base.codeFontSize * kPaperScale;

@@ -62,30 +62,6 @@ float KeepHeadingWithNext(const std::vector<LaidBlock>& blocks, float top,
     return last->y;
 }
 
-// Find the latest row or code-line boundary inside a block before a page
-// bottom.  This is what turns a tall table or fenced code block into pages at
-// structural boundaries instead of cutting a row or a glyph line in half.
-float StructuredBlockCut(const LaidBlock& block, float top,
-                         float pageBottom) {
-    float cut = pageBottom;
-    if (block.kind == BlockKind::Table && block.table) {
-        float y = block.y;
-        for (float rowHeight : block.table->rowHeights) {
-            y += rowHeight;
-            if (y > top + 0.001f && y <= pageBottom + 0.001f) cut = y;
-        }
-    } else if (block.kind == BlockKind::CodeBlock) {
-        float y = block.y;
-        for (const platform::TextLine& line : block.lines) {
-            y += line.height;
-            if (y > top + 0.001f && y <= pageBottom + 0.001f) cut = y;
-        }
-    }
-    // A first line/cell is allowed to fill a page.  If no structural boundary
-    // is available, the caller keeps the old whole-page cut rather than looping.
-    return cut;
-}
-
 void FillBlockRange(const std::vector<LaidBlock>& blocks, PrintBand* band) {
     band->firstBlock = blocks.size();
     band->lastBlock = blocks.size();
@@ -169,11 +145,10 @@ std::vector<PrintBand> PaginateDocument(const DocumentLayout& laid,
         // Taller than a page, or it starts exactly at the cut: cut it here.
         PrintBand band;
         band.top = top;
-        band.bottom = StructuredBlockCut(b, top, pageBottom);
-        if (!(band.bottom > top + 0.001f)) band.bottom = pageBottom;
+        band.bottom = pageBottom;
         FillBlockRange(blocks, &band);
         bands.push_back(band);
-        top = band.bottom;
+        top = pageBottom;
     }
 
     // The page the content ends on. Content that ends exactly on a cut gets
@@ -192,8 +167,6 @@ std::vector<PrintBand> PaginateDocument(const DocumentLayout& laid,
         FillBlockRange(blocks, &band);
         bands.push_back(band);
     }
-
-    for (size_t n = 0; n < bands.size(); ++n) bands[n].pageNumber = n + 1;
 
     return bands;
 }
@@ -256,16 +229,7 @@ void PaintBandPage(platform::RenderTarget& target,
                    const std::vector<PrintBand>& bands, size_t index) {
     const PagePlacement place = PlacementForBand(page, bands[index]);
     display::PlayWithOrigin(PageItems(laid, bands[index]), &target,
-                            place.x, place.y);
-}
-
-void PaintBandPage(platform::RenderTarget& target,
-                   const DocumentLayout& laid, const PrintPage& page,
-                   const std::vector<PrintBand>& bands, size_t index,
-                   const display::ImageResolver& resolver) {
-    const PagePlacement place = PlacementForBand(page, bands[index]);
-    display::PlayWithOrigin(PageItems(laid, bands[index]), &target,
-                            place.x, place.y, resolver);
+                           place.x, place.y);
 }
 
 PrintPage PrintPageFromDescription(float sheetWidth, float sheetHeight,

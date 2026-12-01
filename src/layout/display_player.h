@@ -37,9 +37,6 @@ void Play(const DisplayList& list, platform::RenderTarget* target,
 // and a (0, 0) origin is the plain Play above.
 void PlayWithOrigin(const DisplayList& list, platform::RenderTarget* target,
                     float dx, float dy);
-void PlayWithOrigin(const DisplayList& list, platform::RenderTarget* target,
-                    float dx, float dy,
-                    const ImageResolver& imageResolver);
 
 }  // namespace display
 

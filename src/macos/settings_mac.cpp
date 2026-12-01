@@ -312,12 +312,6 @@ void MacSettings::Load() {
         settings_.zoomFactor = static_cast<float>(number);
     }
 
-    if (FindJsonNumber(text, "printScale", &number)) {
-        settings_.printScale = static_cast<float>(number);
-        if (settings_.printScale < 0.5f) settings_.printScale = 0.5f;
-        if (settings_.printScale > 2.0f) settings_.printScale = 2.0f;
-    }
-
     if (FindJsonNumber(text, "outlineWidthDip", &number)) {
         settings_.outlineWidthDip = static_cast<float>(number);
     }
@@ -370,7 +364,6 @@ bool MacSettings::Save() const {
     out << "  \"contentWidthMode\": " << settings_.contentWidthMode << ",\n";
     out << "  \"themeMode\": " << settings_.themeMode << ",\n";
     out << "  \"zoomFactor\": " << settings_.zoomFactor << ",\n";
-    out << "  \"printScale\": " << settings_.printScale << ",\n";
     out << "  \"outlineWidthDip\": " << settings_.outlineWidthDip << ",\n";
     out << "  \"windowFrameX\": " << settings_.windowFrameX << ",\n";
     out << "  \"windowFrameY\": " << settings_.windowFrameY << ",\n";
