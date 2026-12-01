@@ -5137,7 +5137,6 @@ void AppWindow::SetEdit(bool on) {
     // document can change. Re-gate whenever edit mode flips, so a bar left
     // open across the toggle greys the two buttons out (guide 4).
     find_bar_.SetReplaceEnabled(editing_);
-    if (on && has_focus_ && !caret_visible_) EnsureCaretVisible();
     if (!on && caret_visible_) {
         DestroyCaret();
         caret_visible_ = false;
@@ -5178,8 +5177,12 @@ void AppWindow::SetEdit(bool on) {
             UI_INVALIDATIONS_PROPERTY, &UI_PKEY_BooleanValue);
     }
     Repaint();
+    if (on) {
+        if (hwnd_content_) SetFocus(hwnd_content_);
+        ForceRepaintNow();
+        EnsureCaretVisible();
+    }
 }
-
 // The format state query lives in the document controller (family 3):
 // this shell forwards so the ribbon keeps its local call sites.
 FormatState AppWindow::GetFormatState() const {
