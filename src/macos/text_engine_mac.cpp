@@ -823,6 +823,7 @@ TextHit CgTextLayout::HitTestPoint(float x, float y) const {
 }
 
 TextHit CgTextLayout::CaretAtOffset(uint32_t textPosition) const {
+    textPosition = SnapCaretOffset(textPosition);
     TextHit hit;
     hit.textPosition = textPosition;
     if (lines_.empty()) return hit;
@@ -841,13 +842,43 @@ TextHit CgTextLayout::CaretAtOffset(uint32_t textPosition) const {
     const Line& line = lines_[index];
     if (!line.line) return hit;
 
+    const CFRange range = CTLineGetStringRange(line.line);
+    CFIndex nativePosition = static_cast<CFIndex>(textPosition);
+    if (nativePosition < range.location) nativePosition = range.location;
+    if (nativePosition > range.location + range.length)
+        nativePosition = range.location + range.length;
+
     const CGFloat offset = CTLineGetOffsetForStringIndex(
-        line.line, static_cast<CFIndex>(textPosition), nullptr);
+        line.line, nativePosition, nullptr);
     hit.x = line.x + static_cast<float>(offset);
     hit.y = line.top;
     hit.height = line.height;
     hit.inside = true;
     return hit;
+}
+
+uint32_t CgTextLayout::SnapCaretOffset(uint32_t textPosition) const {
+    for (const Line& line : lines_) {
+        if (!line.line) continue;
+        const CFRange range = CTLineGetStringRange(line.line);
+        if (range.location == kCFNotFound || range.location < 0) continue;
+        CFArrayRef runs = CTLineGetGlyphRuns(line.line);
+        if (!runs) continue;
+        const CFIndex count = CFArrayGetCount(runs);
+        for (CFIndex r = 0; r < count; ++r) {
+            CTRunRef run = static_cast<CTRunRef>(CFArrayGetValueAtIndex(runs, r));
+            const CFRange rr = CTRunGetStringRange(run);
+            if (rr.location == kCFNotFound || rr.location < 0) continue;
+            const CFIndex rs = rr.location;
+            const CFIndex re = rr.location + rr.length;
+            const uint32_t p = static_cast<uint32_t>(textPosition);
+            if (p > static_cast<uint32_t>(rs) &&
+                p < static_cast<uint32_t>(re)) {
+                return static_cast<uint32_t>(rs);
+            }
+        }
+    }
+    return textPosition;
 }
 
 TextMeasure CoreTextEngine::MeasureText(const std::string& text,

@@ -94,6 +94,46 @@ TEST(Utf8Utf16, MixedAsciiDanish) {
 }
 
 // Emoji: U+1F600 (grinning face) = 4 UTF-8 bytes -> 2 UTF-16 units (surrogate pair).
+TEST(HitTest, SurrogateAndSourceBoundaryUsesUtf16AdvanceGap) {
+    fake::FakeTextEngine engine;
+    platform::GlyphRun run;
+    run.text = std::string("A") + std::string("\xF0\x9F\x98\x80", 4) + "B";
+    run.font.size = 14.0f;
+    const platform::TextLayoutHandle block =
+        engine.BuildLayout({run}, 100.0f, platform::TextAlign::Left);
+    ASSERT_TRUE(block != nullptr);
+
+    const std::string source = run.text;
+    LayoutCache cache;
+    cache.SetSourceText(&source);
+    BlockLayout bl;
+    bl.layout = block;
+    bl.x = 10.0f;
+    bl.y = 20.0f;
+    bl.width = 40.0f;
+    bl.height = block->Height();
+    bl.srcOffset = 0;
+    bl.srcLength = static_cast<uint32_t>(source.size());
+    bl.textStartOffset = 0;
+    // A + emoji surrogate pair + B: UTF-16 positions 0,1,3,4.
+    bl.u16ToSrc = {0, 1, 1, 5};
+    bl.u16ToSrcEnd = {1, 5, 5, 6};
+    cache.Add(bl);
+
+    float x = 0.0f, y = 0.0f, h = 0.0f;
+    const float at1 = bl.layout->CaretAtOffset(1).x;
+    ASSERT_TRUE(cache.OffsetToCaretRect(1, &x, &y, &h));
+    EXPECT_NEAR(x, bl.x + at1, 0.01f);
+
+    // A continuation byte inside the emoji is not a caret boundary.
+    ASSERT_TRUE(cache.OffsetToCaretRect(2, &x, &y, &h));
+    EXPECT_NEAR(x, bl.x + at1, 0.01f);
+
+    const float atEnd = bl.layout->CaretAtOffset(3).x;
+    ASSERT_TRUE(cache.OffsetToCaretRect(5, &x, &y, &h));
+    EXPECT_NEAR(x, bl.x + atEnd, 0.01f);
+}
+
 TEST(Utf8Utf16, EmojiSurrogatePair) {
     // U+1F600 in UTF-8: F0 9F 98 80 (4 bytes)
     std::string s = "A\xf0\x9f\x98\x80";  // "A" + emoji, 5 bytes, 3 UTF-16 units

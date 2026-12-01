@@ -270,6 +270,10 @@ public:
     virtual TextHit HitTestPoint(float x, float y) const;
     // Where a UTF-16 position sits in the block: the caret's own answer.
     virtual TextHit CaretAtOffset(uint32_t textPosition) const;
+    // Snap an insertion position to a real native glyph/cluster boundary.
+    // A ligature and a surrogate pair are clusters, not places for an
+    // interior caret. The portable fallback keeps the UTF-16 position.
+    virtual uint32_t SnapCaretOffset(uint32_t textPosition) const;
 };
 
 // The seam's handle on a laid out block. Shared ownership, because a
@@ -488,6 +492,10 @@ inline TextHit TextLayout::CaretAtOffset(uint32_t textPosition) const {
     hit.height = line.height;
     hit.inside = true;
     return hit;
+}
+
+inline uint32_t TextLayout::SnapCaretOffset(uint32_t textPosition) const {
+    return textPosition;
 }
 
 namespace detail {

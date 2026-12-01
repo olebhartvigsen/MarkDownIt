@@ -292,6 +292,7 @@ TextHit DWriteTextLayout::HitTestPoint(float x, float y) const {
 }
 
 TextHit DWriteTextLayout::CaretAtOffset(uint32_t textPosition) const {
+    textPosition = SnapCaretOffset(textPosition);
     float x = 0.0f;
     float y = 0.0f;
     const textlayout::Hit answer =
@@ -303,6 +304,25 @@ TextHit DWriteTextLayout::CaretAtOffset(uint32_t textPosition) const {
     hit.height = answer.height;
     hit.inside = true;
     return hit;
+}
+
+uint32_t DWriteTextLayout::SnapCaretOffset(uint32_t textPosition) const {
+    if (!layout_) return textPosition;
+    UINT32 count = 0;
+    if (FAILED(layout_->GetClusterMetrics(nullptr, 0, &count))) return textPosition;
+    if (count == 0) return textPosition;
+    std::vector<DWRITE_CLUSTER_METRICS> clusters(count);
+    UINT32 actual = 0;
+    if (FAILED(layout_->GetClusterMetrics(clusters.data(), count, &actual)) || actual == 0)
+        return textPosition;
+    UINT32 start = 0;
+    for (UINT32 i = 0; i < actual; ++i) {
+        const UINT32 end = start + clusters[i].length;
+        if (textPosition > start && textPosition < end)
+            return start;
+        start = end;
+    }
+    return textPosition;
 }
 
 TextLayoutHandle DWriteEngine::BuildLayout(

@@ -573,7 +573,17 @@ bool LayoutCache::OffsetToCaretRectIn(int blockIndex, uint32_t offset,
     if (!bl.layout) return false;
 
     // Convert source offset to UTF-16 position within this layout
-    // using the u16ToSrc mapping (reverse lookup).
+    // using the u16ToSrc mapping (reverse lookup). Source offsets inside
+    // a UTF-8 character or between surrogate/ligature cluster units are
+    // never insertion gaps; normalize to the nearest grapheme boundary
+    // before querying the platform for a glyph edge.
+    if (srcText_ && offset <= srcText_->size() &&
+        !IsGraphemeBoundary(*srcText_, offset)) {
+        const uint32_t prev = PrevGraphemeBoundary(*srcText_, offset);
+        const uint32_t next = NextGraphemeBoundary(*srcText_, offset);
+        offset = offset - prev <= next - offset ? prev : next;
+    }
+
     uint32_t u16Pos = 0;
     if (!bl.u16ToSrc.empty()) {
         // Binary search for the first u16 index whose src offset >= offset.
@@ -591,6 +601,7 @@ bool LayoutCache::OffsetToCaretRectIn(int blockIndex, uint32_t offset,
         u16Pos = (offset >= bl.textStartOffset)
             ? offset - bl.textStartOffset : 0;
     }
+    u16Pos = bl.layout->SnapCaretOffset(u16Pos);
 
     float caretX = 0.0f, caretY = 0.0f;
 
