@@ -1386,3 +1386,117 @@ What that means in practice:
   composition runs at draw time and changes no geometry and no text.
 - If the dark composition is to be gated, it needs a dark dump of its own.
   The existing parity job runs light and cannot see it.
+
+---
+
+# 44. The ribbon in dark mode on Windows
+
+This section answers the one question the rest of the guide could not:
+what paints the ribbon's tab captions in dark mode, and what this app may
+and may not do about them. It is the record behind `SetRibbonDarkMode`
+(src/ribbon.cpp) and behind the guard in `tools/check_ribbon_caption.py`.
+
+## 44.1 Who paints the caption
+
+The Windows Ribbon framework (uiribbon.dll) does. The app hands it the
+markup (`src/ribbon.xml`, `cmdTabHome` Id 10001 at line 991, the second
+tab at line 1015) and one boolean: the reverse-engineered property 2004
+on the framework's property store, set in `SetRibbonDarkMode`
+(src/ribbon.cpp) and called from `ApplyNativeTheme` (src/app.cpp). The
+app draws no part of the tab strip. `src/ribbon.cpp` holds no paint code
+for it, and the `WM_PAINT` handlers in `src/app.cpp` belong to the
+document window and the table picker.
+
+The framework does not ask the app about a tab either. The trace of the
+QA walk (run 46601131443) carries no `UpdateProperty` for 10001 or
+10002, and no property of any kind is queried for them. A tab caption is
+therefore not a command state, not a `theme.h` token and not an answer of
+ours. A tab that reads disabled is not a disabled command.
+
+## 44.2 What it paints
+
+Measured on the `dark` and `doc` captures of run 46601131443
+(windows-2022, 1024x768, the QA walk, Home selected):
+
+| Element | Light | Dark |
+| --- | --- | --- |
+| Strip behind the tabs | #ffffff | #000000 |
+| Selected tab's card (Home) | #ffffff | #202020 |
+| Ribbon body | #f5f6f7 | #202020 |
+| Selected tab's caption | #3c3c3c | #ffffff |
+| Other tab's caption (Format) | #3c3c3c | #efefef |
+
+Two things follow from the table. The selected tab has a caption entry of
+its own only in dark mode, because in light mode both captions come out
+at the same value. And the strip behind the tabs is the window's own
+background brush in dark mode (`BLACK_BRUSH`, `ApplyNativeTheme` in
+src/app.cpp), not a surface the framework painted: the framework leaves
+the strip transparent there.
+
+The framework's inks on that dark ribbon are not all one value. Its
+normal caption and label ink is #efefef or #ffffff, and a label it draws
+dimmer comes out at #b8b8b8, about 55 levels below the normal ink. That
+gap is what a caption drawn in the dimmer entry looks like.
+
+## 44.3 Why the Home tab can read grey
+
+Because the selected tab's caption is drawn from the framework's
+selected-tab entry, and on some Windows builds that entry resolves to the
+dimmer ink instead of the tab ink. The result is a Home caption at about
+the dim tone on a #202020 card, while Format keeps the normal tab ink:
+exactly the reading "grey, as if it were disabled". The same artefact
+appears in BowPad's own dark-theme screenshot, and BowPad ships the same
+property 2004 call, so it is the framework's rendering and not this app's
+state, and not a Windows version this project can pin.
+
+## 44.4 What a native ribbon can and cannot be told
+
+- Can: dark or light, through property 2004. Undocumented, in no SDK
+  header, reverse engineered by BowPad and TortoiseGit, and dependent on
+  the Windows build. The call fails soft and leaves a light ribbon.
+- Can: three global HSB colours, `UI_PKEY_GlobalBackgroundColor`,
+  `UI_PKEY_GlobalHighlightColor` and `UI_PKEY_GlobalTextColor`, from the
+  Ribbon "Customizing Ribbon Colors" guide. They apply to every ribbon
+  element, cannot be aimed at one control, and the guide's own rule is
+  that the text is darker than the lightest shade of the ribbon, which is
+  the light scheme's contract.
+- Cannot: a colour for one tab, one caption, or one state. The framework
+  queries no colour property for a tab at all.
+
+So the caption cannot be repaired from this side of the API, and a global
+text colour is not a repair: it repaints every caption and every label on
+the ribbon for the sake of one tab, and on the builds where the framework's
+dark table is correct it replaces a right entry with ours.
+
+## 44.5 The decision, and the fallback
+
+The limit is recorded rather than hidden.
+
+The app does not draw a tab strip of its own. The ribbon is native chrome
+(AGENTS.md, the layers section), and a hand-painted strip would be a
+second chrome implementation that drifts from the framework's layout, its
+DPI handling, its KeyTips and its accessibility tree.
+
+It also does not drop property 2004. A light ribbon inside a dark window
+is the failure section 2.1 of this guide names, and it is worse than one
+dim caption on a tab the reader can still read.
+
+The fallback, if a future Windows build makes that caption unreadable
+rather than merely dim, is to stop claiming the dark ribbon: remove the
+property 2004 call and let the ribbon be light in a dark window, which is
+legible and honest. That is a one-line change in `SetRibbonDarkMode`,
+plus this section updated with the reason.
+
+## 44.6 The guard
+
+`tools/check_ribbon_caption.py` measures the two captions in the Windows
+captures of every build. It finds the tab row by the File tab's blue
+block, reads the first two captions after it, and asserts that the
+selected one is at least as bright as the other in dark mode and at least
+as dark in light mode, within 8 levels of luminance. The numbers it
+printed on its first run are in the ribbon guidelines, section 13.
+
+The check is Windows only on purpose. The mac window wears a native
+toolbar and has no ribbon, so there is no counterpart capture to compare
+against, and the capture parity job keeps comparing the two platforms for
+every other state.
