@@ -205,6 +205,23 @@ TEST(TextEngineMac, WrapsMultibyteTextWithoutLosingCharacters) {
     EXPECT_EQ(Rebuild(lines), text);
 }
 
+TEST(TextEngineMac, CaretOffsetsRemainAtLetterGaps) {
+    CoreTextEngine engine;
+    const std::vector<TextLine> lines =
+        engine.MeasureWrapped({Run("mmmm")}, 10000.0f, 0.0f);
+    ASSERT_EQ(lines.size(), 1u);
+    const platform::TextLayoutHandle block =
+        engine.BuildLayout({Run("mmmm")}, 10000.0f, platform::TextAlign::Left);
+    ASSERT_TRUE(block != nullptr);
+
+    float previous = block->CaretAtOffset(0).x;
+    for (uint32_t offset = 1; offset <= 4; ++offset) {
+        const float caret = block->CaretAtOffset(offset).x;
+        EXPECT_GT(caret, previous);
+        previous = caret;
+    }
+}
+
 TEST(TextEngineMac, HitTestsAndPlacesOffsets) {
     CoreTextEngine engine;
     const std::vector<TextLine> lines =

@@ -601,8 +601,6 @@ bool LayoutCache::OffsetToCaretRectIn(int blockIndex, uint32_t offset,
         u16Pos = (offset >= bl.textStartOffset)
             ? offset - bl.textStartOffset : 0;
     }
-    u16Pos = bl.layout->SnapCaretOffset(u16Pos);
-
     float caretX = 0.0f, caretY = 0.0f;
 
     // A position at a soft wrap is drawn on the upper line as well as the

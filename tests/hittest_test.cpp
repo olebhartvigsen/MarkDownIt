@@ -93,7 +93,25 @@ TEST(Utf8Utf16, MixedAsciiDanish) {
     EXPECT_EQ(Utf16OffsetToUtf8(s, 4), 5u);   // full string
 }
 
-// Emoji: U+1F600 (grinning face) = 4 UTF-8 bytes -> 2 UTF-16 units (surrogate pair).
+TEST(HitTest, CaretOffsetsUseTheGapBetweenRepeatedLetters) {
+    fake::FakeTextEngine engine;
+    platform::GlyphRun run;
+    run.text = "mmmm";
+    run.font.size = 14.0f;
+    const platform::TextLayoutHandle block =
+        engine.BuildLayout({run}, 100.0f, platform::TextAlign::Left);
+    ASSERT_TRUE(block != nullptr);
+
+    float prev = block->CaretAtOffset(0).x;
+    for (uint32_t offset = 1; offset <= 4; ++offset) {
+        const float caret = block->CaretAtOffset(offset).x;
+        EXPECT_GT(caret, prev);
+        // It is a glyph boundary, never the half-way point of an m.
+        EXPECT_NE(caret, prev + fake::FakeTextEngine::kGlyphWidth * 0.5f);
+        prev = caret;
+    }
+}
+
 TEST(HitTest, SurrogateAndSourceBoundaryUsesUtf16AdvanceGap) {
     fake::FakeTextEngine engine;
     platform::GlyphRun run;
