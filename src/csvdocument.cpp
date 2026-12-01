@@ -201,7 +201,10 @@ Document BuildDocument(const std::string& utf8Text,
                        char delimiter) {
     Document doc;
     const char hint = delimiter != 0 ? delimiter : DelimiterHintForPath(pathUtf8);
-    const csv::Table table = csv::Parse(utf8Text, hint);
+    csv::Table table = csv::Parse(utf8Text, hint);
+    if (filters.headerOverride) {
+        table.hasHeader = filters.hasHeader;
+    }
 
     if (table.unsupportedEncoding) {
         doc.nodes.push_back(ParagraphOf(NoticeText(table), utf8Text.size()));

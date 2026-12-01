@@ -64,6 +64,11 @@ struct LaidTable {
     // with one extra boundary at the end.
     std::vector<float> colWs;
     std::vector<float> colXs;
+    // The first laid row and number of laid rows this paint pass owns. The
+    // full walk remains for row geometry and editing, while painters can clip
+    // this range to the viewport and avoid replaying offscreen cells.
+    size_t visibleRowStart = 0;
+    size_t visibleRowCount = 0;
     std::vector<float> rowHeights;
     std::vector<std::vector<LaidTableCell>> cells;
     // The hit area of each column's filter button, in document coordinates

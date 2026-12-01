@@ -72,6 +72,26 @@ TEST(CsvDocument, AFileBecomesOneTableNode) {
     EXPECT_EQ(table.aligns[1], ColumnAlign::Right);
 }
 
+TEST(CsvDocument, TheHeaderToggleOverridesTheGuess) {
+    csvfilter::State header;
+    header.SetHeader(true);
+    const Document withHeader = csvdoc::BuildDocument(
+        "1,2\n3,4\n", "numbers.csv", header);
+    const Node* table = FirstTable(withHeader);
+    ASSERT_TRUE(table != nullptr);
+    ASSERT_EQ(table->rows.size(), 2u);
+    EXPECT_TRUE(table->rows[0].cells[0].isHeader);
+
+    csvfilter::State noHeader;
+    noHeader.SetHeader(false);
+    const Document withoutHeader = csvdoc::BuildDocument(
+        "name,price\nOle,12.5\n", "prices.csv", noHeader);
+    const Node* allData = FirstTable(withoutHeader);
+    ASSERT_TRUE(allData != nullptr);
+    ASSERT_EQ(allData->rows.size(), 2u);
+    EXPECT_FALSE(allData->rows[0].cells[0].isHeader);
+}
+
 TEST(CsvDocument, AFileWithoutAHeaderIsAllData) {
     const Document doc = csvdoc::BuildDocument("1,2\n3,4\n", "numbers.csv");
     ASSERT_EQ(doc.nodes.size(), 1u);

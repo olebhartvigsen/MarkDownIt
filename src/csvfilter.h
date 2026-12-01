@@ -28,6 +28,11 @@ struct Filter {
 
 struct State {
     std::vector<Filter> filters;
+    // Whether the reader has interrupted the header guess. The first row stays
+    // a guess until this is set, so opening a file changes no bytes and the
+    // next reparse can explicitly keep or remove the header row.
+    bool headerOverride = false;
+    bool hasHeader = false;
 
     // The filter on one column, or nullptr.
     const Filter* For(std::size_t column) const;
@@ -36,6 +41,10 @@ struct State {
     // column has at most one filter and never an empty one.
     void Set(std::size_t column, const std::string& query, bool exact = false);
     void Clear(std::size_t column);
+    void SetHeader(bool on) { headerOverride = true; hasHeader = on; }
+    void ToggleHeader() { SetHeader(!hasHeader); }
+    bool Header() const { return headerOverride ? hasHeader : false; }
+    void ClearHeader() { headerOverride = false; hasHeader = false; }
     void ClearAll();
     bool Any() const { return !filters.empty(); }
 };

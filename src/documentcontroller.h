@@ -404,7 +404,13 @@ public:
         return UnwrapLangFence("json", buffer_.Text());
     }
 
-    // The per-column filters of the open table document, and the two things a
+    // The header row is a view choice, not a text edit. It may interrupt
+    // the parser's guess and reparse the same buffer with the first record
+    // kept or removed from the body.
+    bool CsvHeaderEnabled() const;
+    void SetCsvHeader(bool on);
+    void ToggleCsvHeader();
+
     // shell does with them. One set per file: loading another document starts
     // from no filters, because the columns are not the same columns.
     const csvfilter::State& tableFilters() const { return tableFilters_; }

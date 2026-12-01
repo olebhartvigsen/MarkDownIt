@@ -528,7 +528,7 @@ LaidBlock LayoutTableBlock(const LayoutCtx& ctx, const Node& node,
         rowTop += rowH;
     }
     block.height = total;
-
+    t.visibleRowCount = t.rowHeights.size();
     // Paint order: zebra wash, hairline grid, clipped cell text. The
     // mac interleaves these per row, but the hairlines sit exactly on
     // the cell edges while the text is clipped a cellPadX inside, so

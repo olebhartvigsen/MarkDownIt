@@ -189,6 +189,11 @@ const Requirements& RequirementsOf(CommandId id) {
         return r;
     }();
     static const Requirements kClearFormat = Markdown(true);
+    static const Requirements kCsvHeader = [] {
+        Requirements r = Doc();
+        r.needsTable = true;
+        return r;
+    }();
     static const Requirements kJsonEditor = [] {
         Requirements r = Doc();
         r.needsJson = true;
@@ -361,6 +366,8 @@ const Requirements& RequirementsOf(CommandId id) {
     case CommandId::CsvAddColumnLeft:
     case CommandId::CsvRemoveColumn:
         return kCsvRecord;
+    case CommandId::CsvHeaderRow:
+        return kCsvHeader;
     case CommandId::AlignLeft:
     case CommandId::AlignCenter:
     case CommandId::AlignRight:
@@ -391,6 +398,8 @@ Mark Checked(CommandId id, const Context& ctx) {
         return ctx.darkMode ? Mark::On : Mark::Off;
     case CommandId::LineNumbers:
         return ctx.lineNumbers ? Mark::On : Mark::Off;
+    case CommandId::CsvHeaderRow:
+        return ctx.csvHeader ? Mark::On : Mark::Off;
     default:
         return Mark::None;
     }
@@ -410,6 +419,7 @@ bool Enabled(CommandId id, const Context& ctx) {
         if (!(req.codeToggle && ctx.inCodeText && !ctx.diagram)) return false;
     }
     if (req.needsJson && !ctx.jsonDocument) return false;
+    if (req.needsTable && !ctx.tableDocument) return false;
     // One CSV record needs the kind, the mode and a caret in the grid. The
     // gate runs before the kind blocks below, so a .json document can never
     // borrow a CSV record command.
@@ -515,6 +525,7 @@ Context FromDocument(DocumentController& controller) {
     ctx.editing = controller.IsEditing();
     ctx.diagram = controller.InDiagramDocument();
     ctx.tableDocument = controller.InTableDocument();
+    ctx.csvHeader = controller.CsvHeaderEnabled();
     ctx.jsonDocument = controller.InJsonDocument();
     ctx.inCode = controller.CaretInCodeBlock();
     ctx.inCodeText = controller.CaretInCodeTextBlock();

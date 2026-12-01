@@ -62,6 +62,7 @@ struct Context {
     // edited: the writing commands, the markdown formatting, the table
     // edits and the mode switch all stand down.
     bool tableDocument = false;
+    bool csvHeader = false;
     // The document came from a standalone .json file: a pretty-printed
     // tree view, read only. Editing a .json happens in the source view
     // (owner decision, 2026-11-30), and it is the only document kind the
@@ -185,6 +186,8 @@ struct Requirements {
     // end of the range stands down (zoom guide).
     bool zoomIn = false;
     bool zoomOut = false;
+    // The command only acts on an open CSV/TSV table.
+    bool needsTable = false;
     // The command only acts on an open .json document (the "Open in
     // JSON Editor Online" hand-off).
     bool needsJson = false;

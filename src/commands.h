@@ -63,6 +63,7 @@ enum class CommandId : uint8_t {
     // The CSV column commands sit beside them for the same reason.
     CsvAddRow, CsvAddRowAbove, CsvRemoveRow,
     CsvAddColumn, CsvAddColumnLeft, CsvRemoveColumn,
+    CsvHeaderRow,
     // Office.
     ImportWord, ImportPdf, ExportWord, ExportPdf,
     // App menu.
@@ -319,6 +320,8 @@ inline constexpr CommandSpec kCommands[] = {
      10234, "csvAddColumnLeft:", true, NoWin, NoMac},
     {CommandId::CsvRemoveColumn, "Remove CSV Column", "cmdCsvRemoveColumn",
      10235, "csvRemoveColumn:", true, NoWin, NoMac},
+    {CommandId::CsvHeaderRow, "Header Row", nullptr, 0, "toggleCsvHeader:", false,
+     NoWin, NoMac},
     // JSON members and elements had their own ids until 2026-11-30. They
     // are gone with their ribbon group and mac menu: a .json is edited in
     // the source view, so no command writes a member or a key.

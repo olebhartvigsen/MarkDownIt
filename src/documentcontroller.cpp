@@ -1398,6 +1398,27 @@ void DocumentController::LoadFile(const std::string& raw,
     if (!fileFormat_.isJson) jsonView_.Clear();
 }
 
+bool DocumentController::CsvHeaderEnabled() const {
+    if (!fileFormat_.isTable) return false;
+    if (tableFilters_.headerOverride) return tableFilters_.hasHeader;
+    for (const Node& node : document_.nodes) {
+        if (node.block == BlockKind::Table && !node.rows.empty()) {
+            return !node.rows[0].cells.empty() && node.rows[0].cells[0].isHeader;
+        }
+    }
+    return false;
+}
+
+void DocumentController::SetCsvHeader(bool on) {
+    if (!fileFormat_.isTable) return;
+    tableFilters_.SetHeader(on);
+    NotifyDocumentChanged();
+}
+
+void DocumentController::ToggleCsvHeader() {
+    SetCsvHeader(!CsvHeaderEnabled());
+}
+
 std::string DocumentController::BytesForSaving() const {
     // A .json buffer that still equals what the file delivered keeps the
     // file's own compact bytes; once an edit changed it, the pretty body is
