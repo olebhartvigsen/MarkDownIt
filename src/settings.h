@@ -73,6 +73,11 @@ struct AppSettings {
     // so it is restored on the next launch. ResetZoom() stores 1.0.
     float zoomFactor = zoom::kDefaultZoom;
 
+    // Print scale is independent of the window zoom. It defaults to 100%
+    // and multiplies the paper metrics that read at 5/6 of the screen size.
+    // Values outside 50%..200% are clamped by the settings loader.
+    float printScale = 1.0f;
+
     // Outline pane geometry: width in DIP (clamped 140..420) and the
     // last visible state. Persistence is session state, not document
     // state: the pane re-opens as it was left.
