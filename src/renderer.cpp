@@ -716,7 +716,6 @@ svg::Appearance Renderer::PictureAppearance() const {
     appearance.dark = palette_.dark;
     appearance.ink = layout::ToColor(palette_.textPrimary);
     appearance.paper = layout::ToColor(palette_.pageBg);
-    appearance.surface = layout::ToColor(palette_.codeBg);
     return appearance;
 }
 

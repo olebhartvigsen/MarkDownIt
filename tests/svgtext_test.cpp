@@ -1148,13 +1148,15 @@ TEST(SvgText, KeepsArgumentsWithCommasAndNesting) {
 }
 
 // The one colour decision the scene makes, tested on its own so the
-// threshold is a single fact.
+// composition is a single fact: the lightness flips, the hue stays, the
+// saturation comes down to 0.85 of what it was, and a flip that lands under
+// 0.09 is the paper while one over 0.93 is the ink. This is the pass the
+// owner chose, recovered from 31d5cfc^.
 TEST(SvgColour, MapsBlackToTheInkOnADarkPage) {
     svg::Appearance dark;
     dark.dark = true;
     dark.ink = platform::Color{0.9f, 0.9f, 0.9f, 1.0f};
     dark.paper = platform::Color{0.1f, 0.1f, 0.1f, 1.0f};
-    dark.surface = platform::Color{0.15f, 0.15f, 0.15f, 1.0f};
     const platform::Color black{0.0f, 0.0f, 0.0f, 1.0f};
     const platform::Color ink = svg::ForAppearance(black, dark);
     EXPECT_NEAR(ink.r, 0.9f, 0.001);
@@ -1162,26 +1164,44 @@ TEST(SvgColour, MapsBlackToTheInkOnADarkPage) {
     EXPECT_NEAR(ink.b, 0.9f, 0.001);
 }
 
-TEST(SvgColour, MapsWhiteToThePaperAndTheCanvasToTheSurface) {
+TEST(SvgColour, MapsWhiteToThePaperWhetherItIsACanvasOrAShape) {
     svg::Appearance dark;
     dark.dark = true;
     dark.ink = platform::Color{0.9f, 0.9f, 0.9f, 1.0f};
     dark.paper = platform::Color{0.1f, 0.1f, 0.1f, 1.0f};
-    dark.surface = platform::Color{0.15f, 0.15f, 0.15f, 1.0f};
     const platform::Color white{1.0f, 1.0f, 1.0f, 1.0f};
     EXPECT_NEAR(svg::ForAppearance(white, dark).r, 0.1f, 0.001);
-    EXPECT_NEAR(svg::ForAppearance(white, dark, true).r, 0.15f, 0.001);
 }
 
-TEST(SvgColour, LeavesASaturatedColourAndALegibleGreyAlone) {
+TEST(SvgColour, FlipsSaturatedColoursAndGreys) {
     svg::Appearance dark;
     dark.dark = true;
     dark.ink = platform::Color{0.9f, 0.9f, 0.9f, 1.0f};
     dark.paper = platform::Color{0.1f, 0.1f, 0.1f, 1.0f};
-    const platform::Color red{0.8f, 0.0f, 0.0f, 1.0f};
-    const platform::Color grey{0.33f, 0.33f, 0.33f, 1.0f};
-    EXPECT_NEAR(svg::ForAppearance(red, dark).r, 0.8f, 0.001);
-    EXPECT_NEAR(svg::ForAppearance(grey, dark).r, 0.33f, 0.001);
+    // #cc0000 -> #f04242: lightness 0.4 becomes 0.6, the hue stays red and
+    // the saturation is 0.85 of 1.
+    const platform::Color red = svg::ForAppearance(
+        platform::Color{0.8f, 0.0f, 0.0f, 1.0f}, dark);
+    EXPECT_NEAR(red.r, 240.0f / 255.0f, 0.002);
+    EXPECT_NEAR(red.g, 66.0f / 255.0f, 0.002);
+    EXPECT_NEAR(red.b, 66.0f / 255.0f, 0.002);
+    // #333333 -> #cccccc: a neutral flips like everything else.
+    const platform::Color grey = svg::ForAppearance(
+        platform::Color{0.2f, 0.2f, 0.2f, 1.0f}, dark);
+    EXPECT_NEAR(grey.r, 0.8f, 0.002);
+}
+
+TEST(SvgColour, KeepsTheHueOfANavyNode) {
+    svg::Appearance dark;
+    dark.dark = true;
+    dark.ink = platform::Color{0.9f, 0.9f, 0.9f, 1.0f};
+    dark.paper = platform::Color{0.1f, 0.1f, 0.1f, 1.0f};
+    // #000080 -> #8989f5: blue stays blue, only the lightness moves.
+    const platform::Color navy = svg::ForAppearance(
+        platform::Color{0.0f, 0.0f, 128.0f / 255.0f, 1.0f}, dark);
+    EXPECT_NEAR(navy.r, 137.0f / 255.0f, 0.002);
+    EXPECT_NEAR(navy.g, 137.0f / 255.0f, 0.002);
+    EXPECT_NEAR(navy.b, 245.0f / 255.0f, 0.002);
 }
 
 TEST(SvgColour, LeavesLightModeAlone) {
@@ -1214,14 +1234,12 @@ namespace {
 
 constexpr float kInk = 0.902f;      // #e6e6e6, the dark page's text
 constexpr float kPaper = 0.118f;    // #1e1e1e, the dark page itself
-constexpr float kSurface = 0.153f;  // #272727, the card a picture sits in
 
 svg::Appearance DarkPage() {
     svg::Appearance appearance;
     appearance.dark = true;
     appearance.ink = platform::Color{kInk, kInk, kInk, 1.0f};
     appearance.paper = platform::Color{kPaper, kPaper, kPaper, 1.0f};
-    appearance.surface = platform::Color{kSurface, kSurface, kSurface, 1.0f};
     return appearance;
 }
 
@@ -1332,9 +1350,6 @@ bool SvgIsInk(const platform::Color& c) {
 bool SvgIsPaper(const platform::Color& c) {
     return SvgIsColour(c, kPaper, kPaper, kPaper);
 }
-bool SvgIsSurface(const platform::Color& c) {
-    return SvgIsColour(c, kSurface, kSurface, kSurface);
-}
 
 }  // namespace
 
@@ -1409,40 +1424,45 @@ TEST(SvgNightMode, BlackShapeAndStrokeAreInk) {
     EXPECT_TRUE(SvgIsInk(r.strokes.front()));
 }
 
-// A saturated colour is itself, on every path it can arrive by. Turning it
-// into its inverse would change what the diagram means (section 4.1).
-TEST(SvgNightMode, SaturatedColourDoesNotMove) {
+// A saturated colour keeps its hue and flips its lightness, on every path
+// it can arrive by. The composition is the owner's choice (section 43), so
+// a red is drawn as a light red, not as itself.
+TEST(SvgNightMode, SaturatedColourIsFlipped) {
+    // #cc0000 -> #f04242
+    const float r = 240.0f / 255.0f;
+    const float g = 66.0f / 255.0f;
     const SvgNightRecorder attribute = SvgDrawDark(SvgHead() +
         "<text x='5' y='20' fill='#cc0000'>A</text></svg>");
     ASSERT_TRUE(attribute.texts.size() == 1u);
-    EXPECT_TRUE(SvgIsColour(attribute.texts.front().colour, 0.8f, 0.0f, 0.0f));
+    EXPECT_TRUE(SvgIsColour(attribute.texts.front().colour, r, g, g));
 
     const SvgNightRecorder styled = SvgDrawDark(SvgHead() +
         "<text x='5' y='20' style='fill: rgb(204, 0, 0)'>A</text></svg>");
     ASSERT_TRUE(styled.texts.size() == 1u);
-    EXPECT_TRUE(SvgIsColour(styled.texts.front().colour, 0.8f, 0.0f, 0.0f));
+    EXPECT_TRUE(SvgIsColour(styled.texts.front().colour, r, g, g));
 
     const SvgNightRecorder byClass = SvgDrawDark(SvgHead() +
         "<style>.error { fill: #cc0000; }</style>"
         "<text class='error' x='5' y='20'>A</text></svg>");
     ASSERT_TRUE(byClass.texts.size() == 1u);
-    EXPECT_TRUE(SvgIsColour(byClass.texts.front().colour, 0.8f, 0.0f, 0.0f));
+    EXPECT_TRUE(SvgIsColour(byClass.texts.front().colour, r, g, g));
 
-    // A dark navy is dark, but it is a hue, not a neutral, so it stays.
+    // A dark navy flips too, and stays blue: #000080 -> #8989f5.
     const SvgNightRecorder navy = SvgDrawDark(SvgHead() +
         "<rect x='4' y='4' width='20' height='20' fill='#000080'/></svg>");
     ASSERT_TRUE(navy.fills.size() == 1u);
-    EXPECT_TRUE(SvgIsColour(navy.fills.front(), 0.0f, 0.0f, 0.502f));
+    EXPECT_TRUE(SvgIsColour(navy.fills.front(), 137.0f / 255.0f,
+                            137.0f / 255.0f, 245.0f / 255.0f));
 }
 
-// A white canvas becomes the surface the picture sits in; a white shape
-// that is not the canvas becomes the paper. Neither glows on a dark page.
-TEST(SvgNightMode, WhiteCanvasBecomesTheSurface) {
+// A white canvas and a white shape both become the paper: the flip sends
+// every near white to the page it sits on, which is what the old pass did.
+TEST(SvgNightMode, WhiteCanvasBecomesThePaper) {
     const SvgNightRecorder r = SvgDrawDark(SvgHead() +
         "<rect x='0' y='0' width='100' height='100' fill='#ffffff'/>"
         "<text x='5' y='20'>A</text></svg>");
     ASSERT_TRUE(r.fills.size() == 1u);
-    EXPECT_TRUE(SvgIsSurface(r.fills.front()));
+    EXPECT_TRUE(SvgIsPaper(r.fills.front()));
 }
 
 TEST(SvgNightMode, WhiteShapeThatIsNotTheCanvasBecomesThePaper) {
@@ -1452,21 +1472,24 @@ TEST(SvgNightMode, WhiteShapeThatIsNotTheCanvasBecomesThePaper) {
     EXPECT_TRUE(SvgIsPaper(r.fills.front()));
 }
 
-// A dark grey that can still be read on the dark page keeps its value. The
-// rule is not a blunt inversion.
-TEST(SvgNightMode, ReadableDarkGreyDoesNotMove) {
+// A dark grey flips to a light one: #555555 -> #aaaaaa. It is legible, but
+// the composition is not a legibility rule, it is the owner's flip.
+TEST(SvgNightMode, DarkGreyIsFlipped) {
     const SvgNightRecorder r = SvgDrawDark(SvgHead() +
         "<text x='5' y='20' fill='#555555'>A</text></svg>");
     ASSERT_TRUE(r.texts.size() == 1u);
-    EXPECT_TRUE(SvgIsColour(r.texts.front().colour, 0.333f, 0.333f, 0.333f));
+    EXPECT_TRUE(SvgIsColour(r.texts.front().colour, 170.0f / 255.0f,
+                            170.0f / 255.0f, 170.0f / 255.0f));
 }
 
-// A near black grey is still invisible on the dark page, so it is ink.
-TEST(SvgNightMode, NearBlackGreyIsInk) {
+// A near black grey flips to a near white one: #3f3f3f -> #c0c0c0. Only a
+// flip under 0.09, which is white and almost white, becomes the paper.
+TEST(SvgNightMode, NearBlackGreyIsFlippedNotInk) {
     const SvgNightRecorder r = SvgDrawDark(SvgHead() +
         "<text x='5' y='20' fill='#3f3f3f'>A</text></svg>");
     ASSERT_TRUE(r.texts.size() == 1u);
-    EXPECT_TRUE(SvgIsInk(r.texts.front().colour));
+    EXPECT_TRUE(SvgIsColour(r.texts.front().colour, 192.0f / 255.0f,
+                            192.0f / 255.0f, 192.0f / 255.0f));
 }
 
 // The document is never touched. A dark draw leaves the source string and

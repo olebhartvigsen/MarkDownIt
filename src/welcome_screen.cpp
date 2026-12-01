@@ -31,7 +31,6 @@ svg::Appearance WelcomeScreen::PictureAppearance() const {
     appearance.dark = dark_;
     appearance.ink = palette_.preview;
     appearance.paper = palette_.card;
-    appearance.surface = palette_.card;
     return appearance;
 }
 
@@ -626,8 +625,9 @@ void WelcomeScreen::SetRecentFiles(const std::vector<RecentFile>& files) {
                 std::shared_ptr<SvgDoc> doc = std::make_shared<SvgDoc>();
                 // A diagram is markup, so it is read for the card it lands
                 // on: light-dark() resolved to the branch the card shows,
-                // and the scene told which card that is, so a white canvas
-                // in the file becomes the card rather than a white block.
+                // and the scene told which page that is, so the composition
+                // is applied at draw time. A white canvas becomes the paper
+                // like any other white shape.
                 doc->SetAppearance(PictureAppearance());
                 if (doc->Load(svg::ResolveLightDark(xml, dark_))) {
                     card.image = doc;

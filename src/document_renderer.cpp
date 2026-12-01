@@ -628,9 +628,6 @@ svg::Appearance DocumentRenderer::PictureAppearance() const {
     appearance.dark = palette_.dark;
     appearance.ink = layout::ToColor(palette_.textPrimary);
     appearance.paper = layout::ToColor(palette_.pageBg);
-    // A picture sits in the fenced card, so a white canvas in the file
-    // becomes the card rather than the page behind it.
-    appearance.surface = layout::ToColor(palette_.codeBg);
     return appearance;
 }
 

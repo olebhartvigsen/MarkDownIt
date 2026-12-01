@@ -1422,26 +1422,9 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
     const float viewScale = std::min(width_ / sourceWidth, height_ / sourceHeight);
 
     // A rect that covers the whole view box is the picture's own canvas.
-    // Its near white becomes the surface the picture sits on rather than
-    // the page behind it, so a baked white card does not glow.
-    auto isBackground = [&](const Shape& shape) {
-        if (shape.kind != Kind::Rect || shape.points.size() < 2) return false;
-        auto placed = [&shape](const Point& p) {
-            return Point{shape.placement.a * p.x + shape.placement.c * p.y +
-                             shape.placement.e,
-                         shape.placement.b * p.x + shape.placement.d * p.y +
-                             shape.placement.f};
-        };
-        const Point a = placed(shape.points[0]);
-        const Point b = placed(shape.points[1]);
-        const float slackX = sourceWidth * 0.02f;
-        const float slackY = sourceHeight * 0.02f;
-        return std::min(a.x, b.x) <= sourceX + slackX &&
-               std::min(a.y, b.y) <= sourceY + slackY &&
-               std::max(a.x, b.x) >= sourceX + sourceWidth - slackX &&
-               std::max(a.y, b.y) >= sourceY + sourceHeight - slackY;
-    };
-
+    // The flip sends its near white to the paper like any other white
+    // shape, so a baked white card becomes the page it sits on, which is
+    // what it did before the scene took the colour decision over.
     for (const Shape& shape : shapes_) {
         if (shape.points.empty()) continue;
 
@@ -1449,8 +1432,7 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
         // on shows them. This is the only place the appearance is applied,
         // and it is applied on the way to the target, so nothing stored
         // and nothing parsed is touched.
-        const Color fill =
-            svg::ForAppearance(shape.style.fill, appearance_, isBackground(shape));
+        const Color fill = svg::ForAppearance(shape.style.fill, appearance_);
         const Color stroke = svg::ForAppearance(shape.style.stroke, appearance_);
 
         const float shapeScale = scale * viewScale;
