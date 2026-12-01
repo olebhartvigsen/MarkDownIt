@@ -135,14 +135,17 @@ TEST(HitTest, CaretBetweenRepeatedMCharacters) {
         }
         cache.Add(bl);
 
-        const float advance = layout->CaretAtOffset(static_cast<uint32_t>(text.size())).x;
+        float previous = layout->CaretAtOffset(0).x;
         for (uint32_t offset = 0; offset <= text.size(); ++offset) {
             float x = 0.0f, y = 0.0f, h = 0.0f;
             ASSERT_TRUE(cache.OffsetToCaretRect(offset, &x, &y, &h));
             EXPECT_NEAR(x, bl.x + layout->CaretAtOffset(offset).x, 0.01f);
-            if (text.size() > 0) {
-                EXPECT_NE(x, bl.x + advance * 0.5f);
+            if (offset > 0) {
+                const float glyphWidth = (layout->CaretAtOffset(static_cast<uint32_t>(text.size())).x - layout->CaretAtOffset(0).x) /
+                                         static_cast<float>(text.size());
+                EXPECT_NE(x, bl.x + previous + glyphWidth * 0.5f);
             }
+            previous = x - bl.x;
         }
     }
 }

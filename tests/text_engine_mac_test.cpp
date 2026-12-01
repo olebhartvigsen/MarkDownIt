@@ -218,7 +218,8 @@ TEST(TextEngineMac, CaretBetweenRepeatedMCharacters) {
         for (uint32_t offset = 1; offset <= length; ++offset) {
             const float caret = block->CaretAtOffset(offset).x;
             EXPECT_GT(caret, previous);
-            EXPECT_NE(caret, previous + (end - previous) * 0.5f);
+            const float glyphWidth = (end - block->CaretAtOffset(0).x) / static_cast<float>(length);
+            EXPECT_NE(caret, previous + glyphWidth * 0.5f);
             previous = caret;
         }
     }
