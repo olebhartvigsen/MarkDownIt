@@ -2084,7 +2084,7 @@ TEST(DocumentRenderer, EditModeSwitchRebuildsAndPositionsCaret) {
     ASSERT_TRUE(force != std::string::npos);
     const std::string ensure = "EnsureCaretVisible();";
     EXPECT_TRUE(body.find(ensure, force) != std::string::npos);
-
+}
 
 
 // --- Standalone SVG documents ------------------------------------------------
