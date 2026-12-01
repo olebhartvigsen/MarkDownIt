@@ -1204,6 +1204,50 @@ TEST(SvgColour, KeepsTheHueOfANavyNode) {
     EXPECT_NEAR(navy.b, 245.0f / 255.0f, 0.002);
 }
 
+// The composition, as a table. Every pair was produced by the old
+// AdaptForDark from 31d5cfc^ and by the restored function, and the two
+// agree to the byte (section 43.3 of the night mode reference). The table
+// is here so a later change to the seam has to face the old numbers.
+TEST(SvgColour, MatchesTheOldPassOnEveryMeasuredColour) {
+    svg::Appearance dark;
+    dark.dark = true;
+    // The reference page: paper #1e1e1e, ink #e6e6e6.
+    dark.paper = platform::Color{30.0f / 255.0f, 30.0f / 255.0f,
+                                 30.0f / 255.0f, 1.0f};
+    dark.ink = platform::Color{230.0f / 255.0f, 230.0f / 255.0f,
+                               230.0f / 255.0f, 1.0f};
+
+    struct Row {
+        uint32_t written;
+        const char* drawn;
+    };
+    const Row rows[] = {
+        {0x000000, "e6e6e6"}, {0xffffff, "1e1e1e"}, {0x333333, "cccccc"},
+        {0x555555, "aaaaaa"}, {0xcc0000, "f04242"}, {0x1f3a93, "758cd7"},
+        {0xffcc00, "ecc113"}, {0xe6e6e6, "191919"}, {0x808080, "7f7f7f"},
+        {0x0d1117, "e9ecf1"}, {0x000080, "8989f5"},
+    };
+    for (const Row& row : rows) {
+        const platform::Color written{
+            static_cast<float>((row.written >> 16) & 0xFF) / 255.0f,
+            static_cast<float>((row.written >> 8) & 0xFF) / 255.0f,
+            static_cast<float>(row.written & 0xFF) / 255.0f, 1.0f};
+        const platform::Color drawn = svg::ForAppearance(written, dark);
+        char hex[8];
+        std::snprintf(hex, sizeof(hex), "%02x%02x%02x",
+                      static_cast<int>(drawn.r * 255.0f + 0.5f),
+                      static_cast<int>(drawn.g * 255.0f + 0.5f),
+                      static_cast<int>(drawn.b * 255.0f + 0.5f));
+        EXPECT_TRUE(std::string(hex) == row.drawn);
+    }
+
+    // Alpha rides along with the colour it was written on.
+    const platform::Color faded = svg::ForAppearance(
+        platform::Color{0.8f, 0.0f, 0.0f, 0.35f}, dark);
+    EXPECT_NEAR(faded.a, 0.35f, 0.001);
+    EXPECT_NEAR(faded.r, 240.0f / 255.0f, 0.002);
+}
+
 TEST(SvgColour, LeavesLightModeAlone) {
     svg::Appearance light;
     const platform::Color black{0.0f, 0.0f, 0.0f, 1.0f};
