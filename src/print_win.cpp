@@ -176,7 +176,10 @@ bool PrintToDC(HDC dc, Renderer& renderer, IDWriteFactory* dwrite,
         target->Clear(D2D1::ColorF(D2D1::ColorF::White));
         // The factory with it, or the text formats have no faces to draw.
         platform::D2DTarget seam(target, dwrite);
-        layout::PaintBandPage(seam, *laid, page, bands, i);
+        layout::PaintBandPage(seam, *laid, page, bands, i,
+                              [&renderer](const display::Image& item) {
+                                  return renderer.ResolvePrintImage(item);
+                              });
         hr = target->EndDraw();
         if (FAILED(hr)) {
             ok = false;

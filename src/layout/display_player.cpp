@@ -315,4 +315,10 @@ void PlayWithOrigin(const DisplayList& list, platform::RenderTarget* target,
     PlayAll(list, target, nullptr, dx, dy);
 }
 
+void PlayWithOrigin(const DisplayList& list, platform::RenderTarget* target,
+                    float dx, float dy,
+                    const ImageResolver& imageResolver) {
+    PlayAll(list, target, &imageResolver, dx, dy);
+}
+
 }  // namespace display

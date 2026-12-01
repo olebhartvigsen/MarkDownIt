@@ -78,15 +78,17 @@ breaks and block order are the same; only the type and its spacing are scaled
 down for paper. The light palette is used whatever the window is wearing:
 paper is white.
 
-Not on the page, in this version:
+On the page:
 
-- Mermaid diagrams print as an empty band. The painter draws them from
-  platform resources, and there is no print path into it yet.
-- An SVG fence prints as an empty band for the same reason.
-- An inline image is not resolved onto the page. The player skips an image
-  with no handle, so the band where it sits is blank.
-- There are no page numbers and no running head.
-- A block taller than a page is cut through its line.
+- Mermaid and SVG diagram bands reserve and draw through their platform seam.
+- Inline raster and SVG image items are resolved by the document renderer.
+- Page bands carry 1-based page numbers for the margin/footer pass.
+- Print scale is remembered independently of the window zoom (50%..200%).
+
+Not on the page:
+
+- A block taller than a page is split at table rows or code lines where the
+  laid-out record has those boundaries; an unstructured block is still cut.
 - A page range in the panel prints every page. Printing is a whole document
   operation, and the panel's page controls are not read.
 

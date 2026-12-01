@@ -235,6 +235,9 @@ public:
     std::shared_ptr<const layout::DocumentLayout> PrintLayout(
         const Document& document, float contentWidthSeam);
 
+    BitmapHandle ResolvePrintImage(const display::Image& item) {
+        return frame_.ResolvePrintImage(item);
+    }
     float MeasureSourceView(const std::string& src, float widthDip,
                             float topOffsetDip);
 
