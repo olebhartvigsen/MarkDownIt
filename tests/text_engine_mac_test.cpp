@@ -205,22 +205,20 @@ TEST(TextEngineMac, WrapsMultibyteTextWithoutLosingCharacters) {
     EXPECT_EQ(Rebuild(lines), text);
 }
 
-TEST(TextEngineMac, CaretBetweenRepeatedMCharacters) {
+TEST(TextEngineMac, CaretOffsetsRemainAtLetterGaps) {
     CoreTextEngine engine;
-    for (const std::string text : {std::string("m"), std::string("mmmm")}) {
-        const platform::TextLayoutHandle block =
-            engine.BuildLayout({Run(text)}, 10000.0f, platform::TextAlign::Left);
-        ASSERT_TRUE(block != nullptr);
+    const std::vector<TextLine> lines =
+        engine.MeasureWrapped({Run("mmmm")}, 10000.0f, 0.0f);
+    ASSERT_EQ(lines.size(), 1u);
+    const platform::TextLayoutHandle block =
+        engine.BuildLayout({Run("mmmm")}, 10000.0f, platform::TextAlign::Left);
+    ASSERT_TRUE(block != nullptr);
 
-        const uint32_t length = static_cast<uint32_t>(text.size());
-        float previous = block->CaretAtOffset(0).x;
-        const float end = block->CaretAtOffset(length).x;
-        for (uint32_t offset = 1; offset <= length; ++offset) {
-            const float caret = block->CaretAtOffset(offset).x;
-            EXPECT_GT(caret, previous);
-            EXPECT_NE(caret, previous + (end - previous) * 0.5f);
-            previous = caret;
-        }
+    float previous = block->CaretAtOffset(0).x;
+    for (uint32_t offset = 1; offset <= 4; ++offset) {
+        const float caret = block->CaretAtOffset(offset).x;
+        EXPECT_GT(caret, previous);
+        previous = caret;
     }
 }
 

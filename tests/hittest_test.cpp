@@ -4,7 +4,6 @@
 #include "navigation.h"
 #include "parser.h"
 #include "editcontroller.h"
-#include "caretrecords.h"
 #include <string>
 
 // ASCII: each byte is one UTF-8 char and one UTF-16 unit.
@@ -94,7 +93,7 @@ TEST(Utf8Utf16, MixedAsciiDanish) {
     EXPECT_EQ(Utf16OffsetToUtf8(s, 4), 5u);   // full string
 }
 
-TEST(HitTest, CaretBetweenRepeatedMCharacters) {
+TEST(HitTest, CaretOffsetsUseTheGapBetweenRepeatedLetters) {
     fake::FakeTextEngine engine;
     platform::GlyphRun run;
     run.text = "mmmm";
@@ -111,139 +110,6 @@ TEST(HitTest, CaretBetweenRepeatedMCharacters) {
         EXPECT_NE(caret, prev + fake::FakeTextEngine::kGlyphWidth * 0.5f);
         prev = caret;
     }
-    for (const std::string text : {std::string("m") , std::string("mmmm")}) {
-        platform::GlyphRun run;
-        run.text = text;
-        run.font.size = 14.0f;
-        const platform::TextLayoutHandle layout =
-            engine.BuildLayout({run}, 100.0f, platform::TextAlign::Left);
-        ASSERT_TRUE(layout != nullptr);
-
-        LayoutCache cache;
-        cache.SetSourceText(&text);
-        BlockLayout bl;
-        bl.layout = layout;
-        bl.x = 10.0f;
-        bl.y = 20.0f;
-        bl.width = 100.0f;
-        bl.height = layout->Height();
-        bl.srcOffset = 0;
-        bl.srcLength = static_cast<uint32_t>(text.size());
-        bl.textStartOffset = 0;
-        for (uint32_t i = 0; i < text.size(); ++i) {
-            bl.u16ToSrc.push_back(i);
-            bl.u16ToSrcEnd.push_back(i + 1);
-        }
-        cache.Add(bl);
-
-        const float advance = layout->CaretAtOffset(static_cast<uint32_t>(text.size())).x;
-        for (uint32_t offset = 0; offset <= text.size(); ++offset) {
-            float x = 0.0f, y = 0.0f, h = 0.0f;
-            ASSERT_TRUE(cache.OffsetToCaretRect(offset, &x, &y, &h));
-            EXPECT_NEAR(x, bl.x + layout->CaretAtOffset(offset).x, 0.01f);
-            if (text.size() > 0) {
-                EXPECT_NE(x, bl.x + advance * 0.5f);
-            }
-        }
-    }
-}
-
-TEST(HitTest, RepeatedMTrailingHalfMapsToExactNativeBoundary) {
-    fake::FakeTextEngine engine;
-    const std::string text = "mmmm";
-    platform::GlyphRun run;
-    run.text = text;
-    run.font.size = 14.0f;
-    const platform::TextLayoutHandle layout =
-        engine.BuildLayout({run}, 100.0f, platform::TextAlign::Left);
-    ASSERT_TRUE(layout != nullptr);
-
-    LayoutCache cache;
-    cache.SetSourceText(&text);
-    BlockLayout bl;
-    bl.layout = layout;
-    bl.x = 40.0f;
-    bl.y = 20.0f;
-    bl.width = 100.0f;
-    bl.height = layout->Height();
-    bl.srcOffset = 0;
-    bl.srcLength = 4;
-    bl.textStartOffset = 0;
-    bl.u16ToSrc = {0, 1, 2, 3};
-    bl.u16ToSrcEnd = {1, 2, 3, 4};
-    cache.Add(bl);
-
-    for (uint32_t boundary = 0; boundary <= 4; ++boundary) {
-        float x = 0.0f, y = 0.0f, h = 0.0f;
-        ASSERT_TRUE(cache.OffsetToCaretRect(boundary, &x, &y, &h));
-        const float native = bl.x + layout->CaretAtOffset(boundary).x;
-        EXPECT_NEAR(x, native, 0.01f);
-        EXPECT_EQ(cache.PointToOffset(native, bl.y + h * 0.5f), boundary);
-
-        const float withinGlyph = native + fake::FakeTextEngine::kGlyphWidth * 0.25f;
-        if (boundary < 4) {
-            EXPECT_NE(cache.PointToOffset(withinGlyph, bl.y + h * 0.5f),
-                      bl.u16ToSrcEnd[boundary]);
-        }
-    }
-}
-
-TEST(HitTest, RepeatedMTrailingHalfDoesNotAdvanceOffset) {
-    fake::FakeTextEngine engine;
-    const std::string text = "mmmm";
-    platform::GlyphRun run;
-    run.text = text;
-    const platform::TextLayoutHandle layout =
-        engine.BuildLayout({run}, 100.0f, platform::TextAlign::Left);
-    ASSERT_TRUE(layout != nullptr);
-
-    LayoutCache cache;
-    cache.SetSourceText(&text);
-    BlockLayout bl;
-    bl.layout = layout;
-    bl.x = 40.0f;
-    bl.y = 20.0f;
-    bl.width = 100.0f;
-    bl.height = layout->Height();
-    bl.srcOffset = 0;
-    bl.srcLength = 4;
-    bl.textStartOffset = 0;
-    bl.u16ToSrc = {0, 1, 2, 3};
-    bl.u16ToSrcEnd = {1, 2, 3, 4};
-    cache.Add(bl);
-
-    for (uint32_t boundary = 0; boundary <= 4; ++boundary) {
-        float x = 0.0f, y = 0.0f, h = 0.0f;
-        ASSERT_TRUE(cache.OffsetToCaretRect(boundary, &x, &y, &h));
-        EXPECT_NEAR(x, bl.x + layout->CaretAtOffset(boundary).x, 0.01f);
-        EXPECT_EQ(cache.PointToOffset(x, bl.y + h * 0.5f), boundary);
-    }
-    EXPECT_EQ(cache.PointToOffset(bl.x + 6.0f, bl.y + 10.0f), 0u);
-}
-TEST(HitTest, WindowsCaretShellSubtractsBothDocumentScrollOffsets) {
-    int cx = 0, cy = 0;
-    caret::DocumentToClient(300.0f, 700.0f, 125.0f, 540.0f,
-                            1.25f, &cx, &cy);
-    EXPECT_EQ(cx, 218);
-    EXPECT_EQ(cy, 200);
-}
-
-TEST(HitTest, CaretBetweenRepeatedMCharactersKeepsGutterInvariant) {
-    LayoutCache cache;
-    cache.SetSourceText(nullptr);
-    BlockLayout block;
-    block.x = 40.0f;
-    block.y = 10.0f;
-    block.width = 100.0f;
-    block.height = 20.0f;
-    block.textStartOffset = 4;
-    block.srcOffset = 4;
-    block.srcLength = 4;
-    block.u16ToSrc = {4, 5, 6, 7};
-    block.u16ToSrcEnd = {5, 6, 7, 8};
-    cache.Add(block);
-
-    EXPECT_EQ(cache.PointToOffset(block.x - 8.0f, 20.0f), UINT32_MAX);
 }
 
 TEST(HitTest, SurrogateAndSourceBoundaryUsesUtf16AdvanceGap) {

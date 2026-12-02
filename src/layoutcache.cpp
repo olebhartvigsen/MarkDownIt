@@ -587,33 +587,16 @@ bool LayoutCache::OffsetToCaretRectIn(int blockIndex, uint32_t offset,
 
     uint32_t u16Pos = 0;
     if (!bl.u16ToSrc.empty()) {
-        // Prefer an exact source byte to UTF-16 boundary match.  Repeated
-        // characters and surrogate units can make one source offset occur
-        // more than once in a laid-out run.  The exact match keeps m's source
-        // offset i at native layout boundary i instead of landing on a
-        // neighbouring run or glyph center.
-        bool exact = false;
-        for (size_t i = 0; i < bl.u16ToSrc.size(); ++i) {
-            if (bl.u16ToSrc[i] == offset) {
-                u16Pos = static_cast<uint32_t>(i);
-                exact = true;
-                break;
-            }
+        // Binary search for the first u16 index whose src offset >= offset.
+        size_t lo = 0, hi = bl.u16ToSrc.size();
+        while (lo < hi) {
+            size_t mid = (lo + hi) / 2;
+            if (bl.u16ToSrc[mid] < offset) lo = mid + 1;
+            else hi = mid;
         }
-        if (!exact) {
-            // Binary search for the first UTF-16 position whose source offset
-            // is not before this byte.  It is the fallback for hidden syntax,
-            // continuation bytes, and offsets with no exact rendered entry.
-            size_t lo = 0, hi = bl.u16ToSrc.size();
-            while (lo < hi) {
-                size_t mid = (lo + hi) / 2;
-                if (bl.u16ToSrc[mid] < offset) lo = mid + 1;
-                else hi = mid;
-            }
-            u16Pos = (lo < bl.u16ToSrc.size())
-                ? static_cast<uint32_t>(lo)
-                : static_cast<uint32_t>(bl.u16ToSrc.size());
-        }
+        u16Pos = (lo < bl.u16ToSrc.size())
+            ? static_cast<uint32_t>(lo)
+            : static_cast<uint32_t>(bl.u16ToSrc.size());
     } else {
         // Fallback: linear approximation.
         u16Pos = (offset >= bl.textStartOffset)
