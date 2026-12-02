@@ -27,6 +27,58 @@
 
 namespace caret {
 
+// The caret's block: the seam's portable lines for everything the record
+// measured itself (line boxes, y, height, hits), and the engine's native
+// layout for the one question the portable lines cannot answer honestly —
+// where inside a run a character boundary sits. The portable answer spreads
+// a run's advance evenly over its characters, which on a proportional face
+// puts the caret inside a wide glyph (an m is the visible case). The native
+// answer carries the drawn advances.
+class CaretLayout final : public platform::TextLayout {
+public:
+    CaretLayout(platform::TextLayoutHandle lines,
+                platform::TextLayoutHandle native)
+        : lines_(std::move(lines)), native_(std::move(native)) {}
+
+    float Width() const override { return lines_->Width(); }
+    float Height() const override { return lines_->Height(); }
+    const std::vector<platform::TextLine>* Lines() const override {
+        return lines_->Lines();
+    }
+    float LineX(const platform::TextLine& line) const override {
+        return lines_->LineX(line);
+    }
+    uint32_t LineCount() const override { return lines_->LineCount(); }
+    float LineHeightAt(uint32_t lineIndex) const override {
+        return lines_->LineHeightAt(lineIndex);
+    }
+    bool LineTextRange(uint32_t lineIndex, float layoutWidth,
+                       uint32_t* outStart, uint32_t* outEnd) const override {
+        return lines_->LineTextRange(lineIndex, layoutWidth, outStart, outEnd);
+    }
+    platform::TextHit HitTestPoint(float x, float y) const override {
+        return lines_->HitTestPoint(x, y);
+    }
+    platform::TextHit CaretAtOffset(uint32_t textPosition) const override {
+        platform::TextHit hit = lines_->CaretAtOffset(textPosition);
+        if (native_) {
+            const platform::TextHit exact = native_->CaretAtOffset(textPosition);
+            if (exact.inside) {
+                hit.x = exact.x;
+                hit.trailing = exact.trailing;
+            }
+        }
+        return hit;
+    }
+    uint32_t SnapCaretOffset(uint32_t textPosition) const override {
+        return lines_->SnapCaretOffset(textPosition);
+    }
+
+private:
+    platform::TextLayoutHandle lines_;
+    platform::TextLayoutHandle native_;
+};
+
 // The height of a region: the sum of its line boxes, or the empty height
 // when it draws no line at all (a cell keeps its row's height).
 inline float LinesHeight(const std::vector<platform::TextLine>& lines,
@@ -72,13 +124,9 @@ inline BlockLayout Record(const std::vector<platform::TextLine>& lines,
         } else if (align == ColumnAlign::Right) {
             textAlign = platform::TextAlign::Right;
         }
+        platform::TextLayoutHandle linesLayout =
+            platform::MakeLineLayout(lines, width, textAlign);
         if (engine) {
-            // The caret must answer from the same native layout the painter
-            // drew with. The portable layout spreads a run's advance evenly
-            // over its characters, which puts the caret inside a wide glyph
-            // (an m is the visible case) whenever the run mixes widths. The
-            // engine re-measures the same runs at the same width, so its
-            // per-character advances are the drawn ones.
             std::vector<platform::GlyphRun> runs;
             for (const platform::TextLine& line : lines) {
                 for (const platform::GlyphRun& run : line.runs) {
@@ -86,10 +134,14 @@ inline BlockLayout Record(const std::vector<platform::TextLine>& lines,
                 }
             }
             if (!runs.empty()) {
-                bl.layout = engine->BuildLayout(runs, width, textAlign);
+                if (platform::TextLayoutHandle native =
+                        engine->BuildLayout(runs, width, textAlign)) {
+                    linesLayout = std::make_shared<caret::CaretLayout>(
+                        std::move(linesLayout), std::move(native));
+                }
             }
         }
-        if (!bl.layout) bl.layout = platform::MakeLineLayout(lines, width, textAlign);
+        bl.layout = std::move(linesLayout);
 
         uint32_t vis = 0;
         for (const platform::TextLine& line : lines) {

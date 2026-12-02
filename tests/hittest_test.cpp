@@ -621,4 +621,14 @@ TEST(HitTest, CaretRecordAnswersFromTheEnginesNativeLayout) {
     // Offset 1 is the gap between m and i. The native layout answers 100;
     // the portable even split would answer 8 and put the caret in the m.
     EXPECT_EQ(block.layout->CaretAtOffset(1).x, 100.0f);
+
+    // The line box still comes from the record's own lines, which is what
+    // the painter and the table rows measured. Only the advance is native.
+    const BlockLayout portable = caret::Record(
+        lines, 0.0f, 0.0f, 200.0f, 20.0f, 0, 2, 0, 2, false,
+        ColumnAlign::Default, 0.0f, 0, 0.0f, visToSrc, visToSrcEnd, nullptr);
+    EXPECT_EQ(block.layout->CaretAtOffset(1).y,
+              portable.layout->CaretAtOffset(1).y);
+    EXPECT_EQ(block.layout->CaretAtOffset(1).height,
+              portable.layout->CaretAtOffset(1).height);
 }
