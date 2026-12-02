@@ -82,6 +82,11 @@ public:
     void SetSelectedVisibleRow(int row);
     void MoveSelection(int delta);
     bool SelectionHasChildren() const;
+    // Whether the heading at this index owns a subtree, read from the tree
+    // itself and not from the rows on screen: a collapsed heading's
+    // children are not visible, and asking the visible rows made a folded
+    // heading answer "no children", which hid its own disclosure mark.
+    bool HasChildren(int item) const;
     void SetSelectionCollapsed(bool collapsed);
     // Enter on the selection: asks the owner to jump there.
     void ActivateSelection();

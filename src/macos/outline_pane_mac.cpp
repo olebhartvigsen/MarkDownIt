@@ -212,13 +212,23 @@ void OutlinePane::MoveSelection(int delta) {
     SetSelectedVisibleRow((start < 0 ? 0 : start) + delta);
 }
 
+bool OutlinePane::HasChildren(int item) const {
+    if (item < 0 || item >= static_cast<int>(items_.size())) return false;
+    const int level = items_[static_cast<size_t>(item)].level;
+    for (size_t i = static_cast<size_t>(item) + 1; i < items_.size(); ++i) {
+        // A heading at the same or a shallower level ends this subtree; a
+        // deeper one before it is a child.
+        if (items_[i].level <= level) return false;
+        return true;
+    }
+    return false;
+}
+
 bool OutlinePane::SelectionHasChildren() const {
     if (selectedVisibleRow_ < 0 ||
-        selectedVisibleRow_ + 1 >= static_cast<int>(visible_.size()))
+        selectedVisibleRow_ >= static_cast<int>(visible_.size()))
         return false;
-    const int item = visible_[selectedVisibleRow_];
-    const int next = visible_[selectedVisibleRow_ + 1];
-    return items_[next].level > items_[item].level;
+    return HasChildren(visible_[static_cast<size_t>(selectedVisibleRow_)]);
 }
 
 void OutlinePane::SetSelectionCollapsed(bool collapsed) {
@@ -410,10 +420,10 @@ void OutlinePane::Draw(RenderTarget* target, float width, float height) {
 
         // The triangle, when the heading has a subtree. A heading
         // without a child has no triangle, so the text of the heading
-        // starts at the same place either way.
-        const bool hasChildren =
-            (row + 1) < visible_.size() &&
-            items_[visible_[row + 1]].level > heading.level;
+        // starts at the same place either way. The question goes to the
+        // tree, not to the rows on screen: a folded heading draws no
+        // child rows, and reading them hid the mark that would open it.
+        const bool hasChildren = HasChildren(item);
         if (hasChildren) {
             // A disclosure mark in the arrow zone, pointing right
             // while the subtree is folded and down while it is open.
