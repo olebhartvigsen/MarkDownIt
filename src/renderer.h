@@ -105,6 +105,13 @@ public:
         standaloneSvg_ = v;
         frame_.SetStandaloneSvg(v);
     }
+
+    // The caret bar the frame paints above the page. The Windows shell asks
+    // for it: its page is a Direct2D surface, which a system caret blitted
+    // into the window DC cannot show on.
+    void SetCaretRect(bool visible, float x, float y, float height) {
+        frame_.SetCaretRect(visible, x, y, height);
+    }
     bool StandaloneSvg() const { return standaloneSvg_; }
 
     void SetLayoutCache(LayoutCache* cache) { cache_ = cache; }

@@ -355,6 +355,14 @@ private:
     Selection&    sel_;
     bool         caret_visible_ = false;
     int          caret_height_ = 0;   // current caret height in px (for resize on font change)
+    // The caret is drawn by the shared frame, not by the system: the page is
+    // a Direct2D surface, and a system caret blitted into the window DC is
+    // covered by the next Present. These hold its document rect and its
+    // blink phase.
+    bool         caret_paint_on_ = true;
+    float        caret_doc_x_ = 0.0f;
+    float        caret_doc_y_ = 0.0f;
+    float        caret_doc_h_ = 0.0f;
     bool         editing_ = false;
     bool         source_view_ = false;  // raw markdown source view
     // Marker annotations: the in-memory set plus the ranges handed to the
@@ -521,6 +529,12 @@ private:
     // it. Runs whenever focus or edit mode turns the caret on; the
     // caller guards on mode and the current caret state.
     bool EnsureCaretVisible();
+    // The frame-painted caret: it takes the document rect from the shared
+    // cache and has the shared renderer draw the bar, blinking on the
+    // system's own interval.
+    void ShowPaintedCaret(float x, float y, float height);
+    void HidePaintedCaret();
+    void BlinkPaintedCaret();
     // Scroll the viewport so the caret stays visible after keyboard
     // navigation. Direct jump (no spring animation).
     void ScrollCaretIntoView(float caretY, float caretH);

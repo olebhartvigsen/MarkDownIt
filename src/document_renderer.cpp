@@ -1400,6 +1400,20 @@ void DocumentRenderer::Render(const Document& doc, float scrollOffset,
     if (scrollOffsetX != 0.0f) {
         for (SvgLinkArea& area : svgLinkAreas_) area.x -= scrollOffsetX;
     }
+
+    // The caret, last, above the page: Windows paints the document into a
+    // Direct2D surface, and a system caret blitted into the window DC is
+    // covered by the next Present. Painting the bar in the frame is what
+    // makes it visible there, and it is the same bar the mac view draws
+    // from the same rect. Only a view that asks for it gets it.
+    if (hasCaret_ && caretHeight_ > 0.0f) {
+        Rect bar;
+        bar.x = caretX_ - scrollOffsetX;
+        bar.y = caretY_ - scrollOffset;
+        bar.width = 1.5f;
+        bar.height = caretHeight_;
+        target_->FillRect(bar, layout::ToColor(palette_.caretInk));
+    }
 }
 
 void DocumentRenderer::PaintWashesInRegion(
@@ -1468,6 +1482,14 @@ void DocumentRenderer::SetSelection(uint32_t from, uint32_t to, Color colour) {
     selFrom_ = from;
     selTo_ = to;
     selColour_ = colour;
+}
+
+void DocumentRenderer::SetCaretRect(bool visible, float x, float y,
+                                    float height) {
+    hasCaret_ = visible;
+    caretX_ = x;
+    caretY_ = y;
+    caretHeight_ = height;
 }
 
 void DocumentRenderer::PaintBlockHighlights(const LaidOutBlock& block,

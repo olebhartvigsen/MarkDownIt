@@ -299,6 +299,13 @@ public:
     // painted over anything drawn before the frame.
     void SetSelection(uint32_t from, uint32_t to, Color colour);
 
+    // The text caret, in document points: its document position (before the
+    // frame's scroll translation) and its height. The frame paints it above
+    // everything it drew, which is what makes it visible over the Direct2D
+    // surface Windows paints the page into. A view that draws the caret
+    // itself leaves this off.
+    void SetCaretRect(bool visible, float x, float y, float height);
+
     // The column whose filter button holds this document point, from the
     // buttons of the layout the last render built.
     bool TableFilterAt(float docX, float docY, size_t* column) const {
@@ -706,6 +713,13 @@ private:
     uint32_t selFrom_ = 0;
     uint32_t selTo_ = 0;
     Color selColour_ = {};
+
+    // The caret the frame paints last, in document points. Off by default:
+    // a port that draws its own caret never turns it on.
+    bool hasCaret_ = false;
+    float caretX_ = 0.0f;
+    float caretY_ = 0.0f;
+    float caretHeight_ = 0.0f;
 
     // The blocks of the laid out document, which the content view uses
     // for hit testing, and the display list they were laid out into,

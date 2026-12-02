@@ -109,27 +109,6 @@ void ApplyPreferredAppMode(theme::ThemeMode mode) {
     if (loaded_here) FreeLibrary(ux);
 }
 
-// A caret that inverts what is under it.
-//
-// CreateCaret with a null bitmap draws in the system's caret colour,
-// which is dark and disappears on the dark page. A monochrome caret
-// whose bits are all one inverts the pixels beneath it, so the same
-// caret is visible on white paper and on the dark one, with no colour
-// table and no per-appearance bookkeeping.
-bool CreateInvertingCaret(HWND hwnd, int width, int height) {
-    if (!hwnd || width <= 0 || height <= 0) return false;
-    if (GetFocus() != hwnd) return false;
-    const int stride = ((width + 15) / 16) * 2;
-    std::vector<BYTE> bits(static_cast<size_t>(stride) *
-                               static_cast<size_t>(height),
-                           0xFF);
-    HBITMAP bitmap = CreateBitmap(width, height, 1, 1, bits.data());
-    if (!bitmap) return false;
-    const BOOL created = CreateCaret(hwnd, bitmap, width, height);
-    DeleteObject(bitmap);
-    return created != FALSE;
-}
-
 }  // namespace
 #include <commdlg.h>
 #include <commctrl.h>
@@ -1607,19 +1586,6 @@ void AppWindow::ScrollCaretIntoView(float caretY, float caretH) {
     }
 }
 
-// The caret width the user chose in Windows, in the same physical
-// pixels CreateCaret expects here. The system exposes it through
-// SPI_GETCARETWIDTH; fall back to the two-pixel bar the app used
-// before when the query is unavailable.
-static int SystemCaretWidthPixels() {
-    DWORD width = 0;
-    if (SystemParametersInfoW(SPI_GETCARETWIDTH, 0, &width, 0) &&
-        width > 0) {
-        return static_cast<int>(width);
-    }
-    return 2;
-}
-
 void AppWindow::UpdateCaretPosition() {
     if (!has_focus_ || !hwnd_content_) return;
     // Outline active-heading follow (one-way; the pane never pushes
@@ -1636,7 +1602,7 @@ void AppWindow::UpdateCaretPosition() {
     // Hide the caret when text is selected; only show it when the
     // selection is collapsed to a single point (no active selection).
     if (!sel_.Empty()) {
-        if (caret_visible_) { HideCaret(hwnd_content_); caret_visible_ = false; }
+        HidePaintedCaret();
         // Still scroll to follow the moving (active) end of a
         // shift-extended selection; but only when the offset actually
         // changed since the last follow, so wheel scrolling is never
@@ -1660,31 +1626,13 @@ void AppWindow::UpdateCaretPosition() {
             last_scroll_offset_ = sel_.active.offset;
             ScrollCaretIntoView(y, h);
         }
-        // Convert DIPs to physical pixels for the caret.
-        float dpix = static_cast<float>(dpi_) / 96.0f;
-        int cx = static_cast<int>((x - scrollX_) * dpix);
-        int cy = static_cast<int>((y - scrollY_) * dpix);
-        // Recreate the caret if its height changed (e.g. cursor moved
-        // from body text to a heading or vice versa).
-        int newH = static_cast<int>(h * dpix);
-        if (newH < 1) newH = 1;
-        if (!qa_active_ && caret_height_ != newH) {
-            DestroyCaret();
-            caret_visible_ = false; // caret destroyed; must re-show
-            if (!CreateInvertingCaret(hwnd_content_, SystemCaretWidthPixels(), newH))
-                return;
-            caret_height_ = newH;
-        }
-        SetCaretPos(cx, cy);
-        if (!qa_active_ && !caret_visible_) {
-            const BOOL shown = ShowCaret(hwnd_content_);
-            caret_visible_ = shown != FALSE;
-        }
+        if (qa_active_) return;
+        ShowPaintedCaret(x, y, h);
     } else {
         // OffsetToCaretRect failed (offset not in any block or block has
         // no layout). Hide the caret so it doesn't appear at a stale
         // position from a previous click.
-        if (caret_visible_) { HideCaret(hwnd_content_); caret_visible_ = false; }
+        HidePaintedCaret();
     }
 }
 
@@ -2602,7 +2550,7 @@ bool AppWindow::EnsureCaretVisible() {
     // frame must not depend on the blink phase, the rule the mac walk
     // follows when it parks the caret off.
     if (qa_active_) return false;
-    if (!has_focus_ || !hwnd_content_) return false;
+    if (!has_focus_ || !hwnd_content_ || !editing_) return false;
     // While a selection is shown, the caret is the selection's active
     // end, not a separate blinking line (cursor-blinking guide), so
     // focus changes never turn one on over a selection.
@@ -2611,22 +2559,48 @@ bool AppWindow::EnsureCaretVisible() {
     const bool haveRect =
         layout_cache_.OffsetToCaretRect(sel_.active.offset, &x, &y, &h);
     if (!haveRect) h = 16.0f;  // fallback height, top of the viewport
-    const float dpix = static_cast<float>(dpi_) / 96.0f;
-    int height = static_cast<int>(h * dpix);
-    if (height < 1) height = 1;
-    // Create/set the native caret only after focus has been restored.
-    if (!CreateInvertingCaret(hwnd_content_, SystemCaretWidthPixels(), height))
-        return false;
-    caret_height_ = height;
-    if (haveRect) {
-        SetCaretPos(static_cast<int>((x - scrollX_) * dpix),
-                    static_cast<int>((y - scrollY_) * dpix));
-    } else {
-        SetCaretPos(0, 0);  // defined origin until the layout exists
-    }
-    const BOOL shown = ShowCaret(hwnd_content_);
-    caret_visible_ = shown != FALSE;
+    ShowPaintedCaret(x, y, h);
     return caret_visible_;
+}
+
+// The caret is painted into the page by the shared frame. Windows writes
+// the document into a Direct2D surface, and the system caret is blitted
+// into the window DC, where the next Present covers it: that is why no
+// caret ever showed in edit mode. The rect comes from the shared cache,
+// so the bar sits where the text was measured, on both ports.
+void AppWindow::ShowPaintedCaret(float x, float y, float height) {
+    if (!hwnd_content_ || qa_active_) return;
+    caret_doc_x_ = x;
+    caret_doc_y_ = y;
+    caret_doc_h_ = height;
+    caret_height_ = static_cast<int>(height * static_cast<float>(dpi_) / 96.0f);
+    caret_visible_ = true;
+    caret_paint_on_ = true;
+    renderer_.SetCaretRect(true, caret_doc_x_, caret_doc_y_, caret_doc_h_);
+    UINT blink = GetCaretBlinkTime();
+    if (blink == 0 || blink == (UINT)-1) blink = 530;
+    SetTimer(hwnd_content_, 8, blink, nullptr);
+    InvalidateRect(hwnd_content_, nullptr, FALSE);
+}
+
+void AppWindow::HidePaintedCaret() {
+    const bool was = caret_visible_ || caret_paint_on_;
+    caret_visible_ = false;
+    caret_paint_on_ = true;
+    caret_height_ = 0;
+    if (hwnd_content_) {
+        KillTimer(hwnd_content_, 8);
+        renderer_.SetCaretRect(false, 0.0f, 0.0f, 0.0f);
+        if (was) InvalidateRect(hwnd_content_, nullptr, FALSE);
+    }
+}
+
+void AppWindow::BlinkPaintedCaret() {
+    if (!caret_visible_ || !hwnd_content_) return;
+    caret_paint_on_ = !caret_paint_on_;
+    renderer_.SetCaretRect(caret_paint_on_, caret_doc_x_, caret_doc_y_,
+                           caret_doc_h_);
+    InvalidateRect(hwnd_content_, nullptr, FALSE);
 }
 
 void AppWindow::OnSetFocus(HWND hwnd) {
@@ -2640,14 +2614,10 @@ void AppWindow::OnSetFocus(HWND hwnd) {
 void AppWindow::OnKillFocus(HWND hwnd) {
     OnImeEndComposition();
     has_focus_ = false;
-    // The caret disappears with focus (cursor-blinking guide). The
-    // flags reset with it: a later re-focus must recreate the caret
-    // through EnsureCaretVisible instead of trusting stale state, and
-    // UpdateCaretPosition must not skip recreation because an old
-    // height still matches.
-    DestroyCaret();
-    caret_visible_ = false;
-    caret_height_ = 0;
+    // The caret disappears with focus (cursor-blinking guide). The flags
+    // reset with it, so a later re-focus re-establishes the painted caret
+    // instead of trusting stale state.
+    HidePaintedCaret();
 }
 
 void AppWindow::OnImeComposition(LPARAM lp) {
@@ -4068,10 +4038,7 @@ void AppWindow::StartQAWalk(const std::string& states) {
     qa_active_ = true;
     // Any caret already up comes down: the pictures carry no caret,
     // the rule the mac walk follows too.
-    if (caret_visible_) {
-        HideCaret(hwnd_content_);
-        caret_visible_ = false;
-    }
+    HidePaintedCaret();
 
     char logPath[2048] = {};
     if (GetEnvironmentVariableA("MARKDOWNIT_QA_LOG", logPath,
@@ -4762,10 +4729,7 @@ void AppWindow::QAAdvance() {
 
     // A blinking caret is a coin toss in a still picture; park it so
     // every capture is in the same phase on both platforms.
-    if (caret_visible_ && hwnd_content_) {
-        HideCaret(hwnd_content_);
-        caret_visible_ = false;
-    }
+    HidePaintedCaret();
 
     // The document rectangle in screen pixels with a top-left origin:
     // the capture script crops the picture to the part the two
@@ -5144,9 +5108,7 @@ void AppWindow::SetEdit(bool on) {
     // open across the toggle greys the two buttons out (guide 4).
     find_bar_.SetReplaceEnabled(editing_);
     if (!on && caret_visible_) {
-        DestroyCaret();
-        caret_visible_ = false;
-        caret_height_ = 0;
+        HidePaintedCaret();
     }
     // The previous focus was the ribbon or find control. Return it here so
     // WM_SETFOCUS can synchronously establish has_focus_ before layout and
@@ -7519,6 +7481,9 @@ LRESULT AppWindow::ContentWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     UpdateCaretPosition();
                     if (has_focus_ && !caret_visible_) EnsureCaretVisible();
                 }
+            } else if (wp == 8) {
+                // The painted caret's blink phase (the system's interval).
+                BlinkPaintedCaret();
             } else if (wp == 4) {
                 OnScrollTick();
             } else if (wp == 2) {
