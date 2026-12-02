@@ -2108,9 +2108,23 @@ TEST(DocumentRenderer, WindowsSetEditCaretAndTypingGate) {
     const std::size_t ensureEnd = source.find("void AppWindow::OnSetFocus", ensureBegin);
     const std::string ensureBody = source.substr(ensureBegin, ensureEnd - ensureBegin);
     EXPECT_TRUE(ensureBody.find("layout_cache_.OffsetToCaretRect") != std::string::npos);
-    EXPECT_TRUE(ensureBody.find("CreateInvertingCaret(") != std::string::npos);
-    EXPECT_TRUE(ensureBody.find("SetCaretPos(") != std::string::npos);
-    EXPECT_TRUE(ensureBody.find("ShowCaret(hwnd_content_)") != std::string::npos);
+    // The caret is painted into the page, not created as a system caret: the
+    // page is a Direct2D surface, and the DC caret never showed on it.
+    EXPECT_TRUE(ensureBody.find("ShowPaintedCaret(") != std::string::npos);
+    EXPECT_TRUE(ensureBody.find("CreateCaret") == std::string::npos);
+    EXPECT_TRUE(ensureBody.find("ShowCaret(") == std::string::npos);
+
+    const std::size_t showBegin = source.find("void AppWindow::ShowPaintedCaret");
+    ASSERT_TRUE(showBegin != std::string::npos);
+    const std::size_t showEnd = source.find("void AppWindow::HidePaintedCaret", showBegin);
+    const std::string showBody = source.substr(showBegin, showEnd - showBegin);
+    // The rect goes to the shared frame, which paints the bar above the page.
+    EXPECT_TRUE(showBody.find("renderer_.SetCaretRect(true") != std::string::npos);
+    // ... and it blinks on the system's own interval.
+    EXPECT_TRUE(showBody.find("GetCaretBlinkTime()") != std::string::npos);
+    EXPECT_TRUE(showBody.find("SetTimer(hwnd_content_, 8") != std::string::npos);
+    EXPECT_TRUE(source.find("void AppWindow::BlinkPaintedCaret") != std::string::npos);
+    EXPECT_TRUE(source.find("case WM_TIMER:") != std::string::npos);
 
     const std::size_t timerCase = source.find("else if (wp == 7)");
     ASSERT_TRUE(timerCase != std::string::npos);
