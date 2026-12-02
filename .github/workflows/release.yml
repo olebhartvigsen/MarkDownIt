@@ -70,6 +70,9 @@ jobs:
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
 
+      - name: Install the static-gate dependencies
+        run: python3 -m pip install --disable-pip-version-check pillow
+
       - name: Run the gates
         run: bash tools/check_alignment.sh
 
