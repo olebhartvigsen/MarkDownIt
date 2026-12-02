@@ -619,3 +619,47 @@ TEST(Navigation, DocumentEdgeKeysLandOnTheFirstAndLastDrawnLine) {
                   bottom);
     }
 }
+
+// A bare blank line is the strip between a heading and the list under it.
+// The caret may sit in it, but the arrow keys may not walk to it: the strip
+// draws nothing, so a caret there stands on the heading's own rule.
+TEST(Navigation, VerticalMoveSkipsABareBlankLine) {
+    fake::FakeTextEngine engine;
+    engine.BeginLayout();
+    LayoutCache lc;
+    lc.Add(LaidBlockFor(engine, "one two", 0.0f, 0.0f, 80.0f, 0));
+
+    std::vector<platform::GlyphRun> runs;
+    platform::GlyphRun run;
+    run.text = " ";
+    run.font.size = 20.0f;
+    runs.push_back(run);
+    std::vector<platform::TextLine> lines =
+        engine.MeasureWrapped(runs, 80.0f, 0.0f);
+    for (platform::TextLine& line : lines) {
+        line.height = 4.0f;  // the bare strip
+    }
+    BlockLayout strip;
+    strip.layout = platform::MakeLineLayout(std::move(lines), 80.0f,
+                                            platform::TextAlign::Left);
+    strip.x = 0.0f;
+    strip.y = 30.0f;
+    strip.width = 80.0f;
+    strip.height = 4.0f;
+    strip.srcOffset = 10;
+    strip.srcLength = 1;
+    strip.u16ToSrc = {10};
+    strip.u16ToSrcEnd = {11};
+    lc.Add(strip);
+
+    lc.Add(LaidBlockFor(engine, "tail", 0.0f, 34.0f, 80.0f, 12));
+
+    float desiredX = 0.0f;
+    const uint32_t down = MoveVertical(lc, 3, 1, &desiredX, 0.0f, 30.0f);
+    EXPECT_EQ(down, 12u);  // the text below, never the bare strip
+
+    // Upwards is the same rule.
+    desiredX = 0.0f;
+    const uint32_t up = MoveVertical(lc, 12, -1, &desiredX, 0.0f, 30.0f);
+    EXPECT_EQ(up, 0u);
+}

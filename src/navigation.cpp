@@ -466,6 +466,13 @@ public:
                 uint32_t end = 0;
                 if (!bl.layout->LineTextRange(i, width, &start, &end)) break;
                 const float height = bl.layout->LineHeightAt(i);
+                // A bare blank line — the strip between a heading and the
+                // list under it — is kept for the caret but draws nothing.
+                // It is not a line the reader can walk to: the arrow keys
+                // stepped onto it and the caret stood on the heading's own
+                // rule. Its band is skipped; the top still advances so the
+                // lines below keep the y the painter gave them.
+                const bool bareStrip = height <= 4.5f;
                 VerticalLine line;
                 line.top = top;
                 line.height = height;
@@ -487,7 +494,7 @@ public:
                     const char before = (*lc_.SourceText())[line.srcStart - 1];
                     line.startsAfterBreak = before == '\n' || before == '\r';
                 }
-                out.push_back(line);
+                if (!bareStrip) out.push_back(line);
                 top += height;
             }
         }
