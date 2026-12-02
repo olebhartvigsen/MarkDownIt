@@ -2,8 +2,21 @@
 
 #include <string>
 #include <unordered_set>
+#include <vector>
 
 namespace svg {
+
+struct SvgHitRect {
+    std::string id;
+    float x = 0.0f;
+    float y = 0.0f;
+    float width = 0.0f;
+    float height = 0.0f;
+};
+
+struct SvgHit {
+    std::string id;
+};
 
 enum class SvgMode {
     View,
@@ -31,6 +44,11 @@ public:
     void SetActive(const std::string& id);
     void SetFocused(const std::string& id);
 
+    void AddHitRect(const std::string& id, float x, float y,
+                    float width, float height);
+    void ClearHitRects();
+    bool HitTest(float u, float v, SvgHit* hit) const;
+
 private:
     SvgMode mode_ = SvgMode::View;
     std::unordered_set<std::string> hiddenIds_;
@@ -38,6 +56,7 @@ private:
     std::string hoveredId_;
     std::string activeId_;
     std::string focusedId_;
+    std::vector<SvgHitRect> hitRects_;
 };
 
 }  // namespace svg

@@ -212,6 +212,20 @@ TEST(SvgInteraction, ToggleHiddenStateChangesOnEachClick) {
     EXPECT_TRUE(interaction.IsVisible("details"));
 }
 
+TEST(SvgInteraction, RectHitTestReturnsTopmostId) {
+    svg::SvgInteraction interaction;
+    interaction.AddHitRect("back", 0.0f, 0.0f, 100.0f, 100.0f);
+    interaction.AddHitRect("front", 20.0f, 20.0f, 40.0f, 40.0f);
+
+    svg::SvgHit hit;
+    EXPECT_TRUE(interaction.HitTest(30.0f, 30.0f, &hit));
+    EXPECT_TRUE(hit.id == "front");
+    EXPECT_FALSE(interaction.HitTest(150.0f, 150.0f, &hit));
+
+    interaction.SetMode(svg::SvgMode::Edit);
+    EXPECT_FALSE(interaction.HitTest(30.0f, 30.0f, &hit));
+}
+
 TEST(SvgSmil, ClickBeginsAndEndsSet) {
     svg::SvgSmilTimeline timeline;
     ASSERT_TRUE(timeline.Parse(
@@ -237,6 +251,11 @@ TEST(SvgSmil, EditModeStopsSetEffects) {
     interaction.SetMode(svg::SvgMode::Edit);
     timeline.OnClick("a", interaction);
     EXPECT_TRUE(interaction.IsVisible("b"));
+}
+TEST(SvgTree, LinkHrefIsNavigationNotAnExternalResource) {
+    svg::SvgTree tree;
+    ASSERT_TRUE(tree.Parse("<svg><a href='https://example.com/docs'><rect width='10' height='10'/></a></svg>"));
+    EXPECT_EQ(tree.ExternalResources().size(), 0u);
 }
 TEST(SvgTree, ListsExternalResourceReferences) {
     svg::SvgTree tree;

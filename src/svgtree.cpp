@@ -159,7 +159,7 @@ std::vector<std::string> SvgTree::ExternalResources() const {
 
     for (const SvgElement& element : elements_) {
         const std::string& href = element.Attribute("href");
-        if (!href.empty()) add(href);
+        if (!href.empty() && element.tag != "a") add(href);
         const std::string& xlink = element.Attribute("xlink:href");
         if (!xlink.empty()) add(xlink);
 
