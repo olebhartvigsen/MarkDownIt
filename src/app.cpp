@@ -1662,7 +1662,7 @@ void AppWindow::UpdateCaretPosition() {
         }
         // Convert DIPs to physical pixels for the caret.
         float dpix = static_cast<float>(dpi_) / 96.0f;
-        int cx = static_cast<int>(x * dpix);
+        int cx = static_cast<int>((x - scrollX_) * dpix);
         int cy = static_cast<int>((y - scrollY_) * dpix);
         // Recreate the caret if its height changed (e.g. cursor moved
         // from body text to a heading or vice versa).
@@ -2619,7 +2619,7 @@ bool AppWindow::EnsureCaretVisible() {
         return false;
     caret_height_ = height;
     if (haveRect) {
-        SetCaretPos(static_cast<int>(x * dpix),
+        SetCaretPos(static_cast<int>((x - scrollX_) * dpix),
                     static_cast<int>((y - scrollY_) * dpix));
     } else {
         SetCaretPos(0, 0);  // defined origin until the layout exists
@@ -5187,6 +5187,10 @@ void AppWindow::SetEdit(bool on) {
         if (hwnd_content_) SetFocus(hwnd_content_);
         ForceRepaintNow();
         EnsureCaretVisible();
+        // Force the same caret position after Ensure: WM_PAINT may still be
+        // rebuilding the record, and a click that wins Edit Mode must not
+        // leave the system caret in create-but-not-positioned state.
+        UpdateCaretPosition();
         // Ribbon property callbacks can finish after the execute verb and
         // steal focus back or drop the first frame. Arm a short content
         // window retry: it restores focus and the native caret after the

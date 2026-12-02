@@ -2098,6 +2098,9 @@ TEST(DocumentRenderer, WindowsSetEditCaretAndTypingGate) {
     ASSERT_TRUE(ensure != std::string::npos);
     EXPECT_TRUE(setFocus < paint);
     EXPECT_TRUE(paint < ensure);
+    const std::size_t update = setEdit.find("UpdateCaretPosition();", ensure);
+    EXPECT_TRUE(update != std::string::npos);
+    EXPECT_TRUE(update > ensure);
     EXPECT_TRUE(setEdit.find("SetTimer(hwnd_content_, 7") != std::string::npos);
 
     const std::size_t ensureBegin = source.find("bool AppWindow::EnsureCaretVisible()");
