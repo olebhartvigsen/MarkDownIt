@@ -5187,14 +5187,8 @@ void AppWindow::SetEdit(bool on) {
         if (hwnd_content_) SetFocus(hwnd_content_);
         ForceRepaintNow();
         EnsureCaretVisible();
-        // Force the same caret position after Ensure: WM_PAINT may still be
-        // rebuilding the record, and a click that wins Edit Mode must not
-        // leave the system caret in create-but-not-positioned state.
         UpdateCaretPosition();
-        // Ribbon property callbacks can finish after the execute verb and
-        // steal focus back or drop the first frame. Arm a short content
-        // window retry: it restores focus and the native caret after the
-        // framework has closed the Edit toggle's callback path.
+        // Ribbon callbacks can finish after the Execute verb. Retry once.
         if (hwnd_content_) SetTimer(hwnd_content_, 7, 50, nullptr);
     } else if (hwnd_content_) {
         KillTimer(hwnd_content_, 7);
