@@ -1798,7 +1798,8 @@ void DocumentRenderer::AppendCaretRecords(const LaidOutBlock& block) {
                     cell.srcCellEnd > cell.srcCellStart
                         ? cell.srcCellEnd - cell.srcCellStart : 0,
                     cell.srcCellStart, cell.srcCellEnd, true, cell.align, cellX,
-                    block.nodeIndex, 0.0f, cell.visToSrc, cell.visToSrcEnd));
+                    block.nodeIndex, 0.0f, cell.visToSrc, cell.visToSrcEnd,
+                    engine_));
             }
             rowTop += rowH;
         }
@@ -1813,7 +1814,7 @@ void DocumentRenderer::AppendCaretRecords(const LaidOutBlock& block) {
         caret::LinesHeight(block.lines, 0.0f),
         start, end > start ? end - start : 0, start, end, false,
         ColumnAlign::Default, block.x, block.nodeIndex, 0.0f, block.visToSrc,
-        block.visToSrcEnd));
+        block.visToSrcEnd, engine_));
 }
 
 uint32_t DocumentRenderer::HitTestPoint(float x, float y) const {

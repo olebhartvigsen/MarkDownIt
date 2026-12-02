@@ -1,6 +1,7 @@
 #include "gtest_lite.h"
 #include "fake_text_engine.h"
 #include "layoutcache.h"
+#include "caretrecords.h"
 #include "navigation.h"
 #include "parser.h"
 #include "editcontroller.h"
@@ -551,4 +552,73 @@ TEST(ListItemContentStart, SkipsTheMarkerAndKeepsInlineSyntax) {
     node.ordered = false;
     node.contentOffset = 4;
     EXPECT_EQ(ListItemContentStart(node, nested), 4u);
+}
+
+// The caret answers from the layout the painter drew with. A caret record
+// rebuilt from the seam's portable lines spreads a run's advance evenly over
+// its characters, so in a word that mixes narrow and wide glyphs ("mi", "ok")
+// it lands inside a glyph instead of in the gap before it. The engine that
+// measured the block owns the real advances, so the record must ask it for
+// the layout rather than reconstruct one.
+namespace {
+
+class FixedCaretLayout final : public platform::TextLayout {
+public:
+    float Width() const override { return 200.0f; }
+    float Height() const override { return 20.0f; }
+    platform::TextHit CaretAtOffset(uint32_t pos) const override {
+        platform::TextHit hit;
+        hit.textPosition = pos;
+        // A deliberately non-uniform answer: 100 points per position, which
+        // no even split of "mi" at 8 points per glyph can produce.
+        hit.x = static_cast<float>(pos) * 100.0f;
+        hit.height = 20.0f;
+        hit.inside = true;
+        return hit;
+    }
+};
+
+class FixedCaretEngine final : public platform::TextEngine {
+public:
+    std::vector<platform::TextLine> MeasureWrapped(
+        const std::vector<platform::GlyphRun>&, float, float) override {
+        return {};
+    }
+    uint32_t HitTestOffset(const platform::TextLine&, float, bool*) const override {
+        return 0;
+    }
+    platform::Rect OffsetToRect(const platform::TextLine&, uint32_t) const override {
+        return platform::Rect{};
+    }
+    float LineHeight(const platform::FontSpec&) const override { return 20.0f; }
+    platform::TextLayoutHandle BuildLayout(
+        const std::vector<platform::GlyphRun>&, float,
+        platform::TextAlign) override {
+        return std::make_shared<FixedCaretLayout>();
+    }
+};
+
+}  // namespace
+
+TEST(HitTest, CaretRecordAnswersFromTheEnginesNativeLayout) {
+    fake::FakeTextEngine measurer;
+    std::vector<platform::GlyphRun> runs;
+    platform::GlyphRun run;
+    run.text = "mi";
+    run.font.size = 14.0f;
+    runs.push_back(run);
+    const std::vector<platform::TextLine> lines =
+        measurer.MeasureWrapped(runs, 200.0f, 0.0f);
+
+    FixedCaretEngine engine;
+    const std::vector<uint32_t> visToSrc = {0, 1, 2};
+    const std::vector<uint32_t> visToSrcEnd = {1, 2, 3};
+    const BlockLayout block = caret::Record(
+        lines, 0.0f, 0.0f, 200.0f, 20.0f, 0, 2, 0, 2, false,
+        ColumnAlign::Default, 0.0f, 0, 0.0f, visToSrc, visToSrcEnd, &engine);
+
+    ASSERT_TRUE(block.layout != nullptr);
+    // Offset 1 is the gap between m and i. The native layout answers 100;
+    // the portable even split would answer 8 and put the caret in the m.
+    EXPECT_EQ(block.layout->CaretAtOffset(1).x, 100.0f);
 }

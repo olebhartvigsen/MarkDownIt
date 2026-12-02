@@ -48,7 +48,8 @@ inline BlockLayout Record(const std::vector<platform::TextLine>& lines,
                           bool isTableCell, ColumnAlign align, float trackX,
                           size_t nodeIndex, float fontHeight,
                           const std::vector<uint32_t>& visToSrc,
-                          const std::vector<uint32_t>& visToSrcEnd) {
+                          const std::vector<uint32_t>& visToSrcEnd,
+                          platform::TextEngine* engine = nullptr) {
     BlockLayout bl;
     bl.x = x;
     bl.y = y;
@@ -71,7 +72,24 @@ inline BlockLayout Record(const std::vector<platform::TextLine>& lines,
         } else if (align == ColumnAlign::Right) {
             textAlign = platform::TextAlign::Right;
         }
-        bl.layout = platform::MakeLineLayout(lines, width, textAlign);
+        if (engine) {
+            // The caret must answer from the same native layout the painter
+            // drew with. The portable layout spreads a run's advance evenly
+            // over its characters, which puts the caret inside a wide glyph
+            // (an m is the visible case) whenever the run mixes widths. The
+            // engine re-measures the same runs at the same width, so its
+            // per-character advances are the drawn ones.
+            std::vector<platform::GlyphRun> runs;
+            for (const platform::TextLine& line : lines) {
+                for (const platform::GlyphRun& run : line.runs) {
+                    runs.push_back(run);
+                }
+            }
+            if (!runs.empty()) {
+                bl.layout = engine->BuildLayout(runs, width, textAlign);
+            }
+        }
+        if (!bl.layout) bl.layout = platform::MakeLineLayout(lines, width, textAlign);
 
         uint32_t vis = 0;
         for (const platform::TextLine& line : lines) {
