@@ -27,18 +27,21 @@
 
 namespace caret {
 
-// The caret's block: the seam's portable lines for everything the record
-// measured itself (line boxes, y, height, hits), and the engine's native
-// layout for the one question the portable lines cannot answer honestly —
-// where inside a run a character boundary sits. The portable answer spreads
-// a run's advance evenly over its characters, which on a proportional face
-// puts the caret inside a wide glyph (an m is the visible case). The native
-// answer carries the drawn advances.
+// The caret's block: the seam's portable lines for the record's own line
+// boxes, and the engine's own per line answer for the one question the
+// portable lines cannot answer honestly, where inside a run a character
+// boundary sits. The portable answer spreads a run's advance evenly over
+// its characters, which on a proportional face puts the caret inside a wide
+// glyph (an m is the visible case). The engine measured those very lines,
+// so its answer is the drawn advance and it never disagrees with the
+// wrapping the painter used.
 class CaretLayout final : public platform::TextLayout {
 public:
-    CaretLayout(platform::TextLayoutHandle lines,
-                platform::TextLayoutHandle native)
-        : lines_(std::move(lines)), native_(std::move(native)) {}
+    CaretLayout(platform::TextLayoutHandle lines, platform::TextEngine* engine,
+                std::vector<uint32_t> u16ToSrc)
+        : lines_(std::move(lines)),
+          engine_(engine),
+          u16ToSrc_(std::move(u16ToSrc)) {}
 
     float Width() const override { return lines_->Width(); }
     float Height() const override { return lines_->Height(); }
@@ -61,13 +64,51 @@ public:
     }
     platform::TextHit CaretAtOffset(uint32_t textPosition) const override {
         platform::TextHit hit = lines_->CaretAtOffset(textPosition);
-        if (native_) {
-            const platform::TextHit exact = native_->CaretAtOffset(textPosition);
-            if (exact.inside) {
-                hit.x = exact.x;
-                hit.trailing = exact.trailing;
+        const std::vector<platform::TextLine>* lines = lines_->Lines();
+        if (!engine_ || !lines || lines->empty() || u16ToSrc_.empty()) return hit;
+
+        // The line the position is on, from the same ranges the portable
+        // answer used, and the byte the position names inside it.
+        uint32_t lineIndex = 0;
+        uint32_t lineStart = 0;
+        uint32_t lineEnd = 0;
+        float layoutWidth = lines_->Width();
+        bool found = false;
+        for (uint32_t i = 0; i < lines->size(); ++i) {
+            uint32_t start = 0;
+            uint32_t end = 0;
+            if (!lines_->LineTextRange(i, layoutWidth, &start, &end)) continue;
+            lineIndex = i;
+            if (textPosition < end || i + 1 == lines->size()) {
+                lineStart = start;
+                lineEnd = end;
+                found = true;
+                break;
             }
         }
+        (void)lineEnd;
+        if (!found || lineStart >= u16ToSrc_.size()) return hit;
+
+        const uint32_t lineSrc = u16ToSrc_[lineStart];
+        // The line's own byte length: a caret at the end of the block or of
+        // a wrapped line sits past the last drawn character, and its byte is
+        // that length, not the start of the last character (which would step
+        // the caret back onto the glyph it just left).
+        uint32_t lineBytes = 0;
+        for (const platform::GlyphRun& run : (*lines)[lineIndex].runs) {
+            lineBytes += static_cast<uint32_t>(run.text.size());
+        }
+        uint32_t inLine = lineBytes;
+        if (textPosition < u16ToSrc_.size()) {
+            const uint32_t src = u16ToSrc_[textPosition];
+            inLine = src > lineSrc ? src - lineSrc : 0;
+            if (inLine > lineBytes) inLine = lineBytes;
+        }
+
+        const platform::Rect rect =
+            engine_->OffsetToRect((*lines)[lineIndex], inLine);
+        hit.x = lines_->LineX((*lines)[lineIndex]) + rect.x;
+        hit.trailing = false;
         return hit;
     }
     uint32_t SnapCaretOffset(uint32_t textPosition) const override {
@@ -76,7 +117,8 @@ public:
 
 private:
     platform::TextLayoutHandle lines_;
-    platform::TextLayoutHandle native_;
+    platform::TextEngine* engine_ = nullptr;
+    std::vector<uint32_t> u16ToSrc_;
 };
 
 // The height of a region: the sum of its line boxes, or the empty height
@@ -117,32 +159,16 @@ inline BlockLayout Record(const std::vector<platform::TextLine>& lines,
     bl.nodeIndex = nodeIndex;
     bl.fontHeight = fontHeight;
 
-    if (!lines.empty()) {
-        platform::TextAlign textAlign = platform::TextAlign::Left;
-        if (align == ColumnAlign::Center) {
-            textAlign = platform::TextAlign::Center;
-        } else if (align == ColumnAlign::Right) {
-            textAlign = platform::TextAlign::Right;
-        }
-        platform::TextLayoutHandle linesLayout =
-            platform::MakeLineLayout(lines, width, textAlign);
-        if (engine) {
-            std::vector<platform::GlyphRun> runs;
-            for (const platform::TextLine& line : lines) {
-                for (const platform::GlyphRun& run : line.runs) {
-                    runs.push_back(run);
-                }
-            }
-            if (!runs.empty()) {
-                if (platform::TextLayoutHandle native =
-                        engine->BuildLayout(runs, width, textAlign)) {
-                    linesLayout = std::make_shared<caret::CaretLayout>(
-                        std::move(linesLayout), std::move(native));
-                }
-            }
-        }
-        bl.layout = std::move(linesLayout);
+    platform::TextAlign textAlign = platform::TextAlign::Left;
+    if (align == ColumnAlign::Center) {
+        textAlign = platform::TextAlign::Center;
+    } else if (align == ColumnAlign::Right) {
+        textAlign = platform::TextAlign::Right;
+    }
+    platform::TextLayoutHandle linesLayout =
+        platform::MakeLineLayout(lines, width, textAlign);
 
+    if (!lines.empty()) {
         uint32_t vis = 0;
         for (const platform::TextLine& line : lines) {
             for (const platform::GlyphRun& run : line.runs) {
@@ -174,6 +200,17 @@ inline BlockLayout Record(const std::vector<platform::TextLine>& lines,
     if (bl.u16ToSrc.empty()) {
         bl.u16ToSrc.push_back(srcOffset);
         bl.u16ToSrcEnd.push_back(srcOffset);
+    }
+
+    // The caret answers its advances from the engine that measured these
+    // lines, so a boundary inside a run sits on the drawn glyph edge. The
+    // record's own map is handed over with it: it is the position space the
+    // seam speaks, not a second layout that could wrap differently.
+    if (engine) {
+        bl.layout = std::make_shared<CaretLayout>(
+            std::move(linesLayout), engine, bl.u16ToSrc);
+    } else {
+        bl.layout = std::move(linesLayout);
     }
     return bl;
 }
