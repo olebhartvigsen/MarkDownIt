@@ -5,6 +5,9 @@
 
 #include "gtest_lite.h"
 #include "svglink.h"
+#include "svgtree.h"
+#include "svginteraction.h"
+#include "svgsmil.h"
 
 #include <string>
 
@@ -137,6 +140,120 @@ TEST(SvgLinks, AreasPlaceTheBoxesWhereThePictureWasDrawn) {
     flat.scale = 0.0f;
     const std::vector<svg::LinkArea> onlyFlat = {flat};
     EXPECT_TRUE(svg::LinkInAreas(onlyFlat, 110.0f, 60.0f) == nullptr);
+}
+
+TEST(SvgTree, HrefWinsOverXlinkHrefAndIndexIsDocumentOrder) {
+    svg::SvgTree tree;
+    ASSERT_TRUE(tree.Parse(
+        "<svg><g id='first'><a href='https://modern' "
+        "xlink:href='https://legacy'><rect id='shape'/></a></g>"
+        "<a xlink:href='https://older'><circle/></a></svg>"));
+
+    const svg::SvgElement* modern = tree.FindId("first");
+    ASSERT_TRUE(modern != nullptr);
+    ASSERT_EQ(modern->children.size(), 1u);
+
+    const svg::SvgElement* anchor = tree.FindTag("a", 0);
+    ASSERT_TRUE(anchor != nullptr);
+    EXPECT_TRUE(anchor->Href() == "https://modern");
+    ASSERT_EQ(tree.Elements().size(), 6u);
+}
+
+TEST(SvgInteraction, ViewEditViewResetsVisibility) {
+    svg::SvgInteraction interaction;
+    interaction.SetMode(svg::SvgMode::View);
+    interaction.SetHidden("category-b");
+    interaction.SetTarget("category-a");
+    EXPECT_FALSE(interaction.IsVisible("category-b"));
+    EXPECT_TRUE(interaction.TargetId() == "category-a");
+
+    interaction.SetMode(svg::SvgMode::Edit);
+    EXPECT_TRUE(interaction.IsVisible("category-b"));
+    EXPECT_TRUE(interaction.TargetId().empty());
+
+    interaction.SetMode(svg::SvgMode::View);
+    EXPECT_TRUE(interaction.IsVisible("category-b"));
+}
+
+TEST(SvgInteraction, PointerAndFocusStateClearsInEditMode) {
+    svg::SvgInteraction interaction;
+    interaction.SetHovered("button-a");
+    interaction.SetActive("button-a");
+    interaction.SetFocused("button-a");
+    EXPECT_TRUE(interaction.HoveredId() == "button-a");
+    EXPECT_TRUE(interaction.ActiveId() == "button-a");
+    EXPECT_TRUE(interaction.FocusedId() == "button-a");
+
+    interaction.SetMode(svg::SvgMode::Edit);
+    EXPECT_TRUE(interaction.HoveredId().empty());
+    EXPECT_TRUE(interaction.ActiveId().empty());
+    EXPECT_TRUE(interaction.FocusedId().empty());
+}
+
+TEST(SvgInteraction, AllAndExclusiveVisibility) {
+    svg::SvgInteraction interaction;
+    interaction.SetHidden("b");
+    interaction.SetHidden("c");
+    EXPECT_FALSE(interaction.IsVisible("b"));
+    EXPECT_FALSE(interaction.IsVisible("c"));
+    EXPECT_TRUE(interaction.IsVisible("a"));
+
+    interaction.SetVisible("b");
+    interaction.SetVisible("c");
+    EXPECT_TRUE(interaction.IsVisible("b"));
+    EXPECT_TRUE(interaction.IsVisible("c"));
+}
+
+TEST(SvgInteraction, ToggleHiddenStateChangesOnEachClick) {
+    svg::SvgInteraction interaction;
+    interaction.Toggle("details");
+    EXPECT_FALSE(interaction.IsVisible("details"));
+    interaction.Toggle("details");
+    EXPECT_TRUE(interaction.IsVisible("details"));
+}
+
+TEST(SvgSmil, ClickBeginsAndEndsSet) {
+    svg::SvgSmilTimeline timeline;
+    ASSERT_TRUE(timeline.Parse(
+        "<svg><set href='#b' attributeName='visibility' to='hidden' "
+        "begin='a.click' end='all.click'/><set href='#c' "
+        "attributeName='display' to='none' begin='a.click' end='all.click;b.click'/>"
+        "</svg>"));
+
+    svg::SvgInteraction interaction;
+    timeline.OnClick("a", interaction);
+    EXPECT_FALSE(interaction.IsVisible("b"));
+    EXPECT_FALSE(interaction.IsVisible("c"));
+
+    timeline.OnClick("all", interaction);
+    EXPECT_TRUE(interaction.IsVisible("b"));
+    EXPECT_TRUE(interaction.IsVisible("c"));
+}
+
+TEST(SvgSmil, EditModeStopsSetEffects) {
+    svg::SvgSmilTimeline timeline;
+    ASSERT_TRUE(timeline.Parse("<set href='#b' attributeName='visibility' to='hidden' begin='a.click'/>"));
+    svg::SvgInteraction interaction;
+    interaction.SetMode(svg::SvgMode::Edit);
+    timeline.OnClick("a", interaction);
+    EXPECT_TRUE(interaction.IsVisible("b"));
+}
+TEST(SvgTree, ListsExternalResourceReferences) {
+    svg::SvgTree tree;
+    ASSERT_TRUE(tree.Parse(
+        "<svg><image href='https://example.com/a.png'/><use href='../shape.svg#x'/><style>@import url('https://example.com/a.css');</style><rect fill='url(https://example.com/fill.svg)'/></svg>"));
+
+    const std::vector<std::string> refs = tree.ExternalResources();
+    ASSERT_EQ(refs.size(), 4u);
+}
+TEST(SvgTree, RejectsExternalResourceReferences) {
+    svg::SvgTree tree;
+    ASSERT_TRUE(tree.Parse(
+        "<svg><image href='https://example.com/a.png'/><image href='data:image/png;base64,AA'/><use href='#shape'/></svg>"));
+
+    EXPECT_FALSE(tree.IsEmbeddedResource(tree.FindTag("image", 0)->Attribute("href")));
+    EXPECT_TRUE(tree.IsEmbeddedResource("data:image/png;base64,AA"));
+    EXPECT_TRUE(tree.IsEmbeddedResource("#shape"));
 }
 
 }  // namespace

@@ -1188,6 +1188,9 @@ void DocumentRenderer::PaintOverlays(float scrollOffset) {
                         const float drawX = block.x + metrics_.codePad;
                         const float drawY = block.y + metrics_.codePad -
                                             scrollOffset;
+                        const std::string svgSource =
+                            layout::Utf32ToUtf8(block.node->raw);
+                        SetSvgDocumentSource(svgSource);
                         svgDoc->Draw(*target_, *engine_,
                                      Rect{drawX, drawY,
                                           svgDoc->Width() * zoom_,
@@ -1199,8 +1202,7 @@ void DocumentRenderer::PaintOverlays(float scrollOffset) {
                         area.x = drawX;
                         area.y = drawY;
                         area.scale = zoom_;
-                        area.links = svg::CollectLinks(
-                            layout::Utf32ToUtf8(block.node->raw));
+                        area.links = svg::CollectLinks(svgSource);
                         if (!area.links.empty()) {
                             svgLinkAreas_.push_back(std::move(area));
                         }

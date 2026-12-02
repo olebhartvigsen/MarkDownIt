@@ -26,6 +26,8 @@
 #include "svgscene.h"
 #include "searchreplace.h"
 #include "svglink.h"
+#include "svginteraction.h"
+#include "svgsmil.h"
 #include "theme.h"
 #include "mermaid/layout_cache.h"
 #include "navigation.h"
@@ -204,6 +206,15 @@ public:
     // drawn as a picture.
     void SetStandaloneSvg(bool value) { standaloneSvg_ = value; }
 
+    void SetSvgDocumentSource(const std::string& xml) {
+        svgTimeline_.Parse(xml);
+    }
+
+    void ActivateSvgFragment(const std::string& href) {
+        if (sourceMode_ || href.empty() || href.front() != '#') return;
+        svgTimeline_.OnClick(href.substr(1), svgInteraction_);
+    }
+
     // The source text the caret normalization reads. The renderer keeps
     // the pointer, the way the shared LayoutCache does, and the App
     // owns the string.
@@ -232,6 +243,7 @@ public:
     // selection and the find scope all work on the raw buffer.
     void SetSourceMode(bool on) {
         sourceMode_ = on;
+        svgInteraction_.SetMode(on ? svg::SvgMode::Edit : svg::SvgMode::View);
         caretCache_.SetSyntaxRevealed(on);
         ++themeEpoch_;
     }
@@ -801,6 +813,8 @@ private:
 
     // Whether the document is a standalone SVG file.
     bool standaloneSvg_ = false;
+    svg::SvgInteraction svgInteraction_;
+    svg::SvgSmilTimeline svgTimeline_;
     int searchCurrent_ = -1;
     // The zoom of the document.
     float zoom_ = 1.0f;

@@ -70,6 +70,9 @@ set(MARKDOWNIT_CORE_SOURCES
     src/textdrag.cpp
     src/svgtext.cpp
     src/svglink.cpp
+    src/svgtree.cpp
+    src/svginteraction.cpp
+    src/svgsmil.cpp
     src/settings.cpp
 )
 

@@ -1,0 +1,43 @@
+#pragma once
+
+#include <string>
+#include <unordered_set>
+
+namespace svg {
+
+enum class SvgMode {
+    View,
+    Edit,
+};
+
+class SvgInteraction {
+public:
+    SvgMode Mode() const { return mode_; }
+    void SetMode(SvgMode mode);
+
+    bool IsVisible(const std::string& id) const;
+    void SetHidden(const std::string& id);
+    void SetVisible(const std::string& id);
+    void Toggle(const std::string& id);
+    void ResetVisibility();
+
+    const std::string& TargetId() const { return targetId_; }
+    void SetTarget(const std::string& id);
+
+    const std::string& HoveredId() const { return hoveredId_; }
+    const std::string& ActiveId() const { return activeId_; }
+    const std::string& FocusedId() const { return focusedId_; }
+    void SetHovered(const std::string& id);
+    void SetActive(const std::string& id);
+    void SetFocused(const std::string& id);
+
+private:
+    SvgMode mode_ = SvgMode::View;
+    std::unordered_set<std::string> hiddenIds_;
+    std::string targetId_;
+    std::string hoveredId_;
+    std::string activeId_;
+    std::string focusedId_;
+};
+
+}  // namespace svg

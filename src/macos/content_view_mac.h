@@ -256,6 +256,10 @@ public:
         return renderer_.SvgLinkInView(x, y, href);
     }
 
+    void ActivateSvgFragment(const std::string& href) {
+        renderer_.ActivateSvgFragment(href);
+    }
+
     // The palette the document is drawn in. The view paints its page
     // from pageBg, so the paper and the ink come from one place.
     const Palette& ThemePalette() const { return palette_; }

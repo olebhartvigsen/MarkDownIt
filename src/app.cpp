@@ -1804,13 +1804,20 @@ void AppWindow::OnLButtonDown(HWND hwnd, int x, int y) {
         std::string href;
         if (renderer_.SvgLinkAt(static_cast<float>(x) * pressScale,
                                 static_cast<float>(y) * pressScale + scrollY_,
-                                &href) &&
-            svg::IsOpenableUrl(href)) {
-            const std::wstring wide = textenc::Utf8ToWide(href);
-            ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr,
-                          SW_SHOWNORMAL);
-            gesture_.Consume();
-            return;
+                                &href)) {
+            if (!href.empty() && href.front() == '#') {
+                renderer_.ActivateSvgFragment(href);
+                ForceRepaintNow();
+                gesture_.Consume();
+                return;
+            }
+            if (svg::IsOpenableUrl(href)) {
+                const std::wstring wide = textenc::Utf8ToWide(href);
+                ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr,
+                              SW_SHOWNORMAL);
+                gesture_.Consume();
+                return;
+            }
         }
     }
     SetCapture(hwnd);
