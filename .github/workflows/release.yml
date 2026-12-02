@@ -71,9 +71,14 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Install the static-gate dependencies
-        run: python3 -m pip install --disable-pip-version-check pillow
+        shell: bash
+        run: |
+          python3 -m pip install --disable-pip-version-check --quiet "pillow==13.0.0"
+          python3 -c 'from PIL import Image; print("pillow:", Image.__version__)'
 
       - name: Run the gates
+        env:
+          PYTHON: python3
         run: bash tools/check_alignment.sh
 
   build:
