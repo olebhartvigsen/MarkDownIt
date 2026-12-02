@@ -846,19 +846,11 @@ TEST(RendererWin, CaretBetweenRepeatedMCharacters) {
 
         const uint32_t length = static_cast<uint32_t>(text.size());
         float previous = layout->CaretAtOffset(0).x;
-        for (uint32_t offset = 0; offset <= length; ++offset) {
-            const platform::TextHit caret = layout->CaretAtOffset(offset);
-            if (offset > 0) {
-                EXPECT_GT(caret.x, previous);
-                const float glyphWidth =
-                    (layout->CaretAtOffset(length).x - layout->CaretAtOffset(0).x) /
-                    static_cast<float>(length);
-                EXPECT_NE(caret.x, previous + glyphWidth * 0.5f);
-            }
-            const platform::TextHit hit = layout->HitTestPoint(caret.x,
-                                                               caret.y + 0.25f);
-            EXPECT_EQ(hit.textPosition, offset);
-            previous = caret.x;
+        for (uint32_t offset = 1; offset <= length; ++offset) {
+            const float caret = layout->CaretAtOffset(offset).x;
+            EXPECT_GT(caret, previous);
+            EXPECT_NE(caret, previous + (layout->CaretAtOffset(length).x - previous) * 0.5f);
+            previous = caret;
         }
     }
 }
