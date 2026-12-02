@@ -165,10 +165,11 @@ inline BlockLayout Record(const std::vector<platform::TextLine>& lines,
     } else if (align == ColumnAlign::Right) {
         textAlign = platform::TextAlign::Right;
     }
-    platform::TextLayoutHandle linesLayout =
-        platform::MakeLineLayout(lines, width, textAlign);
-
+    // A region that draws no line keeps no layout: the empty cell's caret
+    // parks at the sentinel below, and the painter has nothing to draw.
+    platform::TextLayoutHandle linesLayout;
     if (!lines.empty()) {
+        linesLayout = platform::MakeLineLayout(lines, width, textAlign);
         uint32_t vis = 0;
         for (const platform::TextLine& line : lines) {
             for (const platform::GlyphRun& run : line.runs) {
@@ -206,7 +207,7 @@ inline BlockLayout Record(const std::vector<platform::TextLine>& lines,
     // lines, so a boundary inside a run sits on the drawn glyph edge. The
     // record's own map is handed over with it: it is the position space the
     // seam speaks, not a second layout that could wrap differently.
-    if (engine) {
+    if (engine && linesLayout) {
         bl.layout = std::make_shared<CaretLayout>(
             std::move(linesLayout), engine, bl.u16ToSrc);
     } else {
