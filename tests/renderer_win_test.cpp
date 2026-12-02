@@ -833,7 +833,30 @@ TEST(RendererWin, FrameWashesCrossingBlocksMatchTheTwin) {
 }
 
 
-// The real engine places every slice of a line where the layout it
+TEST(RendererWin, CaretBetweenRepeatedMCharacters) {
+    platform::DWriteEngine engine;
+    for (const std::string text : {std::string("m"), std::string("mmmm")}) {
+        platform::GlyphRun run;
+        run.text = text;
+        run.font.family = "Segoe UI";
+        run.font.size = 16.0f;
+        const platform::TextLayoutHandle layout =
+            engine.BuildLayout({run}, 1000.0f, platform::TextAlign::Left);
+        ASSERT_TRUE(layout != nullptr);
+
+        const uint32_t length = static_cast<uint32_t>(text.size());
+        float previous = layout->CaretAtOffset(0).x;
+        for (uint32_t offset = 1; offset <= length; ++offset) {
+            const float caret = layout->CaretAtOffset(offset).x;
+            EXPECT_GT(caret, previous);
+            const float glyphWidth = (layout->CaretAtOffset(length).x - layout->CaretAtOffset(0).x) /
+                                     static_cast<float>(length);
+            EXPECT_NE(caret, previous + glyphWidth * 0.5f);
+            previous = caret;
+        }
+    }
+}
+
 // measured in placed it: the spans share one DirectWrite layout, and
 // the position a run starts at is where that layout starts it, after
 // the space the previous run carries. A run placed before its
