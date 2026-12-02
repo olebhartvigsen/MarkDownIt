@@ -2389,24 +2389,24 @@ TEST(DocumentRenderer, VerticalMoveEntersTheListBelow) {
     float x = 0.0f, y = 0.0f, width = 0.0f, height = 0.0f;
     ASSERT_TRUE(renderer.OffsetToRect(caret, &x, &y, &width, &height));
 
-    // One step down is the blank line between the two blocks.
-    uint32_t blank = 0;
-    ASSERT_TRUE(renderer.VerticalNeighbour(caret, x, 1, &blank));
-    EXPECT_LT(blank, static_cast<uint32_t>(source.find("- first")));
-
-    // The next step has to reach the list's first item.
-    float bx = 0.0f, by = 0.0f, bw = 0.0f, bh = 0.0f;
-    ASSERT_TRUE(renderer.OffsetToRect(blank, &bx, &by, &bw, &bh));
+    // One step down is the list's first item. The blank source line next
+    // to the list is a bare strip with no ink, so the arrows pass it: a
+    // caret parked there stands on the heading or the block gap, on a
+    // line the reader cannot see.
     uint32_t intoList = 0;
-    ASSERT_TRUE(renderer.VerticalNeighbour(blank, bx, 1, &intoList));
+    ASSERT_TRUE(renderer.VerticalNeighbour(caret, x, 1, &intoList));
     EXPECT_EQ(intoList, static_cast<uint32_t>(source.find("first item")));
 
-    // And the step back up returns to the blank line.
+    // The step back up returns to the paragraph above, not to the strip.
     float ix = 0.0f, iy = 0.0f, iw = 0.0f, ih = 0.0f;
     ASSERT_TRUE(renderer.OffsetToRect(intoList, &ix, &iy, &iw, &ih));
     uint32_t back = 0;
     ASSERT_TRUE(renderer.VerticalNeighbour(intoList, ix, -1, &back));
-    EXPECT_EQ(back, blank);
+    EXPECT_LT(back, static_cast<uint32_t>(source.find("first item")));
+    float bx = 0.0f, by = 0.0f, bw = 0.0f, bh = 0.0f;
+    ASSERT_TRUE(renderer.OffsetToRect(back, &bx, &by, &bw, &bh));
+    EXPECT_LT(by, iy);  // above the list, on a drawn line
+    EXPECT_GT(bh, 5.0f);  // never the bare strip
 }
 
 // The arrows walk the page one drawn line at a time, through a list's
@@ -2436,7 +2436,6 @@ TEST(DocumentRenderer, VerticalMoveStepsThroughANestedListOneLineAtATime) {
     uint32_t caret = 3;
     float x = 0.0f, y = 0.0f, width = 0.0f, height = 0.0f;
     ASSERT_TRUE(renderer.OffsetToRect(caret, &x, &y, &width, &height));
-    const float lineHeight = height > 0.0f ? height : 1.0f;
 
     const uint32_t tail = static_cast<uint32_t>(source.find("Tail line"));
     int steps = 0;
@@ -2448,8 +2447,10 @@ TEST(DocumentRenderer, VerticalMoveStepsThroughANestedListOneLineAtATime) {
         float nx = 0.0f, ny = 0.0f, nw = 0.0f, nh = 0.0f;
         ASSERT_TRUE(renderer.OffsetToRect(next, &nx, &ny, &nw, &nh));
         EXPECT_GT(ny, y);
-        // One drawn line, never two: a skip shows up here first.
-        EXPECT_LT(ny - y, lineHeight * 1.6f);
+        // A bare blank line is not a stop: the layout's own gaps make a
+        // legitimate step taller than one line, so the bound is that the
+        // step never lands on a strip that draws nothing.
+        EXPECT_GT(nh, 5.0f);
         caret = next;
         y = ny;
         ++steps;

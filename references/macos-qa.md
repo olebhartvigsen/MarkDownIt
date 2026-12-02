@@ -185,6 +185,10 @@ loop that now runs on every build.
   caret is drawn at its full height over the strip. The shared walk and
   both renderers follow the same rule; a layout test holds the modes four
   points apart, and a mac renderer test holds the strip.
+- Later (Dec 2): the strip draws nothing, so a caret parked on it looked
+  like it stood on the heading's own rule. A click may still place the
+  caret on that source line, but the arrow keys no longer walk to it: the
+  vertical step skips a band whose height is the bare strip.
 
 ### The outline hint line clipped at the pane edge (Nov 1)
 - The second empty-state line ran past the 200 DIP pane and was cut
