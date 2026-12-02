@@ -561,6 +561,16 @@ void FindBar::Show(FindBarMode mode) {
 void FindBar::Hide() {
     visible_ = false;
     MdFindBarView* bar = (__bridge MdFindBarView*)view_;
+    // The field gives the keyboard back first. A hidden field that keeps
+    // first-responder status still receives every keystroke, so typing in
+    // the document landed in this field and the bar came back up with the
+    // reader's text as the query.
+    NSResponder* first = [bar.window firstResponder];
+    NSView* fieldEditor = [bar.window fieldEditor:NO forObject:nil];
+    if (first && (first == (NSResponder*)fieldEditor ||
+                  [first isKindOfClass:[NSTextView class]])) {
+        [bar.window makeFirstResponder:nil];
+    }
     [bar setHidden:YES];
 }
 

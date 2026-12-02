@@ -2010,6 +2010,10 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
         [super insertText:text];
         return;
     }
+    // Read mode takes no text, and a keystroke there is not a query
+    // either: the character is dropped here so nothing downstream can
+    // read it as one.
+    if (!app_->Editing()) return;
     const char* utf8 = [text UTF8String];
     if (utf8) {
         app_->InsertText(std::string(utf8));
@@ -2026,6 +2030,7 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
         ? [string string]
         : string;
     if (!app_ || plain == nil) return;
+    if (!app_->Editing()) return;
     const char* utf8 = [plain UTF8String];
     if (utf8) {
         app_->InsertText(std::string(utf8));
