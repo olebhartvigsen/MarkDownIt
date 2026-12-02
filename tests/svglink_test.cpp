@@ -244,6 +244,19 @@ TEST(SvgSmil, ClickBeginsAndEndsSet) {
     EXPECT_TRUE(interaction.IsVisible("c"));
 }
 
+TEST(SvgSmil, AnimatesLinearLengthAtFixedTime) {
+    svg::SvgSmilTimeline timeline;
+    ASSERT_TRUE(timeline.Parse(
+        "<svg><animate href='#bar' attributeName='width' from='0' to='100' dur='1s'/></svg>"));
+
+    double width = 100.0;
+    EXPECT_TRUE(timeline.EvaluateLength("bar", "width", 0.0, &width));
+    EXPECT_NEAR(width, 0.0, 0.001);
+    EXPECT_TRUE(timeline.EvaluateLength("bar", "width", 0.5, &width));
+    EXPECT_NEAR(width, 50.0, 0.001);
+    EXPECT_TRUE(timeline.EvaluateLength("bar", "width", 1.0, &width));
+    EXPECT_NEAR(width, 100.0, 0.001);
+}
 TEST(SvgSmil, EditModeStopsSetEffects) {
     svg::SvgSmilTimeline timeline;
     ASSERT_TRUE(timeline.Parse("<set href='#b' attributeName='visibility' to='hidden' begin='a.click'/>"));
