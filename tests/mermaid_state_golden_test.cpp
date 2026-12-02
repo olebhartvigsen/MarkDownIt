@@ -202,3 +202,27 @@ TEST(MermaidStateGolden, CanvasMatches) {
         CheckCanvas(name, gold, out, tol);
     }
 }
+// A transition label is drawn on a wash of its own. Without it the edge
+// stroke runs through the glyphs and the label reads as a smear, which is
+// what a reader saw for a state diagram whose relations carry words.
+TEST(MermaidStateGolden, TransitionLabelsAreDrawnOnAWash) {
+    std::ifstream painter("../src/mermaid/painter.cpp");
+    if (!painter) painter.open("src/mermaid/painter.cpp");
+    ASSERT_TRUE(painter.good());
+    std::string source((std::istreambuf_iterator<char>(painter)),
+                       std::istreambuf_iterator<char>());
+
+    const std::size_t begin = source.find("    for (const auto& label : laid.labels) {");
+    ASSERT_TRUE(begin != std::string::npos);
+    const std::size_t end = source.find("}", source.find("DrawCentered", begin));
+    ASSERT_TRUE(end != std::string::npos);
+    const std::string body = source.substr(begin, end - begin);
+
+    // The wash goes down before the text, in the label colour, and it is
+    // the label's own box plus a little air, not a fixed strip.
+    EXPECT_TRUE(body.find("FillRect(") != std::string::npos);
+    EXPECT_TRUE(body.find("labelBg") != std::string::npos);
+    EXPECT_TRUE(body.find("lw + 2.0f * labelPad") != std::string::npos);
+    EXPECT_TRUE(body.find("lh + 2.0f * labelPad") != std::string::npos);
+    EXPECT_TRUE(body.find("FillRect(") < body.find("DrawCentered("));
+}

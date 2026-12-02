@@ -416,7 +416,7 @@ void PaintFlowchart(TextEngine* engine, RenderTarget* target,
     const Color laneFill = ToColor(palette.mermaidClusterBg);
     const Color laneBorder = ToColor(palette.mermaidClusterBorder);
     const Color laneTitle = ToColor(palette.textPrimary);
-    const Color white{1.0f, 1.0f, 1.0f, 1.0f};
+    const Color labelBg = ToColor(palette.mermaidLabelBg);
 
     // The swimlane bands come first, so the nodes and the edges are
     // drawn on top of them.
@@ -492,9 +492,9 @@ void PaintFlowchart(TextEngine* engine, RenderTarget* target,
             target->FillRect(Rect{lx - kFlowEdgeLabelPad, ly - kFlowEdgeLabelPad,
                                   labelWidth + 2.0f * kFlowEdgeLabelPad,
                                   labelHeight + 2.0f * kFlowEdgeLabelPad},
-                             white);
-            target->PushClip(Rect{lx, ly, maxLabelWidth,
-                                  kFlowEdgeLabelHeight * scale});
+                             labelBg);
+            target->PushClip(Rect{lx, ly, labelWidth,
+                                  labelHeight});
             target->DrawLayout(*block, lx, ly, textColor);
             target->PopClip();
         }
@@ -1296,11 +1296,24 @@ void PaintState(TextEngine* engine, RenderTarget* target,
     }
 
     // The layout gives the label's top-left corner; the painter centres
-    // its text, so the centre is half the box further on.
+    // its text, so the centre is half the box further on. The box gets an
+    // opaque backing first: a transition label sits on its own line, and
+    // without the wash the stroke runs straight through the glyphs.
+    const Color labelBg = ToColor(palette.mermaidLabelBg);
+    const float labelPad = 2.0f * scale;
     for (const auto& label : laid.labels) {
+        const float lx = X(label.x);
+        const float ly = Y(label.y);
+        const float lw = static_cast<float>(label.w * scale);
+        const float lh = static_cast<float>(label.h * scale);
+        if (lw > 0.0f && lh > 0.0f) {
+            target->FillRect(Rect{lx - labelPad, ly - labelPad,
+                                  lw + 2.0f * labelPad,
+                                  lh + 2.0f * labelPad},
+                             labelBg);
+        }
         DrawCentered(target, engine, label.text, font,
-                     X(label.x + label.w * 0.5), Y(label.y + label.h * 0.5),
-                     ink);
+                     lx + lw * 0.5f, ly + lh * 0.5f, ink);
     }
 }
 
