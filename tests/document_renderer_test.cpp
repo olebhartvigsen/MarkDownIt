@@ -1411,12 +1411,25 @@ TEST(DocumentRenderer, WordStepsStayOnDrawnTextPastATable) {
     renderer.Measure(doc, 1400.0f);
     ASSERT_GE(renderer.blocks().size(), 2u);
 
+    const uint32_t separator = static_cast<uint32_t>(source.find("| --- | --- |"));
+    ASSERT_TRUE(separator != UINT32_MAX);
+    const uint32_t separatorEnd = separator + 13u;
+
+    auto landsOnDrawnLine = [&](uint32_t at) {
+        // The rule of the separator row draws, but nothing in that row is
+        // text, so a caret there is a caret on a border.
+        if (at >= separator && at < separatorEnd) return false;
+        float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;
+        if (!renderer.OffsetToRect(at, &x, &y, &w, &h)) return false;
+        return h > 5.0f;  // a drawn line, not a bare strip
+    };
+
     uint32_t offset = 0;
     int advances = 0;
     for (int step = 0; step < 64 && offset < source.size(); ++step) {
         const uint32_t next = renderer.StepWord(offset, false);
         if (next == offset) break;
-        EXPECT_TRUE(renderer.OffsetIsRendered(next));
+        EXPECT_TRUE(landsOnDrawnLine(next));
         offset = next;
         ++advances;
     }
@@ -1427,7 +1440,7 @@ TEST(DocumentRenderer, WordStepsStayOnDrawnTextPastATable) {
     for (int step = 0; step < 64 && offset > 0; ++step) {
         const uint32_t back = renderer.StepWord(offset, true);
         if (back == offset) break;
-        EXPECT_TRUE(renderer.OffsetIsRendered(back));
+        EXPECT_TRUE(landsOnDrawnLine(back));
         offset = back;
     }
     EXPECT_EQ(offset, 0u);
