@@ -61,6 +61,14 @@ struct SvgHit {
     std::string id;
 };
 
+struct SvgFocusable {
+    std::string id;
+    int tabindex = 0;
+    std::size_t documentIndex = 0;
+    std::string title;
+    std::string description;
+};
+
 enum class SvgMode {
     View,
     Edit,
@@ -133,6 +141,13 @@ public:
                        const std::vector<float>& points,
                        bool hasFill, bool hasStroke,
                        bool closed);
+    void ClearFocusables();
+    void AddFocusable(const std::string& id, int tabindex,
+                      std::size_t documentIndex,
+                      const std::string& title,
+                      const std::string& description);
+    std::vector<std::string> FocusableIds() const;
+    std::string Tooltip(const std::string& id) const;
     void ClearHitRects();
     bool HitTest(float u, float v, SvgHit* hit) const;
 
@@ -145,6 +160,7 @@ private:
     std::string focusedId_;
     std::vector<SvgHitRect> hitRects_;
     std::vector<SvgHitShape> hitShapes_;
+    std::vector<SvgFocusable> focusables_;
     std::string elementId_;
     std::string elementTag_;
     std::string elementClasses_;

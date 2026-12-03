@@ -336,6 +336,51 @@ void SvgInteraction::ClearHitRects() {
     hitShapes_.clear();
 }
 
+void SvgInteraction::ClearFocusables() {
+    focusables_.clear();
+}
+
+void SvgInteraction::AddFocusable(const std::string& id, int tabindex,
+                                  std::size_t documentIndex,
+                                  const std::string& title,
+                                  const std::string& description) {
+    if (id.empty()) return;
+    focusables_.push_back(SvgFocusable{id, tabindex, documentIndex, title, description});
+}
+
+std::vector<std::string> SvgInteraction::FocusableIds() const {
+    if (mode_ == SvgMode::Edit) return {};
+    std::vector<SvgFocusable> positive;
+    std::vector<SvgFocusable> document;
+    for (const SvgFocusable& item : focusables_) {
+        if (item.tabindex < 0 || !IsVisible(item.id)) continue;
+        if (item.tabindex > 0) positive.push_back(item);
+        else document.push_back(item);
+    }
+    std::sort(positive.begin(), positive.end(),
+              [](const SvgFocusable& a, const SvgFocusable& b) {
+                  if (a.tabindex != b.tabindex) return a.tabindex < b.tabindex;
+                  return a.documentIndex < b.documentIndex;
+              });
+    std::sort(document.begin(), document.end(),
+              [](const SvgFocusable& a, const SvgFocusable& b) {
+                  return a.documentIndex < b.documentIndex;
+              });
+    std::vector<std::string> result;
+    result.reserve(positive.size()+document.size());
+    for (const SvgFocusable& item : positive) result.push_back(item.id);
+    for (const SvgFocusable& item : document) result.push_back(item.id);
+    return result;
+}
+
+std::string SvgInteraction::Tooltip(const std::string& id) const {
+    for (const SvgFocusable& item : focusables_) {
+        if (item.id != id) continue;
+        return item.title.empty() ? item.description : item.title;
+    }
+    return {};
+}
+
 bool SvgInteraction::HitTest(float u, float v, SvgHit* hit) const {
     if (mode_ == SvgMode::Edit || hit == nullptr) return false;
     if (!hitShapes_.empty()) {
