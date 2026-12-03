@@ -14,6 +14,7 @@
 #include <dwrite.h>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace svg {
 
@@ -33,6 +34,9 @@ public:
     // The page the picture lands on, handed to the shared scene before it
     // reads the markup. Set it before Load.
     void SetAppearance(const Appearance& appearance) { appearance_ = appearance; }
+    void SetHiddenIds(const std::vector<std::string>& ids) {
+        if (scene_) scene_->SetHiddenIds(ids);
+    }
     float Width() const { return scene_ ? scene_->Width() : 0.0f; }
     float Height() const { return scene_ ? scene_->Height() : 0.0f; }
 
