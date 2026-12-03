@@ -1412,20 +1412,25 @@ TEST(DocumentRenderer, WordStepsStayOnDrawnTextPastATable) {
     ASSERT_GE(renderer.blocks().size(), 2u);
 
     uint32_t offset = 0;
-    for (int step = 0; step < 16; ++step) {
+    int advances = 0;
+    for (int step = 0; step < 64 && offset < source.size(); ++step) {
         const uint32_t next = renderer.StepWord(offset, false);
-        ASSERT_GT(next, offset);
+        if (next == offset) break;
         EXPECT_TRUE(renderer.OffsetIsRendered(next));
         offset = next;
+        ++advances;
     }
+    EXPECT_GE(advances, 8);
+    EXPECT_GT(offset, static_cast<uint32_t>(source.find("kategorier")));
 
     // And back again: never onto a byte that draws nothing.
-    for (int step = 0; step < 16; ++step) {
+    for (int step = 0; step < 64 && offset > 0; ++step) {
         const uint32_t back = renderer.StepWord(offset, true);
-        ASSERT_LT(back, offset);
+        if (back == offset) break;
         EXPECT_TRUE(renderer.OffsetIsRendered(back));
         offset = back;
     }
+    EXPECT_EQ(offset, 0u);
 }
 
 TEST(DocumentRenderer, PointToOffsetIsExactBetweenCharacters) {
