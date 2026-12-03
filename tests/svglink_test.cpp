@@ -212,6 +212,21 @@ TEST(SvgInteraction, ToggleHiddenStateChangesOnEachClick) {
     EXPECT_TRUE(interaction.IsVisible("details"));
 }
 
+TEST(SvgSelector, TargetFragmentKeepsOnlyMatchingSiblingVisible) {
+    svg::SvgInteraction interaction;
+    interaction.SetTarget("category-b");
+
+    EXPECT_TRUE(interaction.TargetId() == "category-b");
+    interaction.SetHidden("category-a");
+    interaction.SetHidden("category-c");
+    EXPECT_FALSE(interaction.IsVisible("category-a"));
+    EXPECT_TRUE(interaction.IsVisible("category-b"));
+
+    interaction.SetTarget("");
+    interaction.ResetVisibility();
+    EXPECT_TRUE(interaction.IsVisible("category-a"));
+    EXPECT_TRUE(interaction.IsVisible("category-c"));
+}
 TEST(SvgSelector, HoverClassIdAndTypeMatch) {
     svg::SvgInteraction interaction;
     interaction.SetHovered("button-a");
