@@ -66,6 +66,28 @@ enum class SvgMode {
     Edit,
 };
 
+class SvgSelector {
+public:
+    bool Parse(const std::string& text);
+    bool Matches(const std::string& tag,
+                 const std::string& id,
+                 const std::string& classes,
+                 const std::string& attributes) const;
+    bool MatchesState(const std::string& tag,
+                      const std::string& id,
+                      const std::string& classes,
+                      const std::string& state) const;
+    unsigned Specificity() const { return specificity_; }
+
+private:
+    std::string tag_;
+    std::string id_;
+    std::vector<std::string> classes_;
+    std::vector<std::string> attributes_;
+    std::string state_;
+    unsigned specificity_ = 0;
+};
+
 class SvgInteraction {
 public:
     SvgMode Mode() const { return mode_; }

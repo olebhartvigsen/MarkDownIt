@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <algorithm>
+#include <cctype>
 
 namespace svg {
 namespace {
@@ -98,6 +99,58 @@ bool PointerShapeMatches(const SvgHitShape& shape, float u, float v) {
     return false;
 }
 
+}
+
+bool SvgSelector::Parse(const std::string& text) {
+    tag_.clear(); id_.clear(); classes_.clear(); attributes_.clear(); state_.clear(); specificity_=0;
+    std::string s=text;
+    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();
+    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.erase(s.begin());
+    if (s.empty()) return false;
+
+    std::size_t colon=s.find(':');
+    if (colon!=std::string::npos) {
+        state_=s.substr(colon+1); s.erase(colon); if (!state_.empty()) specificity_+=10;
+    }
+    while (!s.empty()) {
+        if (s[0]=='#') {
+            std::size_t p=1; while(p<s.size() && s[p]!='.' && s[p]!='[') ++p;
+            id_=s.substr(1,p-1); s.erase(0,p); specificity_+=100;
+        } else if (s[0]=='.') {
+            std::size_t p=1; while(p<s.size() && s[p]!='.' && s[p]!='#' && s[p]!='[') ++p;
+            classes_.push_back(s.substr(1,p-1)); s.erase(0,p); specificity_+=10;
+        } else if (s[0]=='[') {
+            std::size_t p=s.find(']'); if(p==std::string::npos) return false;
+            attributes_.push_back(s.substr(1,p-1)); s.erase(0,p+1); specificity_+=10;
+        } else {
+            std::size_t p=0; while(p<s.size() && s[p]!='.' && s[p]!='#' && s[p]!='[') ++p;
+            tag_=s.substr(0,p); s.erase(0,p); if(!tag_.empty()) specificity_+=1;
+        }
+    }
+    return true;
+}
+
+bool SvgSelector::Matches(const std::string& tag,
+                          const std::string& id,
+                          const std::string& classes,
+                          const std::string& attributes) const {
+    if (!tag_.empty() && tag_!=tag) return false;
+    if (!id_.empty() && id_!=id) return false;
+    for (const std::string& cls : classes_) {
+        if ((" "+classes+" ").find(" "+cls+" ")==std::string::npos) return false;
+    }
+    for (const std::string& attr : attributes_) {
+        if (attributes.find(attr)==std::string::npos) return false;
+    }
+    return true;
+}
+
+bool SvgSelector::MatchesState(const std::string& tag,
+                               const std::string& id,
+                               const std::string& classes,
+                               const std::string& state) const {
+    if (!state_.empty() && state_!=state) return false;
+    return Matches(tag,id,classes,std::string{});
 }
 
 void SvgInteraction::SetMode(SvgMode mode) {
