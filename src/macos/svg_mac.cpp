@@ -1255,6 +1255,7 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
                     line.points.push_back(
                         Point{x, first + static_cast<float>(i) * leading});
                     line.text = html->lines[i];
+                    line.id = node.attribute("id").value();
                     tspanLines.push_back(line);
                 }
                 shape.text.clear();
@@ -1274,6 +1275,7 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
     } else if (!shape.points.empty() || name == "text") {
         shape.style = childStyle;
         shape.placement = childPlacement;
+        shape.id = node.attribute("id").value();
         out->push_back(shape);
     }
 

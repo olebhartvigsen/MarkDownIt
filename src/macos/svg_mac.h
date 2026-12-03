@@ -92,6 +92,9 @@ public:
         // True when the path ended with Z. An open path must not be stroked
         // closed, or a two-segment arrow grows a diagonal back to its start.
         bool closed = false;
+        // The source element id, inherited by descendants for visibility and
+        // interaction. A shape with no id can still receive a parent id.
+        std::string id;
     };
 
     // Parses the document. Returns false when it cannot be read.
