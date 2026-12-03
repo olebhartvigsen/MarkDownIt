@@ -212,6 +212,15 @@ TEST(SvgInteraction, ToggleHiddenStateChangesOnEachClick) {
     EXPECT_TRUE(interaction.IsVisible("details"));
 }
 
+TEST(SvgSelector, HoverClassIdAndTypeMatch) {
+    svg::SvgInteraction interaction;
+    interaction.SetHovered("button-a");
+
+    EXPECT_TRUE(interaction.SetElement("button-a", "rect", "control"));
+    EXPECT_TRUE(interaction.MatchesSelector("rect", "control", "button-a"));
+    EXPECT_TRUE(interaction.MatchesStateSelector("hover"));
+    EXPECT_FALSE(interaction.MatchesStateSelector("active"));
+}
 TEST(SvgInteraction, RectHitTestReturnsTopmostId) {
     svg::SvgInteraction interaction;
     interaction.AddHitRect("back", 0.0f, 0.0f, 100.0f, 100.0f);

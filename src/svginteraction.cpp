@@ -58,6 +58,38 @@ void SvgInteraction::SetFocused(const std::string& id) {
     focusedId_ = mode_ == SvgMode::Edit ? std::string{} : id;
 }
 
+bool SvgInteraction::SetElement(const std::string& id,
+                                const std::string& tag,
+                                const std::string& classes) {
+    elementId_ = id;
+    elementTag_ = tag;
+    elementClasses_ = classes;
+    return true;
+}
+
+bool SvgInteraction::MatchesSelector(const std::string& tag,
+                                     const std::string& classes,
+                                     const std::string& id) const {
+    if (!tag.empty() && elementTag_ != tag) return false;
+    if (!id.empty() && elementId_ != id) return false;
+    if (!classes.empty()) {
+        const std::string needle = " " + classes + " ";
+        if ((" " + elementClasses_ + " ").find(needle) == std::string::npos) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool SvgInteraction::MatchesStateSelector(const std::string& state) const {
+    if (state == "hover") return hoveredId_ == elementId_ && !elementId_.empty();
+    if (state == "active") return activeId_ == elementId_ && !elementId_.empty();
+    if (state == "focus" || state == "focus-visible") {
+        return focusedId_ == elementId_ && !elementId_.empty();
+    }
+    return false;
+}
+
 void SvgInteraction::AddHitRect(const std::string& id, float x, float y,
                                 float width, float height) {
     hitRects_.push_back(SvgHitRect{id, x, y, width, height});

@@ -44,6 +44,14 @@ public:
     void SetActive(const std::string& id);
     void SetFocused(const std::string& id);
 
+    bool SetElement(const std::string& id,
+                    const std::string& tag,
+                    const std::string& classes);
+    bool MatchesSelector(const std::string& tag,
+                         const std::string& classes,
+                         const std::string& id) const;
+    bool MatchesStateSelector(const std::string& state) const;
+
     void AddHitRect(const std::string& id, float x, float y,
                     float width, float height);
     void ClearHitRects();
@@ -57,6 +65,9 @@ private:
     std::string activeId_;
     std::string focusedId_;
     std::vector<SvgHitRect> hitRects_;
+    std::string elementId_;
+    std::string elementTag_;
+    std::string elementClasses_;
 };
 
 }  // namespace svg
