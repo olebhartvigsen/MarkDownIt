@@ -4002,6 +4002,11 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     // screen, so Find matches raw bytes the way the Windows view
     // does (find guide 4).
     content_->SetSourceMode(sourceView_);
+    if (sourceView_) {
+        [view_ stopSvgAnimation];
+    } else if (app_->IsStandaloneSvg()) {
+        [view_ startSvgAnimation];
+    }
     [view_ setNeedsDisplay:YES];
     if (app_->findBar().IsVisible()) {
         app_->RefreshFindResults(false);

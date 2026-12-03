@@ -826,6 +826,9 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
     platform::App* app_;
     // The timer that blinks the caret.
     NSTimer* blinkTimer_;
+    // The timer that advances standalone SVG animation in view mode.
+    NSTimer* svgAnimationTimer_;
+    NSTimeInterval svgAnimationStarted_;
     // The two rects the welcome screen's actions had when their tooltips
     // were last registered, so a redraw only re-registers them on a change.
     NSRect welcomeNewTipRect_;
@@ -903,6 +906,9 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
     [super viewDidMoveToWindow];
     NSWindow* window = [self window];
     if (!window) return;
+    if (app_ && app_->IsStandaloneSvg() && !app_->Editing()) {
+        [self startSvgAnimation];
+    }
 
     // The view can stay first responder while the window loses key
     // status (the app is deactivated). Hide the caret then, and bring it
@@ -1454,10 +1460,38 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
                                                  repeats:YES];
 }
 
+- (void)startSvgAnimation {
+    if (svgAnimationTimer_) return;
+    if (!app_ || !app_->IsStandaloneSvg()) return;
+    svgAnimationStarted_ = [NSDate timeIntervalSinceReferenceDate];
+    svgAnimationTimer_ = [NSTimer scheduledTimerWithTimeInterval:1.0 / 60.0
+                                                         target:self
+                                                       selector:@selector(svgAnimationTick:)
+                                                       userInfo:nil
+                                                        repeats:YES];
+}
+
+- (void)stopSvgAnimation {
+    [svgAnimationTimer_ invalidate];
+    svgAnimationTimer_ = nil;
+    svgAnimationStarted_ = 0.0;
+}
+
+- (void)svgAnimationTick:(NSTimer*)timer {
+    (void)timer;
+    const NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+    const double elapsed = svgAnimationStarted_ == 0.0
+        ? 0.0
+        : static_cast<double>(now - svgAnimationStarted_);
+    content_->TickSvgAnimation(elapsed);
+    [self setNeedsDisplay:YES];
+}
+
 - (void)stopBlinking {
     [blinkTimer_ invalidate];
     blinkTimer_ = nil;
 }
+
 
 // The header band the last paint pinned, for the QA walk's trace line.
 - (float)qaPinnedHeaderHeight {
@@ -1523,6 +1557,7 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
 - (void)windowDidResignKey:(NSNotification*)notification {
     (void)notification;
     [self stopBlinking];
+    [self stopSvgAnimation];
     if (content_) content_->SetCaretVisible(false);
     [self setNeedsDisplay:YES];
 }
@@ -1533,25 +1568,33 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
 - (void)windowDidBecomeKey:(NSNotification*)notification {
     (void)notification;
     [self editingModeChanged:app_ && app_->Editing()];
+    if (app_ && app_->IsStandaloneSvg() && !app_->Editing()) {
+        [self startSvgAnimation];
+    }
 }
 
 - (void)editingModeChanged:(BOOL)editing {
     if (!content_) return;
-    if (!editing) {
+    if (editing) {
+        [self stopSvgAnimation];
         [self stopBlinking];
         content_->SetCaretVisible(false);
         [self setNeedsDisplay:YES];
         return;
     }
+    [self startSvgAnimation];
     if (!app_ || ![self.window isKeyWindow] ||
         [self.window firstResponder] != self ||
         !app_->selection().Empty()) {
+        content_->SetCaretVisible(false);
+        [self setNeedsDisplay:YES];
         return;
     }
     content_->SetCaretVisible(true);
     [self startBlinking];
     [self setNeedsDisplay:YES];
 }
+
 
 // The caret moved or the document changed: the blink restarts, the
 // caret is brought back into view and the view redraws.

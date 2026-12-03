@@ -47,6 +47,9 @@ class ContentView;
 // through the view's own key handling.
 - (void)documentEdited;
 
+// Starts or stops standalone SVG animation in view or edit mode.
+- (void)startSvgAnimation;
+- (void)stopSvgAnimation;
 // The QA walk parks the caret off and stops its blink: a still
 // capture must not depend on the blink phase.
 - (void)qaParkCaret;
