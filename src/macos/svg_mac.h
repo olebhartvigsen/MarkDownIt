@@ -16,6 +16,7 @@
 
 #include "platform/seams.h"
 #include "svgappearance.h"
+#include "svgsmil.h"
 
 namespace platform {
 
@@ -127,6 +128,9 @@ public:
         hiddenIds_ = ids;
     }
 
+    // Sets the scene's injected animation time for pure SMIL sampling.
+    void SetAnimationTime(double seconds) { animationTime_ = seconds; }
+
 private:
     // The size of the document.
     float width_ = 0.0f;
@@ -139,7 +143,8 @@ private:
     // The shapes of the document.
     std::vector<Shape> shapes_;
     std::vector<std::string> hiddenIds_;
-    // The page the shapes are painted on.
+    double animationTime_ = 0.0;
+    svg::SvgSmilTimeline smilTimeline_;
     svg::Appearance appearance_;
 };
 

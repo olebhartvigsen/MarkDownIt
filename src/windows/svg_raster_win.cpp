@@ -54,6 +54,10 @@ public:
         doc_.SetHiddenIds(ids);
     }
 
+    void SetAnimationTime(double seconds) override {
+        doc_.SetAnimationTime(seconds);
+    }
+
     float Width() const override { return doc_.Width(); }
     float Height() const override { return doc_.Height(); }
 

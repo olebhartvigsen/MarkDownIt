@@ -1296,6 +1296,7 @@ bool SvgDoc::Load(const std::string& xml) {
     // rewritten into an explicit group before the XML is parsed. The rewrite
     // is geometric only and leaves a document without markers untouched.
     const std::string expanded = svg::ExpandMarkers(xml);
+    smilTimeline_.Parse(expanded);
 
     pugi::xml_document document;
     const pugi::xml_parse_result result = document.load_buffer(
@@ -1427,8 +1428,32 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
     // The flip sends its near white to the paper like any other white
     // shape, so a baked white card becomes the page it sits on, which is
     // what it did before the scene took the colour decision over.
-    for (const Shape& shape : shapes_) {
-        if (shape.points.empty()) continue;
+    for (const Shape& baseShape : shapes_) {
+        if (baseShape.points.empty()) continue;
+        Shape shape = baseShape;
+
+        if (!shape.id.empty()) {
+            double tx = 0.0;
+            double ty = 0.0;
+            if (smilTimeline_.EvaluateTranslate(shape.id, animationTime_, &tx, &ty)) {
+                shape.placement.e += static_cast<float>(tx);
+                shape.placement.f += static_cast<float>(ty);
+            }
+
+            double width = 0.0;
+            if (shape.kind == Kind::Rect &&
+                smilTimeline_.EvaluateLength(shape.id, "width", animationTime_, &width) &&
+                shape.points.size() >= 2) {
+                shape.points[1].x = shape.points[0].x + static_cast<float>(width);
+            }
+            double height = 0.0;
+            if (shape.kind == Kind::Rect &&
+                smilTimeline_.EvaluateLength(shape.id, "height", animationTime_, &height) &&
+                shape.points.size() >= 2) {
+                shape.points[1].y = shape.points[0].y + static_cast<float>(height);
+            }
+        }
+
         if (std::find(hiddenIds_.begin(), hiddenIds_.end(), shape.id) !=
             hiddenIds_.end()) {
             continue;

@@ -2,12 +2,10 @@
 
 Date: 2026-12-01 (revised after a code and spec review)
 
-Status: implementation checkpoint complete (2026-12-02). Shared code for the element
-tree, view/edit state, visibility filtering, SMIL `set` click begin/end,
-external-resource classification and fragment activation is implemented. Both
-native shell paths forward internal SVG fragments into the shared model. Local
-C++ tests and all static alignment gates pass. Windows/macOS vendor compilation
-and CI capture gates remain to be run on CI.
+Status: implementation in progress (2026-12-03). Shared element, visibility,
+SMIL sampling, selector matching, hit testing and the SVG scene seam are
+implemented. Native timers, full paint/restyle integration and the remaining
+fixture inventory are in progress.
 
 Scope: add real interaction to standalone `.svg` documents on Windows and
 macOS, while keeping the existing static SVG renderer, image dark mode,

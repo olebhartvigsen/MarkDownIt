@@ -37,6 +37,9 @@ public:
     void SetHiddenIds(const std::vector<std::string>& ids) {
         if (scene_) scene_->SetHiddenIds(ids);
     }
+    void SetAnimationTime(double seconds) {
+        if (scene_) scene_->SetAnimationTime(seconds);
+    }
     float Width() const { return scene_ ? scene_->Width() : 0.0f; }
     float Height() const { return scene_ ? scene_->Height() : 0.0f; }
 

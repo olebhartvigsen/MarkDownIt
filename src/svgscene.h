@@ -30,7 +30,7 @@ public:
     // a raster never decides a colour.
     virtual void SetAppearance(const svg::Appearance& appearance) = 0;
 
-    // Sets the source element ids hidden by shared interaction state.
+    virtual void SetAnimationTime(double seconds) = 0;
     virtual void SetHiddenIds(const std::vector<std::string>& ids) = 0;
 
     // Reads `xml`, whose light-dark() the caller has already resolved.

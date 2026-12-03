@@ -1192,6 +1192,7 @@ void DocumentRenderer::PaintOverlays(float scrollOffset) {
                             layout::Utf32ToUtf8(block.node->raw);
                         SetSvgDocumentSource(svgSource);
                         svgDoc->SetHiddenIds(svgInteraction_.HiddenIds());
+                        svgDoc->SetAnimationTime(0.0);
                         svgDoc->Draw(*target_, *engine_,
                                      Rect{drawX, drawY,
                                           svgDoc->Width() * zoom_,

@@ -13,6 +13,9 @@ public:
     void SetAppearance(const svg::Appearance& appearance) override {
         doc_.SetAppearance(appearance);
     }
+    void SetAnimationTime(double seconds) override {
+        doc_.SetAnimationTime(seconds);
+    }
     void SetHiddenIds(const std::vector<std::string>& ids) override {
         doc_.SetHiddenIds(ids);
     }
