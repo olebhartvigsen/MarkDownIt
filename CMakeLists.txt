@@ -650,6 +650,7 @@ if(BUILD_TESTS)
         src/macos/svg_mac.cpp
         src/svgtext.cpp
         src/svglink.cpp
+        src/svgsmil.cpp
     )
     target_include_directories(MarkDownIt.svg-parity PRIVATE src)
     target_link_libraries(MarkDownIt.svg-parity PRIVATE pugixml)
