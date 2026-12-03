@@ -268,6 +268,18 @@ TEST(SvgSmil, ClickBeginsAndEndsSet) {
     EXPECT_TRUE(interaction.IsVisible("c"));
 }
 
+TEST(SvgSmil, AnimateTransformTranslateAndScale) {
+    svg::SvgSmilTimeline timeline;
+    ASSERT_TRUE(timeline.Parse(
+        "<svg><animateTransform href='#shape' attributeName='transform' "
+        "type='translate' from='0 0' to='100 50' dur='1s'/></svg>"));
+
+    double x = 0.0;
+    double y = 0.0;
+    EXPECT_TRUE(timeline.EvaluateTranslate("shape", 0.5, &x, &y));
+    EXPECT_NEAR(x, 50.0, 0.001);
+    EXPECT_NEAR(y, 25.0, 0.001);
+}
 TEST(SvgSmil, AnimatesLinearLengthAtFixedTime) {
     svg::SvgSmilTimeline timeline;
     ASSERT_TRUE(timeline.Parse(

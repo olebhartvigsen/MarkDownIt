@@ -51,6 +51,7 @@ bool ContainsClick(const std::vector<std::string>& events,
 bool SvgSmilTimeline::Parse(const std::string& xml) {
     rules_.clear();
     animateRules_.clear();
+    translateRules_.clear();
     if (xml.size() > 8u * 1024u * 1024u) return false;
 
     pugi::xml_document document;
@@ -98,6 +99,26 @@ bool SvgSmilTimeline::Parse(const std::string& xml) {
                 if (!rule.targetId.empty() && !rule.attributeName.empty()) {
                     animateRules_.push_back(rule);
                 }
+            }
+        }
+        if (node.type() == pugi::node_element &&
+            std::string(node.name()) == "animateTransform") {
+            const pugi::xml_attribute href = node.attribute("href");
+            if (href && std::string(node.attribute("type").value()) == "translate") {
+                std::string target = href.value();
+                if (!target.empty() && target.front() == '#') target.erase(target.begin());
+
+                SvgTranslateRule rule;
+                rule.targetId = target;
+                const char* from = node.attribute("from").value();
+                const char* to = node.attribute("to").value();
+                std::sscanf(from, "%lf %lf", &rule.fromX, &rule.fromY);
+                std::sscanf(to, "%lf %lf", &rule.toX, &rule.toY);
+                std::string dur = node.attribute("dur").value();
+                if (!dur.empty() && dur.back() == 's') dur.pop_back();
+                rule.durationSeconds = std::strtod(dur.c_str(), nullptr);
+                if (rule.durationSeconds <= 0.0) rule.durationSeconds = 1.0;
+                if (!rule.targetId.empty()) translateRules_.push_back(rule);
             }
         }
         for (pugi::xml_node child = node.first_child(); child;
@@ -148,6 +169,23 @@ bool SvgSmilTimeline::EvaluateLength(const std::string& targetId,
         if (t < 0.0) t = 0.0;
         if (t > 1.0) t = 1.0;
         *value = rule.from + (rule.to - rule.from) * t;
+        return true;
+    }
+    return false;
+}
+
+bool SvgSmilTimeline::EvaluateTranslate(const std::string& targetId,
+                                        double seconds,
+                                        double* x,
+                                        double* y) const {
+    if (x == nullptr || y == nullptr) return false;
+    for (const SvgTranslateRule& rule : translateRules_) {
+        if (rule.targetId != targetId) continue;
+        double t = seconds / rule.durationSeconds;
+        if (t < 0.0) t = 0.0;
+        if (t > 1.0) t = 1.0;
+        *x = rule.fromX + (rule.toX - rule.fromX) * t;
+        *y = rule.fromY + (rule.toY - rule.fromY) * t;
         return true;
     }
     return false;

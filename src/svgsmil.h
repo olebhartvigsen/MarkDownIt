@@ -23,6 +23,15 @@ struct SvgAnimateRule {
     double durationSeconds = 1.0;
 };
 
+struct SvgTranslateRule {
+    std::string targetId;
+    double fromX = 0.0;
+    double fromY = 0.0;
+    double toX = 0.0;
+    double toY = 0.0;
+    double durationSeconds = 1.0;
+};
+
 class SvgSmilTimeline {
 public:
     bool Parse(const std::string& xml);
@@ -31,10 +40,15 @@ public:
                         const std::string& attributeName,
                         double seconds,
                         double* value) const;
+    bool EvaluateTranslate(const std::string& targetId,
+                           double seconds,
+                           double* x,
+                           double* y) const;
 
 private:
     std::vector<SvgSetRule> rules_;
     std::vector<SvgAnimateRule> animateRules_;
+    std::vector<SvgTranslateRule> translateRules_;
 };
 
 }  // namespace svg
