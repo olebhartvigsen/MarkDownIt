@@ -121,6 +121,12 @@ public:
     // The shapes of the document, which the reader fills.
     std::vector<Shape>& shapes() { return shapes_; }
 
+    // Sets which source element ids are hidden. The draw path skips those
+    // shapes and all descendants inherited under an id on the shape.
+    void SetHiddenIds(const std::vector<std::string>& ids) {
+        hiddenIds_ = ids;
+    }
+
 private:
     // The size of the document.
     float width_ = 0.0f;
@@ -132,6 +138,7 @@ private:
     float viewBoxHeight_ = 0.0f;
     // The shapes of the document.
     std::vector<Shape> shapes_;
+    std::vector<std::string> hiddenIds_;
     // The page the shapes are painted on.
     svg::Appearance appearance_;
 };

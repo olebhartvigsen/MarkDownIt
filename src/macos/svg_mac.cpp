@@ -1429,6 +1429,10 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
     // what it did before the scene took the colour decision over.
     for (const Shape& shape : shapes_) {
         if (shape.points.empty()) continue;
+        if (std::find(hiddenIds_.begin(), hiddenIds_.end(), shape.id) !=
+            hiddenIds_.end()) {
+            continue;
+        }
 
         // The colours the document wrote, as the page this picture lands
         // on shows them. This is the only place the appearance is applied,
