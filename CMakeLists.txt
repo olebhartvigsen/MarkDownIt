@@ -685,7 +685,7 @@ endif()
 
 # Portable shared SVG test executable. Keeps Linux sanitizer jobs independent
 # of the platform-only MarkDownIt.tests target.
-if(BUILD_TESTS)
+if(BUILD_TESTS AND NOT WIN32)
     add_executable(MarkDownIt.svg-tests
         tests/test_main.cpp
         tests/svglink_test.cpp
