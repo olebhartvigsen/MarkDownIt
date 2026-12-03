@@ -112,6 +112,12 @@ public:
     void SetCaretRect(bool visible, float x, float y, float height) {
         frame_.SetCaretRect(visible, x, y, height);
     }
+    // One word step through the drawn text (Ctrl+Arrow). The frame knows
+    // which bytes are drawn, so a step never stops inside a hidden marker
+    // or on a table's separator row, which draws a rule and no text.
+    uint32_t StepWord(uint32_t offset, bool left) const {
+        return frame_.StepWord(offset, left);
+    }
     bool StandaloneSvg() const { return standaloneSvg_; }
 
     void SetLayoutCache(LayoutCache* cache) { cache_ = cache; }
