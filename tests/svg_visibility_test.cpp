@@ -1,0 +1,39 @@
+#include "gtest_lite.h"
+#include "svginteraction.h"
+
+TEST(SvgVisibility, HiddenElementLeavesNoPointerOrFocusState) {
+    svg::SvgInteraction interaction;
+    interaction.SetHovered("item-a");
+    interaction.SetFocused("item-a");
+
+    interaction.SetHidden("item-a");
+
+    EXPECT_EQ("", interaction.HoveredId());
+    EXPECT_EQ("", interaction.ActiveId());
+    EXPECT_EQ("", interaction.FocusedId());
+    svg::SvgHit hit;
+    interaction.AddHitRect("item-a", 0.0f, 0.0f, 20.0f, 20.0f);
+    EXPECT_FALSE(interaction.HitTest(10.0f, 10.0f, &hit));
+}
+
+TEST(SvgVisibility, ToggleRapidlyReturnsToBase) {
+    svg::SvgInteraction interaction;
+    interaction.Toggle("item-a");
+    EXPECT_FALSE(interaction.IsVisible("item-a"));
+    interaction.Toggle("item-a");
+    EXPECT_TRUE(interaction.IsVisible("item-a"));
+    interaction.SetHidden("item-b");
+    interaction.ResetVisibility();
+    EXPECT_TRUE(interaction.IsVisible("item-b"));
+}
+
+TEST(SvgVisibility, EditAndViewResetVisibilityAndPointerState) {
+    svg::SvgInteraction interaction;
+    interaction.SetHidden("item-a");
+    interaction.SetHovered("item-b");
+    interaction.SetMode(svg::SvgMode::Edit);
+    EXPECT_TRUE(interaction.IsVisible("item-a"));
+    EXPECT_EQ("", interaction.HoveredId());
+    interaction.SetMode(svg::SvgMode::View);
+    EXPECT_TRUE(interaction.IsVisible("item-a"));
+}

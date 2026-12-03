@@ -169,7 +169,11 @@ bool SvgInteraction::IsVisible(const std::string& id) const {
 }
 
 void SvgInteraction::SetHidden(const std::string& id) {
-    if (!id.empty()) hiddenIds_.insert(id);
+    if (id.empty()) return;
+    hiddenIds_.insert(id);
+    if (hoveredId_ == id) hoveredId_.clear();
+    if (activeId_ == id) activeId_.clear();
+    if (focusedId_ == id) focusedId_.clear();
 }
 
 void SvgInteraction::SetVisible(const std::string& id) {
