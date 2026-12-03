@@ -212,6 +212,16 @@ TEST(SvgInteraction, ToggleHiddenStateChangesOnEachClick) {
     EXPECT_TRUE(interaction.IsVisible("details"));
 }
 
+TEST(SvgSelector, EmptyAndUnknownFragmentClearTarget) {
+    svg::SvgInteraction interaction;
+    interaction.SetTarget("category-b");
+    interaction.SetTarget("");
+    EXPECT_TRUE(interaction.TargetId().empty());
+
+    interaction.SetTarget("missing-id");
+    interaction.SetTarget("");
+    EXPECT_TRUE(interaction.TargetId().empty());
+}
 TEST(SvgSelector, TargetFragmentKeepsOnlyMatchingSiblingVisible) {
     svg::SvgInteraction interaction;
     interaction.SetTarget("category-b");

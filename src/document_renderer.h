@@ -212,7 +212,9 @@ public:
 
     void ActivateSvgFragment(const std::string& href) {
         if (sourceMode_ || href.empty() || href.front() != '#') return;
-        svgTimeline_.OnClick(href.substr(1), svgInteraction_);
+        const std::string id = href.substr(1);
+        svgInteraction_.SetTarget(id);
+        svgTimeline_.OnClick(id, svgInteraction_);
     }
 
     // The source text the caret normalization reads. The renderer keeps
