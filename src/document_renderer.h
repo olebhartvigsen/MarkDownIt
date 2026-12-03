@@ -208,6 +208,16 @@ public:
 
     void SetSvgDocumentSource(const std::string& xml) {
         svgTimeline_.Parse(xml);
+        svgAnimationDriver_.SetActive(
+            xml.find("<animate") != std::string::npos);
+        if (!svgAnimationDriver_.Active()) svgAnimationTime_ = 0.0;
+    }
+
+    void TickSvgAnimation(double seconds) {
+        double time = 0.0;
+        if (svgAnimationDriver_.Tick(seconds, &time)) {
+            svgAnimationTime_ = time;
+        }
     }
 
     void ActivateSvgFragment(const std::string& href) {
@@ -246,6 +256,8 @@ public:
     void SetSourceMode(bool on) {
         sourceMode_ = on;
         svgInteraction_.SetMode(on ? svg::SvgMode::Edit : svg::SvgMode::View);
+        svgAnimationDriver_.SetActive(on ? false : svgAnimationDriver_.Active());
+        if (on) svgAnimationTime_ = 0.0;
         caretCache_.SetSyntaxRevealed(on);
         ++themeEpoch_;
     }
@@ -817,6 +829,8 @@ private:
     bool standaloneSvg_ = false;
     svg::SvgInteraction svgInteraction_;
     svg::SvgSmilTimeline svgTimeline_;
+    svg::SvgAnimationDriver svgAnimationDriver_;
+    double svgAnimationTime_ = 0.0;
     int searchCurrent_ = -1;
     // The zoom of the document.
     float zoom_ = 1.0f;

@@ -1457,8 +1457,24 @@ void AppWindow::ToggleSourceView() {
 // a document open all end here, so all three refresh the same things: the
 // view's own layout, the scroll, the ribbon toggle and the find scope.
 void AppWindow::SetSourceView(bool on) {
-    if (source_view_ == on) return;
+    if (source_view_ == on) {
+        if (!on && controller_.fileFormat().isSvg && !svg_animation_timer_) {
+            svg_animation_started_ = GetTickCount64();
+            svg_animation_timer_ = SetTimer(hwnd_content_, 9, 16, nullptr);
+        }
+        return;
+    }
     source_view_ = on;
+    if (on) {
+        if (svg_animation_timer_) {
+            KillTimer(hwnd_content_, svg_animation_timer_);
+            svg_animation_timer_ = 0;
+        }
+        svg_animation_started_ = 0;
+    } else if (controller_.fileFormat().isSvg && !svg_animation_timer_) {
+        svg_animation_started_ = GetTickCount64();
+        svg_animation_timer_ = SetTimer(hwnd_content_, 9, 16, nullptr);
+    }
     // Invalidate the ribbon toggle state.
     if (g_pRibbonFramework) {
         g_pRibbonFramework->InvalidateUICommand(IDC_CMD_SOURCE,
@@ -7496,6 +7512,21 @@ LRESULT AppWindow::ContentWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             } else if (wp == 8) {
                 // The painted caret's blink phase (the system's interval).
                 BlinkPaintedCaret();
+            } else if (wp == 9) {
+                if (source_view_ || !controller_.fileFormat().isSvg) {
+                    if (svg_animation_timer_) {
+                        KillTimer(hwnd, 9);
+                        svg_animation_timer_ = 0;
+                        svg_animation_started_ = 0;
+                    }
+                } else {
+                    const ULONGLONG now = GetTickCount64();
+                    const double elapsed = svg_animation_started_ == 0
+                        ? 0.0
+                        : static_cast<double>(now - svg_animation_started_) / 1000.0;
+                    renderer_.TickSvgAnimation(elapsed);
+                    Repaint();
+                }
             } else if (wp == 4) {
                 OnScrollTick();
             } else if (wp == 2) {

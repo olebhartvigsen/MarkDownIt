@@ -271,6 +271,10 @@ public:
     // recorded during the last frame, so an answer always describes what
     // is on screen.
     bool SvgLinkAt(float docX, float docY, std::string* href) const;
+    void TickSvgAnimation(double seconds) {
+        frame_.TickSvgAnimation(seconds);
+    }
+
     void ActivateSvgFragment(const std::string& href) {
         frame_.ActivateSvgFragment(href);
     }

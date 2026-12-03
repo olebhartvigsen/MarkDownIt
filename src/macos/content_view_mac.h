@@ -256,6 +256,10 @@ public:
         return renderer_.SvgLinkInView(x, y, href);
     }
 
+    void TickSvgAnimation(double seconds) {
+        renderer_.TickSvgAnimation(seconds);
+    }
+
     void ActivateSvgFragment(const std::string& href) {
         renderer_.ActivateSvgFragment(href);
     }

@@ -390,6 +390,8 @@ private:
     bool&           pending_run_active_;
     uint32_t&       pending_run_suffix_bytes_;
     UINT_PTR        reparse_timer_ = 0;
+    UINT_PTR        svg_animation_timer_ = 0;
+    ULONGLONG       svg_animation_started_ = 0;
     bool        reparse_pending_ = false;
 
     // File lifecycle
