@@ -7,8 +7,22 @@ const browser = process.env.CHROME || "chromium";
 const profile = fs.mkdtempSync("/tmp/svg-oracle-");
 const proc = spawn(browser, ["--headless=new", "--disable-gpu", "--no-sandbox", `--remote-debugging-port=9222`, `--user-data-dir=${profile}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
 
-setTimeout(async () => {
-  const target = await fetch("http://127.0.0.1:9222/json").then(r => r.json()).then(a => a[0]);
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+(async () => {
+  let targets = null;
+  for (let attempt = 0; attempt < 60 && targets === null; ++attempt) {
+    try {
+      targets = await fetch("http://127.0.0.1:9222/json").then(r => r.json());
+    } catch {
+      await sleep(250);
+    }
+  }
+  if (!targets || targets.length === 0) {
+    proc.kill("SIGTERM");
+    throw new Error("Chromium DevTools endpoint did not start on port 9222");
+  }
+  const target = targets[0];
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   let id = 0;
   const pending = new Map();
@@ -31,4 +45,4 @@ setTimeout(async () => {
   fs.writeFileSync(process.argv[2] || "tests/golden/svg-interaction-oracle.json", JSON.stringify({ schema: 1, reference: "chromium", cases }, null, 2) + "\n");
   ws.close(); proc.kill("SIGTERM");
   process.exit(0);
-}, 500);
+})();

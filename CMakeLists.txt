@@ -683,6 +683,25 @@ if(BUILD_TESTS)
     set_target_properties(MarkDownIt.svg-interaction-dump PROPERTIES WIN32_EXECUTABLE OFF)
 endif()
 
+# Portable shared SVG test executable. Keeps Linux sanitizer jobs independent
+# of the platform-only MarkDownIt.tests target.
+if(BUILD_TESTS)
+    add_executable(MarkDownIt.svg-tests
+        tests/test_main.cpp
+        tests/svglink_test.cpp
+        tests/svg_interaction_fuzz_test.cpp
+        src/svgtree.cpp
+        src/svginteraction.cpp
+        src/svgsmil.cpp
+        src/svglink.cpp
+        src/macos/svg_mac.cpp
+        src/svgtext.cpp
+    )
+    target_include_directories(MarkDownIt.svg-tests PRIVATE src tests)
+    target_link_libraries(MarkDownIt.svg-tests PRIVATE pugixml)
+    target_compile_features(MarkDownIt.svg-tests PRIVATE cxx_std_17)
+endif()
+
 # Both platforms lay out the parity fixtures with the fixed-width fake
 # text engine (tests/fake_text_engine.h) and write a canonical JSON
 # dump: block order, rectangles, line breaks, table column widths,

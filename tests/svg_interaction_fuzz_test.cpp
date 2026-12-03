@@ -24,14 +24,14 @@ TEST(SvgInteractionFuzz, FixedSeedMutationsStayBounded) {
         svg::SvgTree tree;
         tree.Parse(xml);
     }
-    CHECK(true);
+    EXPECT_TRUE(true);
 }
 
 TEST(SvgInteractionPerf, AnimationTickOnlyWhenActive) {
     svg::SvgAnimationDriver driver;
     double time = 0.0;
-    CHECK(!driver.Tick(0.0, &time));
+    EXPECT_FALSE(driver.Tick(0.0, &time));
     driver.SetActive(true);
-    CHECK(driver.Tick(3.0, &time));
-    CHECK_CLOSE(3.0, time, 0.0001);
+    EXPECT_TRUE(driver.Tick(3.0, &time));
+    EXPECT_NEAR(3.0, time, 0.0001);
 }

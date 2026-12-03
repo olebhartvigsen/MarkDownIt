@@ -8,20 +8,20 @@ TEST(SvgInteractionWin, PostedMouseAndKeyReachSharedModel) {
     interaction.SetHovered("link");
     interaction.SetActive("link");
     interaction.SetFocused("link");
-    CHECK_EQ("link", interaction.HoveredId());
-    CHECK_EQ("link", interaction.ActiveId());
-    CHECK_EQ("link", interaction.FocusedId());
+    EXPECT_EQ("link", interaction.HoveredId());
+    EXPECT_EQ("link", interaction.ActiveId());
+    EXPECT_EQ("link", interaction.FocusedId());
 }
 
 TEST(SvgInteractionWin, FakeTimerTracksAnimationAndMode) {
     svg::SvgAnimationDriver driver;
     double time = -1.0;
-    CHECK(!driver.Tick(0.5, &time));
+    EXPECT_FALSE(driver.Tick(0.5, &time));
     driver.SetActive(true);
-    CHECK(driver.Tick(0.5, &time));
-    CHECK_CLOSE(0.5, time, 0.0001);
+    EXPECT_TRUE(driver.Tick(0.5, &time));
+    EXPECT_NEAR(0.5, time, 0.0001);
     driver.SetActive(false);
-    CHECK(!driver.Tick(1.0, &time));
+    EXPECT_FALSE(driver.Tick(1.0, &time));
 }
 
 TEST(SvgInteractionWin, EditModeClearsAndStops) {
@@ -30,8 +30,8 @@ TEST(SvgInteractionWin, EditModeClearsAndStops) {
     interaction.SetActive("button");
     interaction.SetFocused("button");
     interaction.SetMode(svg::SvgMode::Edit);
-    CHECK_EQ("", interaction.HoveredId());
-    CHECK_EQ("", interaction.ActiveId());
-    CHECK_EQ("", interaction.FocusedId());
+    EXPECT_EQ("", interaction.HoveredId());
+    EXPECT_EQ("", interaction.ActiveId());
+    EXPECT_EQ("", interaction.FocusedId());
 }
 #endif
