@@ -38,6 +38,13 @@ void SvgInteraction::ResetVisibility() {
     targetId_.clear();
 }
 
+std::vector<std::string> SvgInteraction::HiddenIds() const {
+    std::vector<std::string> ids;
+    ids.reserve(hiddenIds_.size());
+    for (const std::string& id : hiddenIds_) ids.push_back(id);
+    return ids;
+}
+
 void SvgInteraction::SetTarget(const std::string& id) {
     if (mode_ == SvgMode::Edit) {
         targetId_.clear();

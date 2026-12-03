@@ -10,6 +10,7 @@
 #include "svgsmil.h"
 
 #include <string>
+#include <algorithm>
 
 namespace {
 
@@ -159,6 +160,16 @@ TEST(SvgTree, HrefWinsOverXlinkHrefAndIndexIsDocumentOrder) {
     ASSERT_EQ(tree.Elements().size(), 6u);
 }
 
+TEST(SvgInteraction, HiddenIdsExportOnlyHiddenElements) {
+    svg::SvgInteraction interaction;
+    interaction.SetHidden("category-b");
+    interaction.SetHidden("category-c");
+
+    const std::vector<std::string> ids = interaction.HiddenIds();
+    ASSERT_EQ(ids.size(), 2u);
+    EXPECT_TRUE(std::find(ids.begin(), ids.end(), "category-b") != ids.end());
+    EXPECT_TRUE(std::find(ids.begin(), ids.end(), "category-c") != ids.end());
+}
 TEST(SvgInteraction, ViewEditViewResetsVisibility) {
     svg::SvgInteraction interaction;
     interaction.SetMode(svg::SvgMode::View);

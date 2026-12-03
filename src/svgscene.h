@@ -12,6 +12,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "platform/seams.h"
 #include "svgappearance.h"
@@ -28,6 +29,9 @@ public:
     // scene, which is where a black fill becomes the ink of a dark page;
     // a raster never decides a colour.
     virtual void SetAppearance(const svg::Appearance& appearance) = 0;
+
+    // Sets the source element ids hidden by shared interaction state.
+    virtual void SetHiddenIds(const std::vector<std::string>& ids) = 0;
 
     // Reads `xml`, whose light-dark() the caller has already resolved.
     // False when nothing drawable is in it.

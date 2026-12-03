@@ -33,6 +33,7 @@ public:
     void SetVisible(const std::string& id);
     void Toggle(const std::string& id);
     void ResetVisibility();
+    std::vector<std::string> HiddenIds() const;
 
     const std::string& TargetId() const { return targetId_; }
     void SetTarget(const std::string& id);

@@ -50,6 +50,10 @@ public:
         doc_.SetAppearance(appearance);
     }
 
+    void SetHiddenIds(const std::vector<std::string>& ids) override {
+        doc_.SetHiddenIds(ids);
+    }
+
     float Width() const override { return doc_.Width(); }
     float Height() const override { return doc_.Height(); }
 
