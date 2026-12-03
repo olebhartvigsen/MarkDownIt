@@ -939,7 +939,7 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
     switch (vk) {
         case VK_LEFT: {
             const uint32_t stepped =
-                ctrl ? MoveWordLeft(buffer_, sel_.active.offset)
+                ctrl ? renderer_.StepWord(sel_.active.offset, /*left=*/true)
                      : MoveLeft(buffer_, sel_.active.offset, &layout_cache_);
             uint32_t newOffset =
                 HorizontalTarget(sel_, /*left=*/true, shift, stepped);
@@ -963,7 +963,7 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
         }
         case VK_RIGHT: {
             const uint32_t stepped =
-                ctrl ? MoveWordRight(buffer_, sel_.active.offset)
+                ctrl ? renderer_.StepWord(sel_.active.offset, /*left=*/false)
                      : MoveRight(buffer_, sel_.active.offset, &layout_cache_);
             uint32_t newOffset =
                 HorizontalTarget(sel_, /*left=*/false, shift, stepped);

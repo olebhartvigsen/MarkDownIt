@@ -1389,6 +1389,45 @@ TEST(DocumentRenderer, StepsSkipTheHiddenMarkers) {
     EXPECT_EQ(renderer.StepWord(9u, true), 8u);
 }
 
+// Ctrl+Right has to land on drawn text on every press. The raw word step
+// walks from byte to byte, so it stops inside the markers, inside the gap
+// bytes between blocks, and inside a table's separator row — a row that
+// draws a rule and no text. The caret then stood in the middle of a word
+// or on a table border. The renderer's step snaps to the drawn text.
+TEST(DocumentRenderer, WordStepsStayOnDrawnTextPastATable) {
+    FakeEngine engine;
+    DocumentRenderer renderer;
+    renderer.SetTextEngine(&engine);
+    renderer.SetTheme(BaseMetrics(), BasePalette());
+    const std::string source =
+        "IT Hub organiserer AU's data i syv artifact-kategorier.\n"
+        "\n"
+        "| Kategori | Antal |\n"
+        "| --- | --- |\n"
+        "| Informationsmodel | 1 |\n";
+    Document doc;
+    ASSERT_TRUE(ParseMarkdown(source, doc));
+    renderer.SetSourceText(&source);
+    renderer.Measure(doc, 1400.0f);
+    ASSERT_GE(renderer.blocks().size(), 2u);
+
+    uint32_t offset = 0;
+    for (int step = 0; step < 16; ++step) {
+        const uint32_t next = renderer.StepWord(offset, false);
+        ASSERT_GT(next, offset);
+        EXPECT_TRUE(renderer.OffsetIsRendered(next));
+        offset = next;
+    }
+
+    // And back again: never onto a byte that draws nothing.
+    for (int step = 0; step < 16; ++step) {
+        const uint32_t back = renderer.StepWord(offset, true);
+        ASSERT_LT(back, offset);
+        EXPECT_TRUE(renderer.OffsetIsRendered(back));
+        offset = back;
+    }
+}
+
 TEST(DocumentRenderer, PointToOffsetIsExactBetweenCharacters) {
     FakeEngine engine;
     DocumentRenderer renderer;
