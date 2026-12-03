@@ -833,10 +833,14 @@ jobs:
           # tests/mermaid_golden_test.cpp) but is still golden-regenerated.
           node tools/mermaid-oracle/dump.mjs tests/mermaid/flowchart.txt > /tmp/golden/12-flowchart.json
       - name: Install Chromium for the SVG interaction oracle
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq chromium
+        run: |
+          npx --yes playwright@1.58.2 install chromium
+          CHROME=$(find "$HOME/.cache/ms-playwright" -type f -name chrome -print -quit)
+          test -n "$CHROME"
+          echo "CHROME=$CHROME" >> "$GITHUB_ENV"
       - name: Regenerate the SVG interaction browser oracle
         run: |
-          CHROME=/usr/bin/chromium node --experimental-websocket tools/svg-interaction-oracle/oracle.mjs /tmp/svg-interaction-oracle.json
+          CHROME="$CHROME" node --experimental-websocket tools/svg-interaction-oracle/oracle.mjs /tmp/svg-interaction-oracle.json
           diff -u tests/golden/svg-interaction-oracle.json /tmp/svg-interaction-oracle.json
       - name: Fail if committed goldens drift from the oracle
         run: |

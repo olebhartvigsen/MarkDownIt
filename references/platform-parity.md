@@ -360,6 +360,8 @@ row whose pattern matches nothing on its platform is stale and fails.
 | SeamConformance.CoreTextEngineFollowsTheSeam | macos | The Core Text enrollment in the shared conformance grid. The grid itself runs on both runners through the fake engine; the DirectWrite engine has its own row above. |
 | SeamConformance.CoreTextEngineDrawsALaidOutBlock | macos | The laid out block grid over the Core Text engine and the Core Graphics target. The same block assertions run on both runners through the fake engine and the portable path. |
 | SvgNativeMac.* | macos | The CoreGraphics SVG probes behind the same seam. |
+| SvgInteractionWin.* | windows | The Win32 mouse, key, timer and edit-mode adapter tests exercise the hidden test host and the fake shell route. The shared SVG interaction suite and timer state tests run on both targets. |
+| SvgInteractionMac.* | macos | The AppKit mouse, key, timer and edit-mode adapter tests exercise a synthesized NSEvent on the content view and a fake timer. The shared SVG interaction suite and timer state tests run on both targets. |
 | DocumentRenderer.* | macos | The shared document renderer's layout arithmetic, compiled into the mac test target only. The Windows exe uses the same class; its shell is covered by the RendererWin suite above, and the portable rules (the source view pitch, the breaks) run on both runners in `tests/source_view_pitch_test.cpp`. |
 
 ## Sources built by no target
