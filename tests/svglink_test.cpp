@@ -301,6 +301,20 @@ TEST(SvgSmil, AnimateTransformTranslateAndScale) {
     EXPECT_NEAR(x, 50.0, 0.001);
     EXPECT_NEAR(y, 25.0, 0.001);
 }
+TEST(SvgSmil, AnimationDriverTicksOnlyInViewMode) {
+    svg::SvgAnimationDriver driver;
+    driver.SetActive(true);
+    EXPECT_TRUE(driver.Active());
+
+    double t = 0.0;
+    EXPECT_TRUE(driver.Tick(0.5, &t));
+    EXPECT_NEAR(t, 0.5, 0.001);
+
+    driver.SetActive(false);
+    EXPECT_FALSE(driver.Active());
+    EXPECT_FALSE(driver.Tick(1.0, &t));
+}
+
 TEST(SvgSmil, AnimatesLinearLengthAtFixedTime) {
     svg::SvgSmilTimeline timeline;
     ASSERT_TRUE(timeline.Parse(

@@ -32,6 +32,22 @@ struct SvgTranslateRule {
     double durationSeconds = 1.0;
 };
 
+class SvgAnimationDriver {
+public:
+    bool Active() const { return active_; }
+    void SetActive(bool active) { active_ = active; }
+    bool Tick(double seconds, double* time) {
+        if (!active_) return false;
+        timeSeconds_ = seconds;
+        if (time) *time = timeSeconds_;
+        return true;
+    }
+
+private:
+    bool active_ = false;
+    double timeSeconds_ = 0.0;
+};
+
 class SvgSmilTimeline {
 public:
     bool Parse(const std::string& xml);
