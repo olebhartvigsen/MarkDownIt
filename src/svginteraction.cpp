@@ -1,6 +1,104 @@
 #include "svginteraction.h"
 
+#include <cmath>
+#include <algorithm>
+
 namespace svg {
+namespace {
+
+bool PointInEllipse(float u, float v, const SvgHitShape& shape) {
+    if (shape.rx <= 0.0f || shape.ry <= 0.0f) return false;
+    const float dx = (u-shape.cx)/shape.rx;
+    const float dy = (v-shape.cy)/shape.ry;
+    return dx*dx + dy*dy <= 1.0f;
+}
+
+float PointSegmentDistance(float u, float v,
+                           float x1, float y1, float x2, float y2) {
+    const float dx = x2-x1;
+    const float dy = y2-y1;
+    const float lengthSquared = dx*dx + dy*dy;
+    if (lengthSquared <= 0.0f)
+        return std::sqrt((u-x1)*(u-x1)+(v-y1)*(v-y1));
+    float t = ((u-x1)*dx+(v-y1)*dy)/lengthSquared;
+    t = std::max(0.0f, std::min(1.0f, t));
+    const float px = x1+t*dx;
+    const float py = y1+t*dy;
+    return std::sqrt((u-px)*(u-px)+(v-py)*(v-py));
+}
+
+bool PointInPolygon(float u, float v, const std::vector<float>& points) {
+    bool inside = false;
+    if (points.size() < 6u) return false;
+    for (std::size_t i = 0, j = points.size()-2u;
+         i < points.size(); j=i, i+=2u) {
+        const float xi=points[i], yi=points[i+1];
+        const float xj=points[j], yj=points[j+1];
+        const bool crosses=((yi>v)!=(yj>v)) &&
+            (u<(xj-xi)*(v-yi)/(yj-yi+0.0000001f)+xi);
+        if (crosses) inside=!inside;
+    }
+    return inside;
+}
+
+bool PointerShapeMatches(const SvgHitShape& shape, float u, float v) {
+    switch (shape.pointerEvents) {
+        case SvgPointerEvents::None: return false;
+        case SvgPointerEvents::Fill:
+        case SvgPointerEvents::VisibleFill:
+        case SvgPointerEvents::Stroke:
+        case SvgPointerEvents::VisibleStroke:
+        case SvgPointerEvents::Painted:
+        case SvgPointerEvents::VisiblePainted:
+        case SvgPointerEvents::Visible:
+        case SvgPointerEvents::All:
+        case SvgPointerEvents::Auto:
+            break;
+        case SvgPointerEvents::BoundingBox:
+            if (shape.kind == SvgHitShapeKind::Rect)
+                return u>=shape.x && u<=shape.x+shape.width &&
+                       v>=shape.y && v<=shape.y+shape.height;
+            return false;
+    }
+
+    switch (shape.kind) {
+        case SvgHitShapeKind::Rect:
+            if (u<shape.x || u>shape.x+shape.width ||
+                v<shape.y || v>shape.y+shape.height) return false;
+            if (shape.pointerEvents==SvgPointerEvents::Fill ||
+                shape.pointerEvents==SvgPointerEvents::VisibleFill)
+                return shape.hasFill;
+            if (shape.pointerEvents==SvgPointerEvents::Stroke ||
+                shape.pointerEvents==SvgPointerEvents::VisibleStroke)
+                return shape.hasStroke;
+            return shape.hasFill || shape.hasStroke;
+        case SvgHitShapeKind::Ellipse:
+            if (shape.pointerEvents==SvgPointerEvents::Fill ||
+                shape.pointerEvents==SvgPointerEvents::VisibleFill)
+                return shape.hasFill && PointInEllipse(u,v,shape);
+            if (shape.pointerEvents==SvgPointerEvents::Stroke ||
+                shape.pointerEvents==SvgPointerEvents::VisibleStroke)
+                return shape.hasStroke && std::sqrt(((u-shape.cx)/shape.rx)*((u-shape.cx)/shape.rx)+((v-shape.cy)/shape.ry)*((v-shape.cy)/shape.ry)) >= 1.0f-0.1f;
+            if (!shape.hasFill) return false;
+            return PointInEllipse(u,v,shape);
+        case SvgHitShapeKind::Line:
+            if (!shape.hasStroke) return false;
+            return PointSegmentDistance(u,v,shape.x1,shape.y1,
+                                        shape.x2,shape.y2)<=shape.strokeWidth*0.5f;
+        case SvgHitShapeKind::Polygon:
+            if (shape.pointerEvents==SvgPointerEvents::Stroke &&
+                shape.hasStroke) {
+                for (std::size_t i=0; i+3u<shape.points.size(); i+=2u)
+                    if (PointSegmentDistance(u,v,shape.points[i],shape.points[i+1],
+                                             shape.points[i+2],shape.points[i+3])<=1.0f)
+                        return true;
+            }
+            return shape.hasFill && PointInPolygon(u,v,shape.points);
+    }
+    return false;
+}
+
+}
 
 void SvgInteraction::SetMode(SvgMode mode) {
     if (mode_ == mode) return;
@@ -99,15 +197,100 @@ bool SvgInteraction::MatchesStateSelector(const std::string& state) const {
 
 void SvgInteraction::AddHitRect(const std::string& id, float x, float y,
                                 float width, float height) {
+    AddHitRect(id, x, y, width, height, true, false,
+               SvgPointerEvents::VisiblePainted);
+}
+
+void SvgInteraction::AddHitRect(const std::string& id, float x, float y,
+                                float width, float height, bool hasFill,
+                                bool hasStroke,
+                                SvgPointerEvents pointerEvents) {
+    SvgHitShape shape;
+    shape.id = id;
+    shape.kind = SvgHitShapeKind::Rect;
+    shape.pointerEvents = pointerEvents;
+    shape.hasFill = hasFill;
+    shape.hasStroke = hasStroke;
+    shape.x = x;
+    shape.y = y;
+    shape.width = width;
+    shape.height = height;
+    hitShapes_.push_back(shape);
     hitRects_.push_back(SvgHitRect{id, x, y, width, height});
+}
+
+void SvgInteraction::AddHitEllipse(const std::string& id, float cx, float cy,
+                                   float rx, float ry, bool hasFill,
+                                   bool hasStroke,
+                                   SvgPointerEvents pointerEvents) {
+    SvgHitShape shape;
+    shape.id = id;
+    shape.kind = SvgHitShapeKind::Ellipse;
+    shape.pointerEvents = pointerEvents;
+    shape.hasFill = hasFill;
+    shape.hasStroke = hasStroke;
+    shape.cx = cx;
+    shape.cy = cy;
+    shape.rx = rx;
+    shape.ry = ry;
+    hitShapes_.push_back(shape);
+    hitRects_.push_back(SvgHitRect{id, cx-rx, cy-ry, rx*2.0f, ry*2.0f});
+}
+
+void SvgInteraction::AddHitLine(const std::string& id, float x1, float y1,
+                                float x2, float y2, bool hasFill,
+                                bool hasStroke, float strokeWidth) {
+    SvgHitShape shape;
+    shape.id = id;
+    shape.kind = SvgHitShapeKind::Line;
+    shape.pointerEvents = SvgPointerEvents::Stroke;
+    shape.hasFill = hasFill;
+    shape.hasStroke = hasStroke;
+    shape.strokeWidth = strokeWidth;
+    shape.x1 = x1;
+    shape.y1 = y1;
+    shape.x2 = x2;
+    shape.y2 = y2;
+    hitShapes_.push_back(shape);
+    hitRects_.push_back(SvgHitRect{id,
+        (x1 < x2 ? x1 : x2)-strokeWidth,
+        (y1 < y2 ? y1 : y2)-strokeWidth,
+        std::abs(x2-x1)+strokeWidth*2.0f,
+        std::abs(y2-y1)+strokeWidth*2.0f});
+}
+
+void SvgInteraction::AddHitPolygon(const std::string& id,
+                                   const std::vector<float>& points,
+                                   bool hasFill, bool hasStroke,
+                                   bool closed) {
+    SvgHitShape shape;
+    shape.id = id;
+    shape.kind = SvgHitShapeKind::Polygon;
+    shape.pointerEvents = closed ? SvgPointerEvents::VisiblePainted
+                                 : SvgPointerEvents::Stroke;
+    shape.hasFill = hasFill;
+    shape.hasStroke = hasStroke;
+    shape.points = points;
+    hitShapes_.push_back(shape);
 }
 
 void SvgInteraction::ClearHitRects() {
     hitRects_.clear();
+    hitShapes_.clear();
 }
 
 bool SvgInteraction::HitTest(float u, float v, SvgHit* hit) const {
     if (mode_ == SvgMode::Edit || hit == nullptr) return false;
+    if (!hitShapes_.empty()) {
+        for (auto it = hitShapes_.rbegin(); it != hitShapes_.rend(); ++it) {
+            if (!IsVisible(it->id)) continue;
+            if (PointerShapeMatches(*it, u, v)) {
+                hit->id = it->id;
+                return true;
+            }
+        }
+        return false;
+    }
     for (auto it = hitRects_.rbegin(); it != hitRects_.rend(); ++it) {
         if (!IsVisible(it->id)) continue;
         if (u >= it->x && u <= it->x + it->width &&

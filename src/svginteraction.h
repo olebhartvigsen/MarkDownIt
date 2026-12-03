@@ -6,12 +6,55 @@
 
 namespace svg {
 
+enum class SvgPointerEvents {
+    All,
+    Auto,
+    VisiblePainted,
+    VisibleFill,
+    VisibleStroke,
+    Visible,
+    Painted,
+    Fill,
+    Stroke,
+    BoundingBox,
+    None,
+};
+
+enum class SvgHitShapeKind {
+    Rect,
+    Ellipse,
+    Line,
+    Polygon,
+};
+
 struct SvgHitRect {
     std::string id;
     float x = 0.0f;
     float y = 0.0f;
     float width = 0.0f;
     float height = 0.0f;
+};
+
+struct SvgHitShape {
+    std::string id;
+    SvgHitShapeKind kind = SvgHitShapeKind::Rect;
+    SvgPointerEvents pointerEvents = SvgPointerEvents::VisiblePainted;
+    bool hasFill = false;
+    bool hasStroke = false;
+    float strokeWidth = 1.0f;
+    float x = 0.0f;
+    float y = 0.0f;
+    float width = 0.0f;
+    float height = 0.0f;
+    float cx = 0.0f;
+    float cy = 0.0f;
+    float rx = 0.0f;
+    float ry = 0.0f;
+    float x1 = 0.0f;
+    float y1 = 0.0f;
+    float x2 = 0.0f;
+    float y2 = 0.0f;
+    std::vector<float> points;
 };
 
 struct SvgHit {
@@ -55,6 +98,19 @@ public:
 
     void AddHitRect(const std::string& id, float x, float y,
                     float width, float height);
+    void AddHitRect(const std::string& id, float x, float y,
+                    float width, float height, bool hasFill,
+                    bool hasStroke, SvgPointerEvents pointerEvents);
+    void AddHitEllipse(const std::string& id, float cx, float cy,
+                       float rx, float ry, bool hasFill, bool hasStroke,
+                       SvgPointerEvents pointerEvents);
+    void AddHitLine(const std::string& id, float x1, float y1,
+                    float x2, float y2, bool hasFill,
+                    bool hasStroke, float strokeWidth);
+    void AddHitPolygon(const std::string& id,
+                       const std::vector<float>& points,
+                       bool hasFill, bool hasStroke,
+                       bool closed);
     void ClearHitRects();
     bool HitTest(float u, float v, SvgHit* hit) const;
 
@@ -66,6 +122,7 @@ private:
     std::string activeId_;
     std::string focusedId_;
     std::vector<SvgHitRect> hitRects_;
+    std::vector<SvgHitShape> hitShapes_;
     std::string elementId_;
     std::string elementTag_;
     std::string elementClasses_;
