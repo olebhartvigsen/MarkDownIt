@@ -3,6 +3,7 @@
 #include "caret.h"
 #include "dom.h"
 #include "undostack.h"
+#include <functional>
 #include <string>
 
 class EditController {
@@ -12,6 +13,15 @@ public:
         : buf_(buf), sel_(sel), undo_(nullptr) {}
 
     void SetUndoStack(UndoStack* u) { undo_ = u; }
+
+    // One word step through the text the reader can see. The shell passes
+    // the renderer's step here, so Ctrl+Delete removes whole words on the
+    // drawn boundaries and never starts a deletion inside a hidden marker
+    // or on a table's separator row. Without it the controller falls back
+    // to the raw source boundaries.
+    void SetWordStep(std::function<uint32_t(uint32_t, bool)> step) {
+        wordStep_ = std::move(step);
+    }
 
     void InsertText(const std::string& utf8);
     void ReplaceTextRange(uint32_t offset, uint32_t length,
@@ -74,6 +84,7 @@ private:
     TextBuffer* buf_;
     Selection*  sel_;
     UndoStack*  undo_;
+    std::function<uint32_t(uint32_t, bool)> wordStep_;
 
     // The state of one composition: where it sits, how much of the
     // buffer it owns right now, the text it replaced, and the selection

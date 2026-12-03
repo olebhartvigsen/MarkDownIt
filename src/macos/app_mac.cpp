@@ -87,6 +87,12 @@ App::App() : buffer_(controller_.buffer()),
     });
     findBar_ = std::make_unique<FindBar>();
 
+    // Option+Delete removes whole words on the boundaries the reader
+    // sees, through the same seam Option+Arrow steps with.
+    editor_.SetWordStep([this](uint32_t offset, bool left) {
+        return contentView_ ? contentView_->StepWord(offset, left) : offset;
+    });
+
     // The bar asks the app where the caret is, and tells it what to do
     // when the search changes or a match is picked.
     findBar_->model().SetListener({

@@ -607,6 +607,11 @@ void AppWindow::EnsureRenderer() {
 void AppWindow::InitEditor() {
     editor_ = EditController(&buffer_, &sel_);
     editor_.SetUndoStack(&undo_stack_);
+    // Ctrl+Delete removes whole words on the boundaries the reader sees,
+    // through the same frame seam Ctrl+Arrow steps with.
+    editor_.SetWordStep([this](uint32_t offset, bool left) {
+        return renderer_.StepWord(offset, left);
+    });
 }
 
 void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {

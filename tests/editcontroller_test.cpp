@@ -631,3 +631,35 @@ TEST(CaretParagraphBoundary, ReturnSplitsLinkTextWithPreservedDestination) {
     EXPECT_EQ(b.Text(), "[he](https://example.com)\n\n[llo](https://example.com)");
     EXPECT_EQ(s.active.offset, 28u);
 }
+
+// Ctrl+Delete walks on the same step the arrow keys walk on. The step is
+// the renderer's, so a deletion starts on a position the reader can see,
+// not on a byte inside hidden syntax.
+TEST(EditController, WordDeleteFollowsTheStepItWasGiven) {
+    TextBuffer b;
+    b.SetText("alpha **bold** gamma");
+    Selection s;
+    s.Collapse({12});  // right after the word, before the closing markers
+    EditController ec(&b, &s);
+    ec.SetWordStep([](uint32_t offset, bool left) {
+        // Stands in for the renderer's step, which puts the boundary
+        // before the whole marker pair.
+        return left ? 6u : offset;
+    });
+    ec.DeleteWordBackward();
+    EXPECT_EQ(b.Text(), "alpha ** gamma");
+}
+
+TEST(EditController, WordDeleteForwardFollowsTheStepItWasGiven) {
+    TextBuffer b;
+    b.SetText("one two three");
+    Selection s;
+    s.Collapse({3});
+    EditController ec(&b, &s);
+    ec.SetWordStep([](uint32_t offset, bool left) {
+        return left ? offset : 7u;  // the space and the word
+    });
+    ec.DeleteWordForward();
+    EXPECT_EQ(b.Text(), "one three");
+    EXPECT_EQ(s.active.offset, 3u);
+}

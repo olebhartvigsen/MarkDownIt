@@ -698,7 +698,7 @@ void EditController::DeleteWordBackward() {
     if (!sel_->Empty()) { DeleteSelection(); return; }
     uint32_t at = sel_->active.offset;
     if (at == 0) return;
-    uint32_t start = MoveWordLeft(*buf_, at);
+    uint32_t start = wordStep_ ? wordStep_(at, true) : MoveWordLeft(*buf_, at);
     if (start < at) RecordAndApply(start, at - start, "", EditType::Delete);
 }
 
@@ -706,7 +706,7 @@ void EditController::DeleteWordForward() {
     if (!sel_->Empty()) { DeleteSelection(); return; }
     uint32_t at = sel_->active.offset;
     if (at >= buf_->Length()) return;
-    uint32_t end = MoveWordRight(*buf_, at);
+    uint32_t end = wordStep_ ? wordStep_(at, false) : MoveWordRight(*buf_, at);
     if (end > at) RecordAndApply(at, end - at, "", EditType::Delete);
 }
 
