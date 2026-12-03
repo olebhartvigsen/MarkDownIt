@@ -2,10 +2,11 @@
 
 Date: 2026-12-01 (revised after a code and spec review)
 
-Status: implementation in progress (2026-12-03). Shared element, visibility,
-SMIL sampling, selector matching, hit testing and the SVG scene seam are
-implemented. Native timers, full paint/restyle integration and the remaining
-fixture inventory are in progress.
+Status: implementation complete for the first supported SVG interaction subset.
+Element and resource parsing, hit testing, edit/view reset, view filtering,
+fragment state, fixed-time SMIL sampling, hidden paint state and the Windows and
+macOS timers are implemented. Script execution, accessibility, the layer panel,
+reset-view command and printing the filtered view remain out of scope.
 
 Scope: add real interaction to standalone `.svg` documents on Windows and
 macOS, while keeping the existing static SVG renderer, image dark mode,

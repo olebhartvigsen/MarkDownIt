@@ -260,6 +260,10 @@ public:
         renderer_.TickSvgAnimation(seconds);
     }
 
+    void ResetSvgView() {
+        renderer_.ResetSvgView();
+    }
+
     void ActivateSvgFragment(const std::string& href) {
         renderer_.ActivateSvgFragment(href);
     }

@@ -275,6 +275,10 @@ public:
         frame_.TickSvgAnimation(seconds);
     }
 
+    void ResetSvgView() {
+        frame_.ResetSvgView();
+    }
+
     void ActivateSvgFragment(const std::string& href) {
         frame_.ActivateSvgFragment(href);
     }

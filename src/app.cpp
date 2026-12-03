@@ -7346,6 +7346,11 @@ LRESULT AppWindow::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 LRESULT AppWindow::ContentWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
         case WM_DESTROY:
+            if (svg_animation_timer_) {
+                KillTimer(hwnd, svg_animation_timer_);
+                svg_animation_timer_ = 0;
+                svg_animation_started_ = 0;
+            }
             HideZoomHud();
             return 0;
         case WM_APP + 1: {

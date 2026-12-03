@@ -980,9 +980,10 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
 }
 
 - (void)dealloc {
-    // NSTimer retains its target, so a live blink or autoscroll timer
-    // would keep the view alive after its window closed.
+    // NSTimer retains its target, so live blink, SVG animation or
+    // autoscroll timers would keep the view alive after its window closed.
     [blinkTimer_ invalidate];
+    [svgAnimationTimer_ invalidate];
     [autoscrollTimer_ invalidate];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     if (wheelMonitor_) {

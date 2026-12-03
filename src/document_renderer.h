@@ -220,6 +220,12 @@ public:
         }
     }
 
+    void ResetSvgView() {
+        svgInteraction_.ResetVisibility();
+        svgAnimationTime_ = 0.0;
+        svgAnimationDriver_.SetActive(false);
+    }
+
     void ActivateSvgFragment(const std::string& href) {
         if (sourceMode_ || href.empty() || href.front() != '#') return;
         const std::string id = href.substr(1);
