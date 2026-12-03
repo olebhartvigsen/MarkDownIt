@@ -1,0 +1,2884 @@
+{
+  "schema": 1,
+  "reference": "chromium",
+  "cases": [
+    {
+      "file": "anim-basic.svg",
+      "ids": [
+        "length",
+        "move"
+      ],
+      "hits": [
+        {
+          "u": 20,
+          "v": 20,
+          "stack": [
+            "length"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "length",
+        "move"
+      ]
+    },
+    {
+      "file": "anim-timing.svg",
+      "ids": [
+        "go",
+        "button"
+      ],
+      "hits": [
+        {
+          "u": 0,
+          "v": 0,
+          "stack": [
+            "button",
+            "go"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 0,
+          "stack": [
+            "button",
+            "go"
+          ]
+        },
+        {
+          "u": 0,
+          "v": 20,
+          "stack": [
+            "button",
+            "go"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 20,
+          "stack": [
+            "button",
+            "go"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "go",
+        "button"
+      ]
+    },
+    {
+      "file": "clip.svg",
+      "ids": [
+        "clip",
+        "clipped"
+      ],
+      "hits": [
+        {
+          "u": 20,
+          "v": 20,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 20,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 20,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 20,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 20,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 40,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 40,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 40,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 40,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 40,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 60,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 60,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 60,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 60,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 60,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 80,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 80,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 80,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 80,
+          "stack": [
+            "clipped"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 80,
+          "stack": [
+            "clipped"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "clip",
+        "clipped"
+      ]
+    },
+    {
+      "file": "external-resources.svg",
+      "ids": [
+        "https-image",
+        "http-image",
+        "file-image",
+        "relative-image",
+        "data-image",
+        "same-document-use",
+        "item",
+        "external-use"
+      ],
+      "hits": [
+        {
+          "u": 20,
+          "v": 20,
+          "stack": [
+            "https-image"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 20,
+          "stack": [
+            "http-image"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 20,
+          "stack": [
+            "http-image"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 20,
+          "stack": [
+            "file-image"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 20,
+          "stack": [
+            "relative-image"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 20,
+          "stack": [
+            "relative-image"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 20,
+          "stack": [
+            "data-image"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 20,
+          "stack": [
+            "same-document-use"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 20,
+          "stack": [
+            "same-document-use"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "https-image",
+        "http-image",
+        "file-image",
+        "relative-image",
+        "data-image",
+        "same-document-use",
+        "item",
+        "external-use"
+      ]
+    },
+    {
+      "file": "filter-large.svg",
+      "ids": [
+        "items",
+        "item-000",
+        "item-001",
+        "item-002",
+        "button-a",
+        "button-b"
+      ],
+      "hits": [
+        {
+          "u": 20,
+          "v": 100,
+          "stack": [
+            "button-a"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 100,
+          "stack": [
+            "button-b"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 100,
+          "stack": [
+            "button-b"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 120,
+          "stack": [
+            "button-a"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 120,
+          "stack": [
+            "button-b"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 120,
+          "stack": [
+            "button-b"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "items",
+        "item-000",
+        "item-001",
+        "item-002",
+        "button-a",
+        "button-b"
+      ]
+    },
+    {
+      "file": "filter-self-hide.svg",
+      "ids": [
+        "button",
+        "self-hide",
+        "toggle-hide",
+        "hide-self"
+      ],
+      "hits": [
+        {
+          "u": 20,
+          "v": 20,
+          "stack": [
+            "button"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 20,
+          "stack": [
+            "button"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 20,
+          "stack": [
+            "toggle-hide"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 20,
+          "stack": [
+            "toggle-hide"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 20,
+          "stack": [
+            "toggle-hide"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 40,
+          "stack": [
+            "toggle-hide"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 40,
+          "stack": [
+            "toggle-hide"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 40,
+          "stack": [
+            "toggle-hide"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [
+        "button"
+      ],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "button",
+        "self-hide",
+        "toggle-hide",
+        "hide-self"
+      ]
+    },
+    {
+      "file": "filter.svg",
+      "ids": [
+        "group-a",
+        "a1",
+        "a2",
+        "a3",
+        "group-b",
+        "b1",
+        "b2",
+        "b3",
+        "group-c",
+        "c1",
+        "c2",
+        "c3",
+        "button-a",
+        "button-b",
+        "button-c",
+        "button-all"
+      ],
+      "hits": [
+        {
+          "u": 20,
+          "v": 20,
+          "stack": [
+            "a1"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 20,
+          "stack": [
+            "a1"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 20,
+          "stack": [
+            "a2"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 20,
+          "stack": [
+            "a2"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 20,
+          "stack": [
+            "a3"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 20,
+          "stack": [
+            "a3"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 20,
+          "stack": [
+            "button-a"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 20,
+          "stack": [
+            "button-a"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 40,
+          "stack": [
+            "a1"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 40,
+          "stack": [
+            "a1"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 40,
+          "stack": [
+            "a2"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 40,
+          "stack": [
+            "a2"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 40,
+          "stack": [
+            "a3"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 40,
+          "stack": [
+            "a3"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 40,
+          "stack": [
+            "button-b"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 40,
+          "stack": [
+            "button-b"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 60,
+          "stack": [
+            "b1"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 60,
+          "stack": [
+            "b1"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 60,
+          "stack": [
+            "b2"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 60,
+          "stack": [
+            "b2"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 60,
+          "stack": [
+            "b3"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 60,
+          "stack": [
+            "b3"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 60,
+          "stack": [
+            "button-b"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 60,
+          "stack": [
+            "button-b"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 80,
+          "stack": [
+            "b1"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 80,
+          "stack": [
+            "b1"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 80,
+          "stack": [
+            "b2"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 80,
+          "stack": [
+            "b2"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 80,
+          "stack": [
+            "b3"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 80,
+          "stack": [
+            "b3"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 80,
+          "stack": [
+            "button-c"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 80,
+          "stack": [
+            "button-c"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 100,
+          "stack": [
+            "c1"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 100,
+          "stack": [
+            "c1"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 100,
+          "stack": [
+            "c2"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 100,
+          "stack": [
+            "c2"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 100,
+          "stack": [
+            "c3"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 100,
+          "stack": [
+            "c3"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 100,
+          "stack": [
+            "button-all"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 100,
+          "stack": [
+            "button-all"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 120,
+          "stack": [
+            "c1"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 120,
+          "stack": [
+            "c1"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 120,
+          "stack": [
+            "c2"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 120,
+          "stack": [
+            "c2"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 120,
+          "stack": [
+            "c3"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 120,
+          "stack": [
+            "c3"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 120,
+          "stack": [
+            "button-all"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 120,
+          "stack": [
+            "button-all"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [
+        "button-a",
+        "button-b",
+        "button-c",
+        "button-all"
+      ],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "group-a",
+        "a1",
+        "a2",
+        "a3",
+        "group-b",
+        "b1",
+        "b2",
+        "b3",
+        "group-c",
+        "c1",
+        "c2",
+        "c3",
+        "button-a",
+        "button-b",
+        "button-c",
+        "button-all"
+      ]
+    },
+    {
+      "file": "focus.svg",
+      "ids": [
+        "link-auto",
+        "tab-0",
+        "tab-1",
+        "tab-negative"
+      ],
+      "hits": [],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [
+        "tab-0",
+        "tab-1"
+      ],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "link-auto",
+        "tab-0",
+        "tab-1",
+        "tab-negative"
+      ]
+    },
+    {
+      "file": "fragments.svg",
+      "ids": [
+        "region-a",
+        "a",
+        "region-b",
+        "b",
+        "clear-a",
+        "clear-missing"
+      ],
+      "hits": [
+        {
+          "u": 0,
+          "v": 0,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 0,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 0,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 0,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 0,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 0,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 0,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 0,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 0,
+          "stack": [
+            "clear-a"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 0,
+          "stack": [
+            "clear-a"
+          ]
+        },
+        {
+          "u": 200,
+          "v": 0,
+          "stack": [
+            "clear-a"
+          ]
+        },
+        {
+          "u": 220,
+          "v": 0,
+          "stack": [
+            "clear-a"
+          ]
+        },
+        {
+          "u": 0,
+          "v": 20,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 20,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 20,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 20,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 20,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 20,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 20,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 20,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 20,
+          "stack": [
+            "clear-a"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 20,
+          "stack": [
+            "clear-a"
+          ]
+        },
+        {
+          "u": 200,
+          "v": 20,
+          "stack": [
+            "clear-a"
+          ]
+        },
+        {
+          "u": 220,
+          "v": 20,
+          "stack": [
+            "clear-a"
+          ]
+        },
+        {
+          "u": 0,
+          "v": 40,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 40,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 40,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 40,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 40,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 40,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 40,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 40,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 40,
+          "stack": [
+            "clear-missing"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 40,
+          "stack": [
+            "clear-missing"
+          ]
+        },
+        {
+          "u": 200,
+          "v": 40,
+          "stack": [
+            "clear-missing"
+          ]
+        },
+        {
+          "u": 220,
+          "v": 40,
+          "stack": [
+            "clear-missing"
+          ]
+        },
+        {
+          "u": 0,
+          "v": 60,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 60,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 60,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 60,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 60,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 60,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 60,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 60,
+          "stack": [
+            "b"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "region-a",
+        "a",
+        "region-b",
+        "b",
+        "clear-a",
+        "clear-missing"
+      ]
+    },
+    {
+      "file": "hidden.svg",
+      "ids": [
+        "hidden-parent",
+        "child",
+        "hidden-rect",
+        "defs-rect"
+      ],
+      "hits": [],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "child",
+        "defs-rect"
+      ]
+    },
+    {
+      "file": "links.svg",
+      "ids": [
+        "safe",
+        "a1",
+        "mail",
+        "a2",
+        "bad",
+        "a3",
+        "legacy",
+        "a4"
+      ],
+      "hits": [
+        {
+          "u": 20,
+          "v": 20,
+          "stack": [
+            "a1"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 20,
+          "stack": [
+            "a1"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 20,
+          "stack": [
+            "a1"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 20,
+          "stack": [
+            "a1"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 20,
+          "stack": [
+            "a2"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 20,
+          "stack": [
+            "a2"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 20,
+          "stack": [
+            "a2"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 20,
+          "stack": [
+            "a2"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 20,
+          "stack": [
+            "a2"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 40,
+          "stack": [
+            "a1"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 40,
+          "stack": [
+            "a1"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 40,
+          "stack": [
+            "a1"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 40,
+          "stack": [
+            "a1"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 40,
+          "stack": [
+            "a2"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 40,
+          "stack": [
+            "a2"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 40,
+          "stack": [
+            "a2"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 40,
+          "stack": [
+            "a2"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 40,
+          "stack": [
+            "a2"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 60,
+          "stack": [
+            "a3"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 60,
+          "stack": [
+            "a3"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 60,
+          "stack": [
+            "a3"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 60,
+          "stack": [
+            "a3"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 60,
+          "stack": [
+            "a4"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 60,
+          "stack": [
+            "a4"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 60,
+          "stack": [
+            "a4"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 60,
+          "stack": [
+            "a4"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 60,
+          "stack": [
+            "a4"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 80,
+          "stack": [
+            "a3"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 80,
+          "stack": [
+            "a3"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 80,
+          "stack": [
+            "a3"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 80,
+          "stack": [
+            "a3"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 80,
+          "stack": [
+            "a4"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 80,
+          "stack": [
+            "a4"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 80,
+          "stack": [
+            "a4"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 80,
+          "stack": [
+            "a4"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 80,
+          "stack": [
+            "a4"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 100,
+          "stack": [
+            "a3"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 100,
+          "stack": [
+            "a3"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 100,
+          "stack": [
+            "a3"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 100,
+          "stack": [
+            "a3"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 100,
+          "stack": [
+            "a4"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 100,
+          "stack": [
+            "a4"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 100,
+          "stack": [
+            "a4"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 100,
+          "stack": [
+            "a4"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 100,
+          "stack": [
+            "a4"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "safe",
+        "a1",
+        "mail",
+        "a2",
+        "bad",
+        "a3",
+        "legacy",
+        "a4"
+      ]
+    },
+    {
+      "file": "pointer-events.svg",
+      "ids": [
+        "visible",
+        "none",
+        "stroke",
+        "fill"
+      ],
+      "hits": [
+        {
+          "u": 20,
+          "v": 20,
+          "stack": [
+            "visible"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 20,
+          "stack": [
+            "visible"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 20,
+          "stack": [
+            "fill"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 20,
+          "stack": [
+            "fill"
+          ]
+        },
+        {
+          "u": 200,
+          "v": 20,
+          "stack": [
+            "fill"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 40,
+          "stack": [
+            "visible"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 40,
+          "stack": [
+            "visible"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 40,
+          "stack": [
+            "fill"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 40,
+          "stack": [
+            "fill"
+          ]
+        },
+        {
+          "u": 200,
+          "v": 40,
+          "stack": [
+            "fill"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "visible",
+        "none",
+        "stroke",
+        "fill"
+      ]
+    },
+    {
+      "file": "script-inert.svg",
+      "ids": [
+        "event"
+      ],
+      "hits": [
+        {
+          "u": 20,
+          "v": 20,
+          "stack": [
+            "event"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 20,
+          "stack": [
+            "event"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 40,
+          "stack": [
+            "event"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 40,
+          "stack": [
+            "event"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "event"
+      ]
+    },
+    {
+      "file": "shapes.svg",
+      "ids": [
+        "shapes",
+        "rect",
+        "circle",
+        "ellipse",
+        "line",
+        "polygon",
+        "curve"
+      ],
+      "hits": [
+        {
+          "u": 20,
+          "v": 20,
+          "stack": [
+            "rect"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 20,
+          "stack": [
+            "rect"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 20,
+          "stack": [
+            "circle"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 20,
+          "stack": [
+            "circle"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 20,
+          "stack": [
+            "ellipse"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 20,
+          "stack": [
+            "ellipse"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 40,
+          "stack": [
+            "rect"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 40,
+          "stack": [
+            "rect"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 60,
+          "stack": [
+            "polygon"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 80,
+          "stack": [
+            "polygon"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 80,
+          "stack": [
+            "curve"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 80,
+          "stack": [
+            "curve"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "shapes",
+        "rect",
+        "circle",
+        "ellipse",
+        "line",
+        "polygon",
+        "curve"
+      ]
+    },
+    {
+      "file": "show-hide.svg",
+      "ids": [
+        "group-a",
+        "a",
+        "button-a",
+        "hide-a",
+        "set-a",
+        "group-b",
+        "b"
+      ],
+      "hits": [
+        {
+          "u": 20,
+          "v": 20,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 20,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 20,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 20,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 20,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 20,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 40,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 40,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 40,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 40,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 40,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 40,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 60,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 60,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 60,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 60,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 60,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 60,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 100,
+          "stack": [
+            "hide-a"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 100,
+          "stack": [
+            "hide-a"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 100,
+          "stack": [
+            "hide-a"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 120,
+          "stack": [
+            "hide-a"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 120,
+          "stack": [
+            "hide-a"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 120,
+          "stack": [
+            "hide-a"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "group-a",
+        "a",
+        "button-a",
+        "hide-a",
+        "set-a",
+        "group-b",
+        "b"
+      ]
+    },
+    {
+      "file": "states.svg",
+      "ids": [
+        "base",
+        "hover",
+        "active",
+        "focus"
+      ],
+      "hits": [
+        {
+          "u": 20,
+          "v": 20,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 20,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 20,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 20,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 20,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 20,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 20,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 20,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 20,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 200,
+          "v": 20,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 40,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 40,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 40,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 40,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 40,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 40,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 40,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 40,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 40,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 200,
+          "v": 40,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 60,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 60,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 60,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 60,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 60,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 60,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 60,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 60,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 60,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 200,
+          "v": 60,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 80,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 80,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 80,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 80,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 80,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 80,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 80,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 80,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 80,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 200,
+          "v": 80,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 100,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 100,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 100,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 100,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 100,
+          "stack": [
+            "base"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 100,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 100,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 100,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 100,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 200,
+          "v": 100,
+          "stack": [
+            "hover"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 120,
+          "stack": [
+            "active"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 120,
+          "stack": [
+            "active"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 120,
+          "stack": [
+            "active"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 120,
+          "stack": [
+            "active"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 120,
+          "stack": [
+            "active"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 120,
+          "stack": [
+            "focus"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 120,
+          "stack": [
+            "focus"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 120,
+          "stack": [
+            "focus"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 120,
+          "stack": [
+            "focus"
+          ]
+        },
+        {
+          "u": 200,
+          "v": 120,
+          "stack": [
+            "focus"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "base",
+        "hover",
+        "active",
+        "focus"
+      ]
+    },
+    {
+      "file": "target-filter.svg",
+      "ids": [
+        "item-a",
+        "a",
+        "item-b",
+        "b",
+        "item-c",
+        "c",
+        "link-a",
+        "link-b",
+        "link-clear"
+      ],
+      "hits": [
+        {
+          "u": 20,
+          "v": 20,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 20,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 20,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 20,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 20,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 20,
+          "stack": [
+            "c"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 20,
+          "stack": [
+            "c"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 40,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 40,
+          "stack": [
+            "a"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 40,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 40,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 40,
+          "stack": [
+            "b"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 40,
+          "stack": [
+            "c"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 40,
+          "stack": [
+            "c"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 80,
+          "stack": [
+            "link-a"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 80,
+          "stack": [
+            "link-a"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 80,
+          "stack": [
+            "link-b"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 80,
+          "stack": [
+            "link-b"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 80,
+          "stack": [
+            "link-b"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 80,
+          "stack": [
+            "link-clear"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 80,
+          "stack": [
+            "link-clear"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 100,
+          "stack": [
+            "link-a"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 100,
+          "stack": [
+            "link-a"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 100,
+          "stack": [
+            "link-b"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 100,
+          "stack": [
+            "link-b"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 100,
+          "stack": [
+            "link-b"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 100,
+          "stack": [
+            "link-clear"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 100,
+          "stack": [
+            "link-clear"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "item-a",
+        "a",
+        "item-b",
+        "b",
+        "item-c",
+        "c",
+        "link-a",
+        "link-b",
+        "link-clear"
+      ]
+    },
+    {
+      "file": "text.svg",
+      "ids": [
+        "named",
+        "text"
+      ],
+      "hits": [
+        {
+          "u": 20,
+          "v": 40,
+          "stack": [
+            "text"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "named",
+        "text"
+      ]
+    },
+    {
+      "file": "toggle.svg",
+      "ids": [
+        "on",
+        "turn-off",
+        "toggle-on",
+        "off",
+        "turn-on",
+        "toggle-off",
+        "toggle"
+      ],
+      "hits": [
+        {
+          "u": 20,
+          "v": 20,
+          "stack": [
+            "toggle-on"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 20,
+          "stack": [
+            "toggle-on"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 20,
+          "stack": [
+            "toggle-on"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 20,
+          "stack": [
+            "toggle"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 20,
+          "stack": [
+            "toggle"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 40,
+          "stack": [
+            "toggle-on"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 40,
+          "stack": [
+            "toggle-on"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 40,
+          "stack": [
+            "toggle-on"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 40,
+          "stack": [
+            "toggle"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 40,
+          "stack": [
+            "toggle"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [
+        "toggle"
+      ],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "on",
+        "turn-off",
+        "toggle-on",
+        "turn-on",
+        "toggle-off",
+        "toggle"
+      ]
+    }
+  ]
+}

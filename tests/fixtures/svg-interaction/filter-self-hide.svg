@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="140"><rect id="button" tabindex="0" x="10" y="10" width="40" height="20" fill="gray"/><g id="self-hide"><rect id="toggle-hide" x="60" y="10" width="40" height="40" fill="red"><set id="hide-self" attributeName="display" to="none" begin="button.click"/></rect></g></svg>

@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="140"><g id="hidden-parent" style="display:none"><rect id="child" width="50" height="50" fill="red"/></g><rect id="hidden-rect" width="50" height="50" x="60" visibility="hidden"/><defs><rect id="defs-rect" width="10" height="10"/></defs></svg>

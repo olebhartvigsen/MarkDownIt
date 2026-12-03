@@ -8,6 +8,7 @@
 #include "svgtree.h"
 #include "svginteraction.h"
 #include "svgsmil.h"
+#include "macos/svg_mac.h"
 
 #include <string>
 #include <algorithm>
@@ -349,6 +350,13 @@ TEST(SvgTree, ListsExternalResourceReferences) {
     const std::vector<std::string> refs = tree.ExternalResources();
     ASSERT_EQ(refs.size(), 4u);
 }
+TEST(SvgDocTransform, PercentageWidthUsesViewBoxWidth) {
+    platform::SvgDoc doc;
+    ASSERT_TRUE(doc.Load("<svg width='100%' viewBox='0 0 1000 752'><rect width='100' height='100' fill='red'/></svg>"));
+    EXPECT_NEAR(1000.0f, doc.Width(), 0.001f);
+    EXPECT_NEAR(752.0f, doc.Height(), 0.001f);
+}
+
 TEST(SvgTree, RejectsExternalResourceReferences) {
     svg::SvgTree tree;
     ASSERT_TRUE(tree.Parse(

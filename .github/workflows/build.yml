@@ -105,6 +105,13 @@ jobs:
           python3 tools/test_check_no_telemetry.py
           python3 tools/check_no_telemetry.py
 
+      - name: Verify the SVG interaction test plan
+        run: |
+          python3 tools/test_check_svg_interaction_testplan.py
+          python3 tools/check_svg_interaction_testplan.py
+          python3 tools/test_check_svg_interaction_policy.py
+          python3 tools/check_svg_interaction_policy.py
+
       - name: Verify the test inventory checker
         run: python3 tools/test_check_test_inventory.py
 
@@ -225,6 +232,7 @@ jobs:
           python tools/test_svg_arrow_contacts.py --exe build/Release/MarkDownIt.svg-parity.exe
           build/Release/MarkDownIt.svg-parity.exe "$RUNNER_TEMP/svg-commands.json" tests/fixtures/ai-components.svg tests/fixtures/diagram.svg tests/fixtures/svg-parity.svg tests/fixtures/svg-arrow-contacts.svg tests/fixtures/two-boxes.svg tests/fixtures/wide-diagram.svg tests/markdown-mermaid/mermaid-diagram-1788899219877.svg
           build/Release/MarkDownIt.layout-parity.exe "$RUNNER_TEMP/layout-dump.windows.json" tests/fixtures/parity/*.md
+          build/Release/MarkDownIt.svg-interaction-dump.exe "$RUNNER_TEMP/svg-interaction.windows.json" tests/fixtures/svg-interaction/*.svg
           ls -la "$MDI_OFFICE_OUT_DIR"
           # The transcript corpus is enrolled now (17 cases), so an empty
           # digest means the runner stopped writing, not that there is
@@ -253,6 +261,13 @@ jobs:
           path: ${{ runner.temp }}/transcript-results.windows.json
           if-no-files-found: error
 
+
+      - name: Upload the Windows SVG interaction dump
+        uses: actions/upload-artifact@v7
+        with:
+          name: svg-interaction-windows
+          path: ${{ runner.temp }}/svg-interaction.windows.json
+          if-no-files-found: error
 
       - name: Upload Windows SVG commands
         uses: actions/upload-artifact@v7
@@ -400,7 +415,7 @@ jobs:
             -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
 
       - name: Build
-        run: cmake --build build-native --target MarkDownIt.tests MarkDownIt.svg-parity MarkDownIt.layout-parity -j2
+        run: cmake --build build-native --target MarkDownIt.tests MarkDownIt.svg-parity MarkDownIt.layout-parity MarkDownIt.svg-interaction-dump -j2
 
       - name: Run
         env:
@@ -413,6 +428,7 @@ jobs:
           MDI_TRANSCRIPT_OUT: ${{ runner.temp }}/transcript-results.macos.json
         run: |
           ./build-native/MarkDownIt.tests
+          ./build-native/MarkDownIt.svg-interaction-dump "$RUNNER_TEMP/svg-interaction.macos.json" tests/fixtures/svg-interaction/*.svg
           # The corpus is enrolled (17 cases), so an empty digest means the
           # runner stopped writing. Fail instead of seeding a file both
           # sides would agree on.
@@ -437,6 +453,13 @@ jobs:
         with:
           name: transcript-results-macos
           path: ${{ runner.temp }}/transcript-results.macos.json
+          if-no-files-found: error
+
+      - name: Upload the macOS SVG interaction dump
+        uses: actions/upload-artifact@v7
+        with:
+          name: svg-interaction-macos
+          path: ${{ runner.temp }}/svg-interaction.macos.json
           if-no-files-found: error
 
       - name: Record macOS SVG commands
@@ -600,10 +623,22 @@ jobs:
         with:
           name: svg-commands-windows
           path: svg-commands/windows
-      - name: Test parity checker
+      - uses: actions/download-artifact@v8
+        with:
+          name: svg-interaction-macos
+          path: svg-interaction/macos
+      - uses: actions/download-artifact@v8
+        with:
+          name: svg-interaction-windows
+          path: svg-interaction/windows
+      - name: Test interaction and native parity checkers
         run: |
           python3 tools/test_check_svg_parity.py
+          python3 tools/test_check_svg_interaction_parity.py
+          python3 tools/test_check_svg_capture_probes.py
           python3 tools/test_check_svg_native_parity.py
+      - name: Compare SVG interaction dumps
+        run: python3 tools/check_svg_interaction_parity.py svg-interaction/macos/svg-interaction.macos.json svg-interaction/windows/svg-interaction.windows.json
       - name: Compare Windows drawing commands with macOS
         run: python3 tools/check_svg_parity.py svg-commands/macos/svg-commands.json svg-commands/windows/svg-commands.json
       - name: Compare native paint probes with macOS
@@ -797,6 +832,12 @@ jobs:
           # flowchart.txt lives outside fixtures/ (referenced directly by
           # tests/mermaid_golden_test.cpp) but is still golden-regenerated.
           node tools/mermaid-oracle/dump.mjs tests/mermaid/flowchart.txt > /tmp/golden/12-flowchart.json
+      - name: Install Chromium for the SVG interaction oracle
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq chromium
+      - name: Regenerate the SVG interaction browser oracle
+        run: |
+          CHROME=/usr/bin/chromium node --experimental-websocket tools/svg-interaction-oracle/oracle.mjs /tmp/svg-interaction-oracle.json
+          diff -u tests/golden/svg-interaction-oracle.json /tmp/svg-interaction-oracle.json
       - name: Fail if committed goldens drift from the oracle
         run: |
           for f in /tmp/golden/*.json; do
@@ -821,6 +862,34 @@ jobs:
         with:
           name: mermaid-golden
           path: /tmp/golden/
+
+  svg-interaction-native:
+    name: SVG interaction native probes
+    needs: [build, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Test native interaction probe checkers
+        run: |
+          python3 tools/test_check_svg_capture_probes.py
+          python3 tools/test_check_svg_native_parity.py
+
+  svg-shared-sanitize:
+    name: SVG shared AddressSanitizer and UBSan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure sanitized shared SVG tests
+        run: cmake -B build-sanitize -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON -DCMAKE_CXX_FLAGS='-fsanitize=address,undefined -fno-sanitize-recover=all' -DCMAKE_C_FLAGS='-fsanitize=address,undefined -fno-sanitize-recover=all'
+      - name: Build and run shared SVG suites
+        run: |
+          cmake --build build-sanitize --target MarkDownIt.tests MarkDownIt.svg-interaction-dump -j2
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./build-sanitize/MarkDownIt.tests
 
   verify-export:
     name: Verify exported Word and PDF (independent reader)

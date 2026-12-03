@@ -400,6 +400,7 @@ if(BUILD_TESTS AND APPLE)
         tests/test_main.cpp
         tests/svgtext_test.cpp
         tests/svglink_test.cpp
+        tests/svg_interaction_fuzz_test.cpp
         tests/zoommodel_test.cpp
         tests/zoomhud_test.cpp
         tests/office_interop_smoke_test.cpp
@@ -452,6 +453,7 @@ if(BUILD_TESTS AND APPLE)
     target_sources(MarkDownIt.tests PRIVATE
         tests/text_engine_mac_test.cpp
         tests/svg_native_mac_test.mm
+        tests/svg_interaction_mac_test.mm
         tests/document_renderer_test.cpp
         tests/source_view_pitch_test.cpp
         tests/source_view_caret_test.cpp
@@ -535,6 +537,7 @@ elseif(BUILD_TESTS)
         tests/print_paint_test.cpp
         tests/print_pages_test.cpp
         tests/print_pdf_test.cpp
+        tests/svg_interaction_win_test.cpp
         # The Windows renderer test (batch 5.3): the selection wash
         # twin through the walk engine seam, with COM shims that
         # compile against the real SDK on the Windows runner.
@@ -566,6 +569,7 @@ elseif(BUILD_TESTS)
         tests/test_main.cpp
         tests/svgtext_test.cpp
         tests/svglink_test.cpp
+        tests/svg_interaction_fuzz_test.cpp
         tests/zoommodel_test.cpp
         tests/zoomhud_test.cpp
         tests/office_interop_smoke_test.cpp
@@ -664,6 +668,19 @@ if(BUILD_TESTS)
     endif()
     target_compile_features(MarkDownIt.svg-parity PRIVATE cxx_std_17)
     set_target_properties(MarkDownIt.svg-parity PROPERTIES WIN32_EXECUTABLE OFF)
+endif()
+
+# Shared interaction state dump; Windows and macOS run the same fake-model binary.
+if(BUILD_TESTS)
+    add_executable(MarkDownIt.svg-interaction-dump
+        tests/svg_interaction_dump.cpp
+        src/svgtree.cpp
+        src/svginteraction.cpp
+    )
+    target_include_directories(MarkDownIt.svg-interaction-dump PRIVATE src)
+    target_link_libraries(MarkDownIt.svg-interaction-dump PRIVATE pugixml)
+    target_compile_features(MarkDownIt.svg-interaction-dump PRIVATE cxx_std_17)
+    set_target_properties(MarkDownIt.svg-interaction-dump PROPERTIES WIN32_EXECUTABLE OFF)
 endif()
 
 # Both platforms lay out the parity fixtures with the fixed-width fake

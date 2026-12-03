@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="140"><rect id="go" width="20" height="20" fill="red"><set attributeName="display" to="inline" begin="button.click" end="button.click+1s"/><animate attributeName="x" values="0;50;100" keyTimes="0;.5;1" repeatCount="2" dur="2s"/></rect><rect id="button" width="20" height="20" fill="blue"/></svg>

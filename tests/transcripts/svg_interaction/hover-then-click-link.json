@@ -1,0 +1,19 @@
+{
+  "name": "hover-then-click-link",
+  "fixture": "svg-interaction/links.svg",
+  "zoom": 1.0,
+  "commands": [
+    {"cmd": "move", "u": 40, "v": 30},
+    {"cmd": "press", "u": 40, "v": 30},
+    {"cmd": "release", "u": 40, "v": 30},
+    {"cmd": "key", "key": "Tab"},
+    {"cmd": "advance", "ms": 500}
+  ],
+  "expected": {
+    "hovered": "a1",
+    "focused": "a1",
+    "action": {"kind": "OpenExternal", "url": "https://example.com/docs"},
+    "dirty": false,
+    "undo_depth": 0
+  }
+}

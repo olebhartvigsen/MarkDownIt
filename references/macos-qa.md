@@ -444,6 +444,24 @@ loop that now runs on every build.
 - Status: local renderer tests green apart from the four known stub-engine
   StepsSkipTheHiddenMarkers failures; CI pending.
 
+## SVG interaction manual QA
+
+Review once per release candidate on real hardware:
+
+- Real mouse and trackpad hover and press/release feel.
+- Retina and mixed-DPI behavior for SVG hit areas and focus rings.
+- Focus ring visibility in light and dark modes.
+- Animation running for ten minutes with CPU use and timer stop on window hide.
+- Filter, fragment and edit/view mode transitions leave no stale visible state.
+
+| State | What to verify | Status |
+|-------|----------------|--------|
+| SVG base and hover | Exact text-free fixture pixels and no stale hover | Pending |
+| SVG active and focus | Pointer, focus and keyboard ring agree | Pending |
+| SVG filter and target | Hidden items do not hit-test or receive focus | Pending |
+| SVG animation | Fixed 0, 500 and 1000 ms frames settle correctly | Pending |
+| SVG edit mode | Interaction stops and the editor receives the click | Pending |
+
 <!--
 Entry format:
 

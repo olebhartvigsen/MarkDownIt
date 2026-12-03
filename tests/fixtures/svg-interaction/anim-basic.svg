@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="140"><rect id="length" x="10" y="10" width="10" height="20" fill="red"><animate attributeName="width" from="10" to="110" dur="1s" begin="0s"/></rect><g id="move" transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" from="0 0" to="100 0" dur="1s" begin="0s"/></g></svg>

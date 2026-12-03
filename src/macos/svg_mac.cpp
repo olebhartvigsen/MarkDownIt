@@ -86,6 +86,20 @@ float ReadLength(const pugi::xml_attribute& attribute, float fallback) {
     return value;
 }
 
+float ReadRootLength(const pugi::xml_attribute& attribute,
+                    float viewBoxLength, float fallback) {
+    if (!attribute) return fallback;
+    const std::string text = attribute.value();
+    if (!text.empty() && text.back() == '%') {
+        char* end = nullptr;
+        const double percent = std::strtod(text.c_str(), &end);
+        if (end != text.c_str() && viewBoxLength > 0.0f) {
+            return static_cast<float>(viewBoxLength * percent / 100.0);
+        }
+    }
+    return ReadLength(attribute, fallback);
+}
+
 // Reads a colour out of an attribute.
 //
 // The colours the documents use are the named ones and the ones with
@@ -1315,11 +1329,8 @@ bool SvgDoc::Load(const std::string& xml) {
     }
     if (!root) return false;
 
-    // The size of the document comes from the width and the height, and
-    // the view box says which part of it is shown.
-    const float width = ReadLength(root.attribute("width"), 0.0f);
-    const float height = ReadLength(root.attribute("height"), 0.0f);
-
+    // The view box says which part of the document is shown and resolves
+    // percentage root dimensions against the same viewport.
     float viewBoxX = 0.0f;
     float viewBoxY = 0.0f;
     float viewBoxWidth = 0.0f;
@@ -1332,6 +1343,9 @@ bool SvgDoc::Load(const std::string& xml) {
         viewBoxWidth = box[2];
         viewBoxHeight = box[3];
     }
+
+    const float width = ReadRootLength(root.attribute("width"), viewBoxWidth, 0.0f);
+    const float height = ReadRootLength(root.attribute("height"), viewBoxHeight, 0.0f);
 
     if (viewBoxWidth > 0.0f && viewBoxHeight > 0.0f) {
         viewBoxX_ = viewBoxX;

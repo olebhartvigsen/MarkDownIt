@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="140" onload="window.pwned=true"><script href="https://example.com/evil.js">window.pwned=true;</script><rect id="event" x="10" y="10" width="40" height="40" fill="red" onclick="window.pwned=true"/></svg>
