@@ -651,6 +651,7 @@ if(BUILD_TESTS)
         src/svgtext.cpp
         src/svglink.cpp
         src/svgsmil.cpp
+        src/svginteraction.cpp
     )
     target_include_directories(MarkDownIt.svg-parity PRIVATE src)
     target_link_libraries(MarkDownIt.svg-parity PRIVATE pugixml)
