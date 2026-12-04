@@ -37,3 +37,23 @@ TEST(SvgVisibility, EditAndViewResetVisibilityAndPointerState) {
     interaction.SetMode(svg::SvgMode::View);
     EXPECT_TRUE(interaction.IsVisible("item-a"));
 }
+
+TEST(SvgVisibility, FilterTargetsAThenBThenAll) {
+    svg::SvgInteraction interaction;
+    const std::vector<std::string> siblings = {"item-a", "item-b", "item-c"};
+
+    interaction.ApplyTargetFilter("item-a", siblings);
+    EXPECT_TRUE(interaction.IsVisible("item-a"));
+    EXPECT_FALSE(interaction.IsVisible("item-b"));
+    EXPECT_FALSE(interaction.IsVisible("item-c"));
+
+    interaction.ApplyTargetFilter("item-b", siblings);
+    EXPECT_FALSE(interaction.IsVisible("item-a"));
+    EXPECT_TRUE(interaction.IsVisible("item-b"));
+    EXPECT_FALSE(interaction.IsVisible("item-c"));
+
+    interaction.ApplyTargetFilter("", siblings);
+    EXPECT_TRUE(interaction.IsVisible("item-a"));
+    EXPECT_TRUE(interaction.IsVisible("item-b"));
+    EXPECT_TRUE(interaction.IsVisible("item-c"));
+}

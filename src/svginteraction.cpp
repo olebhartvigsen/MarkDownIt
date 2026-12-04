@@ -157,6 +157,7 @@ void SvgInteraction::SetMode(SvgMode mode) {
     if (mode_ == mode) return;
     mode_ = mode;
     hiddenIds_.clear();
+    targetHiddenIds_.clear();
     targetId_.clear();
     hoveredId_.clear();
     activeId_.clear();
@@ -165,7 +166,8 @@ void SvgInteraction::SetMode(SvgMode mode) {
 
 bool SvgInteraction::IsVisible(const std::string& id) const {
     if (mode_ == SvgMode::Edit) return true;
-    return hiddenIds_.find(id) == hiddenIds_.end();
+    return hiddenIds_.find(id) == hiddenIds_.end() &&
+           targetHiddenIds_.find(id) == targetHiddenIds_.end();
 }
 
 void SvgInteraction::SetHidden(const std::string& id) {
@@ -190,14 +192,49 @@ void SvgInteraction::Toggle(const std::string& id) {
 
 void SvgInteraction::ResetVisibility() {
     hiddenIds_.clear();
+    targetHiddenIds_.clear();
     targetId_.clear();
 }
 
 std::vector<std::string> SvgInteraction::HiddenIds() const {
     std::vector<std::string> ids;
-    ids.reserve(hiddenIds_.size());
+    ids.reserve(hiddenIds_.size()+targetHiddenIds_.size());
     for (const std::string& id : hiddenIds_) ids.push_back(id);
+    for (const std::string& id : targetHiddenIds_) {
+        if (hiddenIds_.find(id) == hiddenIds_.end()) ids.push_back(id);
+    }
     return ids;
+}
+
+void SvgInteraction::ApplyTargetFilter(const std::string& targetId,
+                                       const std::vector<std::string>& siblings) {
+    if (mode_ == SvgMode::Edit) return;
+    targetHiddenIds_.clear();
+    targetId_ = targetId;
+    if (targetId.empty()) return;
+
+    bool found = false;
+    for (const std::string& sibling : siblings) {
+        if (sibling == targetId) found = true;
+    }
+    if (!found) {
+        targetId_.clear();
+        for (const std::string& sibling : siblings) {
+            targetHiddenIds_.insert(sibling);
+            if (hoveredId_ == sibling) hoveredId_.clear();
+            if (activeId_ == sibling) activeId_.clear();
+            if (focusedId_ == sibling) focusedId_.clear();
+        }
+        return;
+    }
+
+    for (const std::string& sibling : siblings) {
+        if (sibling == targetId) continue;
+        targetHiddenIds_.insert(sibling);
+        if (hoveredId_ == sibling) hoveredId_.clear();
+        if (activeId_ == sibling) activeId_.clear();
+        if (focusedId_ == sibling) focusedId_.clear();
+    }
 }
 
 void SvgInteraction::SetTarget(const std::string& id) {
