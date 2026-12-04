@@ -130,6 +130,81 @@ bool SvgSelector::Parse(const std::string& text) {
     return true;
 }
 
+bool SvgSelector::ParseChain(const std::string& text) {
+    chain_.clear();
+    std::string s=text;
+    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.erase(s.begin());
+    if (s.empty()) return false;
+
+    SvgSelectorCombinator combinator=SvgSelectorCombinator::Descendant;
+    while (!s.empty()) {
+        while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.erase(s.begin());
+        if (s.empty()) break;
+        if (s.front()=='>') {
+            combinator=SvgSelectorCombinator::Child;
+            s.erase(s.begin());
+            while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.erase(s.begin());
+            if (s.empty()) return false;
+        }
+
+        std::size_t end=0;
+        while (end<s.size() && !std::isspace(static_cast<unsigned char>(s[end])) && s[end]!='>') ++end;
+        std::string step=s.substr(0,end);
+        s.erase(0,end);
+        if (step.empty()) continue;
+
+        SvgSelector temp;
+        if (!temp.Parse(step)) return false;
+        SvgSelectorElement element;
+        element.tag=temp.tag_=="*" ? std::string{} : temp.tag_;
+        element.id=temp.id_;
+        for (std::size_t i=0;i<temp.classes_.size();++i) {
+            if (i) element.classes.push_back(' ');
+            element.classes.append(temp.classes_[i]);
+        }
+        for (std::size_t i=0;i<temp.attributes_.size();++i) {
+            if (i) element.attributes.push_back(' ');
+            element.attributes.append(temp.attributes_[i]);
+        }
+        chain_.push_back(SvgSelectorChainStep{element,combinator});
+        combinator=SvgSelectorCombinator::Descendant;
+    }
+    return !chain_.empty();
+}
+
+bool SvgSelector::MatchesChain(const std::vector<SvgSelectorElement>& path) const {
+    if (chain_.empty() || path.size()<chain_.size()) return false;
+    std::size_t pathIndex=path.size();
+
+    for (std::size_t chainIndex=chain_.size(); chainIndex>0;) {
+        --chainIndex;
+        bool found=false;
+        std::size_t searchEnd=pathIndex;
+        for (std::size_t i=searchEnd;i>0;) {
+            --i;
+            const SvgSelectorElement& actual=path[i];
+            const SvgSelectorElement& wanted=chain_[chainIndex].element;
+            if ((!wanted.tag.empty() && wanted.tag!=actual.tag) ||
+                (!wanted.id.empty() && wanted.id!=actual.id)) continue;
+            if (!wanted.classes.empty()) {
+                if ((" "+actual.classes+" ").find(" "+wanted.classes+" ")==std::string::npos) continue;
+            }
+            if (!wanted.attributes.empty() &&
+                actual.attributes.find(wanted.attributes)==std::string::npos) continue;
+
+            found=true;
+            pathIndex=i+1;
+            if (chainIndex>0 && chain_[chainIndex].combinator==SvgSelectorCombinator::Child && i+1!=searchEnd) {
+                found=false;
+                continue;
+            }
+            break;
+        }
+        if (!found) return false;
+    }
+    return true;
+}
+
 bool SvgSelector::Matches(const std::string& tag,
                           const std::string& id,
                           const std::string& classes,

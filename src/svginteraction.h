@@ -74,9 +74,28 @@ enum class SvgMode {
     Edit,
 };
 
+struct SvgSelectorElement {
+    std::string tag;
+    std::string id;
+    std::string classes;
+    std::string attributes;
+};
+
+enum class SvgSelectorCombinator {
+    Descendant,
+    Child,
+};
+
+struct SvgSelectorChainStep {
+    SvgSelectorElement element;
+    SvgSelectorCombinator combinator = SvgSelectorCombinator::Descendant;
+};
+
 class SvgSelector {
 public:
     bool Parse(const std::string& text);
+    bool ParseChain(const std::string& text);
+    bool MatchesChain(const std::vector<SvgSelectorElement>& path) const;
     bool Matches(const std::string& tag,
                  const std::string& id,
                  const std::string& classes,
@@ -94,6 +113,7 @@ private:
     std::vector<std::string> attributes_;
     std::string state_;
     unsigned specificity_ = 0;
+    std::vector<SvgSelectorChainStep> chain_;
 };
 
 class SvgInteraction {

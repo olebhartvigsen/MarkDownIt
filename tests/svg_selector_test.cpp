@@ -8,6 +8,25 @@ TEST(SvgSelector, TypeClassIdAndAttributes) {
     EXPECT_FALSE(selector.Matches("circle", "button-a", "control", "role=button"));
 }
 
+TEST(SvgSelector, DescendantChildAndUniversalChains) {
+    svg::SvgSelector selector;
+    ASSERT_TRUE(selector.ParseChain("svg g.control > rect#b"));
+
+    std::vector<svg::SvgSelectorElement> path = {
+        {"svg", "", "", ""},
+        {"g", "group", "control", ""},
+        {"rect", "b", "shape", ""},
+    };
+    EXPECT_TRUE(selector.MatchesChain(path));
+
+    std::vector<svg::SvgSelectorElement> wrong = {
+        {"svg", "", "", ""},
+        {"g", "group", "control", ""},
+        {"circle", "b", "shape", ""},
+    };
+    EXPECT_FALSE(selector.MatchesChain(wrong));
+}
+
 TEST(SvgSelector, HoverActiveFocusAndSpecificity) {
     svg::SvgSelector hover;
     svg::SvgSelector active;
