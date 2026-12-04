@@ -72,6 +72,17 @@ struct SvgFragment {
 SvgFragment ResolveSvgFragment(const std::string& xml,
                                const std::string& href);
 
+struct SvgLinkAction {
+    std::string kind;
+    std::string url;
+    std::string fragment;
+    std::string reason;
+};
+
+SvgLinkAction ResolveLinkAction(const std::string& href,
+                                const std::string& target);
+
+
 // Whether the app may hand this URL to the system browser. Only the
 // schemes a document should be able to open: https and mailto. Plain
 // http is refused along with javascript:, data:, file: and bare

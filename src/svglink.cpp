@@ -326,6 +326,44 @@ SvgFragment ResolveSvgFragment(const std::string& xml,
     return result;
 }
 
+SvgLinkAction ResolveLinkAction(const std::string& href,
+                                const std::string& target) {
+    SvgLinkAction action;
+    if (href.empty()) {
+        action.kind = "Denied";
+        action.reason = "Empty href";
+        return action;
+    }
+
+    if (!href.empty() && href.front() == '#') {
+        action.kind = "ShowFragment";
+        action.fragment = href.substr(1);
+        return action;
+    }
+
+    std::string lowerTarget;
+    lowerTarget.reserve(target.size());
+    for (char c : target) {
+        lowerTarget.push_back(static_cast<char>(
+            std::tolower(static_cast<unsigned char>(c))));
+    }
+    if (!lowerTarget.empty() && lowerTarget != "_blank" && lowerTarget != "_self") {
+        action.kind = "Denied";
+        action.reason = "Unsupported target";
+        return action;
+    }
+
+    if (!IsOpenableUrl(href)) {
+        action.kind = "Denied";
+        action.reason = "Unsupported URL scheme";
+        return action;
+    }
+
+    action.kind = "OpenExternal";
+    action.url = href;
+    return action;
+}
+
 bool IsOpenableUrl(const std::string& href) {
     std::string scheme;
     for (size_t i = 0; i < href.size(); ++i) {
