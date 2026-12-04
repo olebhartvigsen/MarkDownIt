@@ -1,10 +1,13 @@
 #pragma once
 
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
 namespace svg {
+
+class SvgSelector;
 
 enum class SvgPointerEvents {
     All,
@@ -69,6 +72,14 @@ struct SvgFocusable {
     std::string description;
 };
 
+struct SvgCssContext {
+    std::string tag;
+    std::string id;
+    std::string classes;
+    std::string attributes;
+    std::string state;
+};
+
 enum class SvgMode {
     View,
     Edit,
@@ -114,6 +125,30 @@ private:
     std::string state_;
     unsigned specificity_ = 0;
     std::vector<SvgSelectorChainStep> chain_;
+};
+
+struct SvgCssRule {
+    SvgSelector selector;
+    std::string property;
+    std::string value;
+    unsigned specificity = 0;
+};
+
+class SvgCssCascade {
+public:
+    void SetPresentation(const std::string& property,
+                         const std::string& value);
+    void AddAuthorRule(const std::string& selectorText,
+                       const std::string& property,
+                       const std::string& value,
+                       unsigned specificity);
+    std::string Resolve(const std::string& property,
+                        const SvgCssContext& context,
+                        const std::string& inlineValue) const;
+
+private:
+    std::unordered_map<std::string,std::string> presentation_;
+    std::vector<SvgCssRule> authorRules_;
 };
 
 class SvgInteraction {

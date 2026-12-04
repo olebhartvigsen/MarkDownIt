@@ -205,6 +205,44 @@ bool SvgSelector::MatchesChain(const std::vector<SvgSelectorElement>& path) cons
     return true;
 }
 
+void SvgCssCascade::SetPresentation(const std::string& property,
+                                    const std::string& value) {
+    presentation_[property]=value;
+}
+
+void SvgCssCascade::AddAuthorRule(const std::string& selectorText,
+                                  const std::string& property,
+                                  const std::string& value,
+                                  unsigned specificity) {
+    SvgCssRule rule;
+    if (!rule.selector.Parse(selectorText)) return;
+    rule.property=property;
+    rule.value=value;
+    rule.specificity=specificity;
+    authorRules_.push_back(rule);
+}
+
+std::string SvgCssCascade::Resolve(const std::string& property,
+                                   const SvgCssContext& context,
+                                   const std::string& inlineValue) const {
+    if (!inlineValue.empty()) return inlineValue;
+
+    unsigned best=0;
+    std::string value;
+    for (const SvgCssRule& rule : authorRules_) {
+        if (rule.property!=property) continue;
+        if (!rule.selector.Matches(context.tag,context.id,context.classes,context.attributes)) continue;
+        if (!context.state.empty() && !rule.selector.MatchesState(context.tag,context.id,context.classes,context.state)) continue;
+        if (rule.specificity>=best) {
+            best=rule.specificity;
+            value=rule.value;
+        }
+    }
+    if (!value.empty()) return value;
+    const auto found=presentation_.find(property);
+    return found==presentation_.end() ? std::string{} : found->second;
+}
+
 bool SvgSelector::Matches(const std::string& tag,
                           const std::string& id,
                           const std::string& classes,
