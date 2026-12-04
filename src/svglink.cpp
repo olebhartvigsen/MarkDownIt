@@ -7,6 +7,7 @@
 // box is the visible box of its shape.
 
 #include "svglink.h"
+#include <pugixml.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -277,6 +278,52 @@ const LinkBox* LinkInAreas(const std::vector<LinkArea>& areas, float x,
         if (const LinkBox* hit = LinkAt(it->links, u, v)) return hit;
     }
     return nullptr;
+}
+
+SvgFragment ResolveSvgFragment(const std::string& xml,
+                               const std::string& href) {
+    SvgFragment result;
+    if (href.empty() || href.front() != '#') return result;
+    std::string fragment = href.substr(1);
+
+    if (fragment.find("svgView(") == 0) {
+        const size_t open = fragment.find('(');
+        const size_t close = fragment.find(')', open);
+        if (open == std::string::npos || close == std::string::npos) return result;
+        std::vector<float> values = Numbers(fragment.substr(open+1, close-open-1));
+        if (values.size() != 4) return result;
+        result.valid = true;
+        result.kind = "SvgView";
+        result.viewBoxX = values[0];
+        result.viewBoxY = values[1];
+        result.viewBoxWidth = values[2];
+        result.viewBoxHeight = values[3];
+        return result;
+    }
+
+    pugi::xml_document document;
+    pugi::xml_parse_result parsed = document.load_buffer(
+        xml.data(), xml.size(), pugi::parse_default, pugi::encoding_utf8);
+    if (!parsed) return result;
+
+    pugi::xpath_node_set matches = document.select_nodes("//*");
+    for (pugi::xpath_node match : matches) {
+        pugi::xml_node node = match.node();
+        pugi::xml_attribute id = node.attribute("id");
+        if (!id || std::string(id.value()) != fragment) continue;
+        result.valid = true;
+        result.kind = std::string(node.name()) == "view" ? "View" : "Id";
+        result.id = fragment;
+        if (result.kind == "View") {
+            std::vector<float> box = Numbers(node.attribute("viewBox").value());
+            if (box.size() >= 4) {
+                result.viewBoxX = box[0]; result.viewBoxY = box[1];
+                result.viewBoxWidth = box[2]; result.viewBoxHeight = box[3];
+            }
+        }
+        return result;
+    }
+    return result;
 }
 
 bool IsOpenableUrl(const std::string& href) {

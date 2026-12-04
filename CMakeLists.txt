@@ -405,6 +405,7 @@ if(BUILD_TESTS AND APPLE)
         tests/svg_selector_test.cpp
         tests/svg_visibility_test.cpp
         tests/svg_focus_test.cpp
+        tests/svg_fragment_test.cpp
         tests/zoommodel_test.cpp
         tests/zoomhud_test.cpp
         tests/office_interop_smoke_test.cpp
@@ -578,6 +579,7 @@ elseif(BUILD_TESTS)
         tests/svg_selector_test.cpp
         tests/svg_visibility_test.cpp
         tests/svg_focus_test.cpp
+        tests/svg_fragment_test.cpp
         tests/zoommodel_test.cpp
         tests/zoomhud_test.cpp
         tests/office_interop_smoke_test.cpp
@@ -702,6 +704,7 @@ if(BUILD_TESTS AND NOT WIN32)
         tests/svg_selector_test.cpp
         tests/svg_visibility_test.cpp
         tests/svg_focus_test.cpp
+        tests/svg_fragment_test.cpp
         src/svgtree.cpp
         src/svginteraction.cpp
         src/svgsmil.cpp
