@@ -4,12 +4,39 @@
 #include "pugixml.hpp"
 
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <functional>
 #include <vector>
 
 namespace svg {
 namespace {
+
+std::string ParseSecondsText(std::string text) {
+    while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back()))) text.pop_back();
+    while (!text.empty() && std::isspace(static_cast<unsigned char>(text.front()))) text.erase(text.begin());
+    if (text.size() >= 2 && text.substr(text.size()-2) == "ms") {
+        text.erase(text.size()-2);
+        return std::to_string(std::strtod(text.c_str(), nullptr)/1000.0);
+    }
+    if (!text.empty() && text.back() == 's') text.pop_back();
+    return text;
+}
+
+std::vector<double> ParseDoubleList(const char* text) {
+    std::vector<double> values;
+    if (!text || text[0] == '\0') return values;
+    std::string s(text);
+    std::size_t begin = 0;
+    while (begin <= s.size()) {
+        std::size_t end = s.find(';', begin);
+        if (end == std::string::npos) end = s.size();
+        values.push_back(std::strtod(s.substr(begin, end-begin).c_str(), nullptr));
+        if (end == s.size()) break;
+        begin = end+1;
+    }
+    return values;
+}
 
 std::vector<std::string> ClickEvents(const char* text) {
     std::vector<std::string> result;
@@ -91,6 +118,13 @@ bool SvgSmilTimeline::Parse(const std::string& xml) {
                 rule.attributeName = node.attribute("attributeName").value();
                 rule.from = std::strtod(node.attribute("from").value(), nullptr);
                 rule.to = std::strtod(node.attribute("to").value(), nullptr);
+                rule.beginSeconds = std::strtod(ParseSecondsText(node.attribute("begin").value()).c_str(), nullptr);
+                rule.repeatCount = std::strtod(node.attribute("repeatCount").value(), nullptr);
+                rule.repeatDur = std::strtod(ParseSecondsText(node.attribute("repeatDur").value()).c_str(), nullptr);
+                rule.fill = node.attribute("fill").value();
+                rule.keyTimes = ParseDoubleList(node.attribute("keyTimes").value());
+                rule.keyValues = ParseDoubleList(node.attribute("values").value());
+                if (!rule.keyValues.empty()) rule.to = rule.keyValues.back();
                 std::string dur = node.attribute("dur").value();
                 if (!dur.empty() && dur.back() == 's') dur.pop_back();
                 rule.durationSeconds = std::strtod(dur.c_str(), nullptr);
@@ -164,11 +198,43 @@ bool SvgSmilTimeline::EvaluateLength(const std::string& targetId,
     if (value == nullptr) return false;
     for (const SvgAnimateRule& rule : animateRules_) {
         if (rule.targetId != targetId || rule.attributeName != attributeName) continue;
-        if (rule.durationSeconds <= 0.0) return false;
-        double t = seconds / rule.durationSeconds;
+        if (seconds + 0.000001 < rule.beginSeconds) {
+            *value = rule.from;
+            return true;
+        }
+        double elapsed = seconds - rule.beginSeconds;
+        double activeEnd = rule.durationSeconds;
+        if (rule.repeatCount > 0.0) activeEnd = rule.durationSeconds * rule.repeatCount;
+        if (rule.repeatDur > 0.0) activeEnd = rule.repeatDur;
+        if (elapsed >= activeEnd) {
+            if (rule.fill != "remove") {
+                *value = rule.to;
+                return true;
+            }
+            return false;
+        }
+
+        double cycle = elapsed;
+        if (rule.repeatCount > 0.0 && elapsed >= rule.durationSeconds) {
+            cycle = elapsed - rule.durationSeconds * std::floor(elapsed / rule.durationSeconds);
+        } else if (rule.repeatDur > 0.0 && elapsed >= rule.durationSeconds) {
+            cycle = elapsed - rule.durationSeconds * std::floor(elapsed / rule.durationSeconds);
+        }
+        double t = cycle / rule.durationSeconds;
         if (t < 0.0) t = 0.0;
         if (t > 1.0) t = 1.0;
-        *value = rule.from + (rule.to - rule.from) * t;
+
+        if (!rule.keyTimes.empty() && rule.keyTimes.size() >= 2 &&
+            rule.keyValues.size() == rule.keyTimes.size()) {
+            for (std::size_t i = 0; i+1 < rule.keyTimes.size(); ++i) {
+                if (t < rule.keyTimes[i] || t > rule.keyTimes[i+1]) continue;
+                double span = rule.keyTimes[i+1]-rule.keyTimes[i];
+                double local = span > 0.0 ? (t-rule.keyTimes[i])/span : 0.0;
+                *value = rule.keyValues[i]+(rule.keyValues[i+1]-rule.keyValues[i])*local;
+                return true;
+            }
+        }
+        *value = rule.from+(rule.to-rule.from)*t;
         return true;
     }
     return false;

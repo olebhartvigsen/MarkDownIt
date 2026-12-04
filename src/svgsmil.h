@@ -21,6 +21,12 @@ struct SvgAnimateRule {
     double from = 0.0;
     double to = 0.0;
     double durationSeconds = 1.0;
+    double beginSeconds = 0.0;
+    double repeatCount = 1.0;
+    double repeatDur = 0.0;
+    std::string fill;
+    std::vector<double> keyTimes;
+    std::vector<double> keyValues;
 };
 
 struct SvgTranslateRule {
