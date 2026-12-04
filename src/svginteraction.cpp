@@ -221,6 +221,7 @@ void SvgInteraction::ApplyTargetFilter(const std::string& targetId,
         targetId_.clear();
         for (const std::string& sibling : siblings) {
             targetHiddenIds_.insert(sibling);
+            ++filterWorkCount_;
             if (hoveredId_ == sibling) hoveredId_.clear();
             if (activeId_ == sibling) activeId_.clear();
             if (focusedId_ == sibling) focusedId_.clear();
@@ -231,6 +232,7 @@ void SvgInteraction::ApplyTargetFilter(const std::string& targetId,
     for (const std::string& sibling : siblings) {
         if (sibling == targetId) continue;
         targetHiddenIds_.insert(sibling);
+        ++filterWorkCount_;
         if (hoveredId_ == sibling) hoveredId_.clear();
         if (activeId_ == sibling) activeId_.clear();
         if (focusedId_ == sibling) focusedId_.clear();

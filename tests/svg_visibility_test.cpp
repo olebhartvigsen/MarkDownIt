@@ -38,6 +38,23 @@ TEST(SvgVisibility, EditAndViewResetVisibilityAndPointerState) {
     EXPECT_TRUE(interaction.IsVisible("item-a"));
 }
 
+TEST(SvgVisibility, FilterWorkCountTouchesOnlyChangedSiblings) {
+    svg::SvgInteraction interaction;
+    std::vector<std::string> siblings;
+    siblings.reserve(1000);
+    for (int i = 0; i < 1000; ++i) {
+        siblings.push_back("item-" + std::to_string(i));
+    }
+
+    interaction.ResetFilterWorkCount();
+    interaction.ApplyTargetFilter("item-0", siblings);
+    EXPECT_EQ(999u, interaction.FilterWorkCount());
+
+    interaction.ResetFilterWorkCount();
+    interaction.ApplyTargetFilter("item-1", siblings);
+    EXPECT_EQ(999u, interaction.FilterWorkCount());
+}
+
 TEST(SvgVisibility, FilterTargetsAThenBThenAll) {
     svg::SvgInteraction interaction;
     const std::vector<std::string> siblings = {"item-a", "item-b", "item-c"};

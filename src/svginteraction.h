@@ -109,6 +109,8 @@ public:
     std::vector<std::string> HiddenIds() const;
 
     const std::string& TargetId() const { return targetId_; }
+    std::size_t FilterWorkCount() const { return filterWorkCount_; }
+    void ResetFilterWorkCount() { filterWorkCount_ = 0u; }
     void ApplyTargetFilter(const std::string& targetId,
                            const std::vector<std::string>& siblings);
     void SetTarget(const std::string& id);
@@ -157,6 +159,7 @@ private:
     SvgMode mode_ = SvgMode::View;
     std::unordered_set<std::string> hiddenIds_;
     std::unordered_set<std::string> targetHiddenIds_;
+    std::size_t filterWorkCount_ = 0u;
     std::string targetId_;
     std::string hoveredId_;
     std::string activeId_;
