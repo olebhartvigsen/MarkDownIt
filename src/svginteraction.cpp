@@ -145,6 +145,16 @@ bool SvgSelector::ParseChain(const std::string& text) {
             s.erase(s.begin());
             while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.erase(s.begin());
             if (s.empty()) return false;
+        } else if (s.front()=='+') {
+            combinator=SvgSelectorCombinator::AdjacentSibling;
+            s.erase(s.begin());
+            while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.erase(s.begin());
+            if (s.empty()) return false;
+        } else if (s.front()=='~') {
+            combinator=SvgSelectorCombinator::GeneralSibling;
+            s.erase(s.begin());
+            while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.erase(s.begin());
+            if (s.empty()) return false;
         }
 
         std::size_t end=0;
@@ -197,6 +207,26 @@ bool SvgSelector::MatchesChain(const std::vector<SvgSelectorElement>& path) cons
             if (chainIndex>0 && chain_[chainIndex].combinator==SvgSelectorCombinator::Child && i+1!=searchEnd) {
                 found=false;
                 continue;
+            }
+            if (chainIndex==0 && chain_.size()>1) {
+                const SvgSelectorCombinator sibling=chain_[1].combinator;
+                if (sibling==SvgSelectorCombinator::AdjacentSibling ||
+                    sibling==SvgSelectorCombinator::GeneralSibling) {
+                    const SvgSelectorElement& right=path[path.size()-1];
+                    bool siblingMatch=false;
+                    for (const std::string& id : right.siblingIds) {
+                        if (id==actual.id) siblingMatch=true;
+                    }
+                    if (!siblingMatch) {
+                        found=false;
+                        continue;
+                    }
+                    if (sibling==SvgSelectorCombinator::AdjacentSibling &&
+                        (path.size()<2 || i+1!=path.size()-1)) {
+                        found=false;
+                        continue;
+                    }
+                }
             }
             break;
         }

@@ -90,11 +90,14 @@ struct SvgSelectorElement {
     std::string id;
     std::string classes;
     std::string attributes;
+    std::vector<std::string> siblingIds;
 };
 
 enum class SvgSelectorCombinator {
     Descendant,
     Child,
+    AdjacentSibling,
+    GeneralSibling,
 };
 
 struct SvgSelectorChainStep {

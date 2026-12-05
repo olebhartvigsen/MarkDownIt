@@ -27,6 +27,21 @@ TEST(SvgSelector, DescendantChildAndUniversalChains) {
     EXPECT_FALSE(selector.MatchesChain(wrong));
 }
 
+TEST(SvgSelector, AdjacentAndGeneralSiblingChains) {
+    svg::SvgSelector adjacent;
+    ASSERT_TRUE(adjacent.ParseChain("g + rect"));
+    std::vector<svg::SvgSelectorElement> path = {
+        {"g", "group-a", "", ""},
+        {"rect", "b", "shape", "", {"group-a"}},
+    };
+    EXPECT_TRUE(adjacent.MatchesChain(path));
+
+    svg::SvgSelector general;
+    ASSERT_TRUE(general.ParseChain("g ~ rect"));
+    path[1].siblingIds = {"before-a", "group-a"};
+    EXPECT_TRUE(general.MatchesChain(path));
+}
+
 TEST(SvgSelector, HoverActiveFocusAndSpecificity) {
     svg::SvgSelector hover;
     svg::SvgSelector active;
