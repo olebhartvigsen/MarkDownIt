@@ -1999,7 +1999,27 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
         return;
     }
 
-    // AppKit turns the key event into insertText: or a command
+    if (app_->IsStandaloneSvg() && !app_->Editing()) {
+        const unsigned short key = [event keyCode];
+        const NSEventModifierFlags flags =
+            [event modifierFlags] & NSEventModifierFlagDeviceIndependentFlagsMask;
+        if (key == 48) { // Tab
+            if ((flags & NSEventModifierFlagShift) != 0)
+                content_->SvgFocusPrevious();
+            else
+                content_->SvgFocusNext();
+            [self setNeedsDisplay:YES];
+            return;
+        }
+        if (key == 36 || key == 49) { // Enter or Space
+            std::string id;
+            if (content_->SvgActivateFocused(key == 36, &id) && !id.empty()) {
+                content_->ActivateSvgFragment("#" + id);
+                [self setNeedsDisplay:YES];
+            }
+            return;
+        }
+    }
     // selector, which doCommandBySelector: handles below. That is what
     // makes typing, Return, Tab, the arrows and the deletions work.
     // The shift-return soft break is the one key AppKit does not

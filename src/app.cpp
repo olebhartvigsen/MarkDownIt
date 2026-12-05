@@ -634,7 +634,25 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
     // one fact and a drift between the ribbon and the keyboard is not
     // possible. The dispatch below asks the table for the command the
     // key names.
-    // F6 cycles focus between the document and the outline pane, the
+    // Interactive SVG: keyboard focus and activation stay in the shared
+    // model. Tab and Shift+Tab move in it, Enter activates a link and Space
+    // activates a non-link interactive element.
+    if (!editing_ && controller_.fileFormat().isSvg) {
+        if (vk == VK_TAB) {
+            if (shift) renderer_.SvgFocusPrevious();
+            else renderer_.SvgFocusNext();
+            Repaint();
+            return;
+        }
+        if (vk == VK_RETURN || vk == VK_SPACE) {
+            std::string id;
+            if (renderer_.SvgActivateFocused(vk == VK_RETURN, &id) && !id.empty()) {
+                renderer_.ActivateSvgFragment("#" + id);
+                Repaint();
+            }
+            return;
+        }
+    }
     // standard pane-navigation key. Works in both modes; when the pane
     // is hidden or was never created the key does nothing.
     if (vk == VK_F6) {

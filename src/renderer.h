@@ -275,6 +275,12 @@ public:
         frame_.TickSvgAnimation(seconds);
     }
 
+    std::string SvgFocusNext() { return frame_.SvgFocusNext(); }
+    std::string SvgFocusPrevious() { return frame_.SvgFocusPrevious(); }
+    bool SvgActivateFocused(bool enter, std::string* id) {
+        return frame_.SvgActivateFocused(enter, id);
+    }
+
     void ResetSvgView() {
         frame_.ResetSvgView();
     }

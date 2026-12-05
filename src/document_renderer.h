@@ -12,6 +12,7 @@
 // what keeps the Windows build out for now.
 
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <utility>
 #include <string>
@@ -26,6 +27,7 @@
 #include "svgscene.h"
 #include "searchreplace.h"
 #include "svglink.h"
+#include "svgtree.h"
 #include "svginteraction.h"
 #include "svgsmil.h"
 #include "theme.h"
@@ -211,6 +213,34 @@ public:
         svgAnimationDriver_.SetActive(
             xml.find("<animate") != std::string::npos);
         if (!svgAnimationDriver_.Active()) svgAnimationTime_ = 0.0;
+
+        svgInteraction_.ClearFocusables();
+        svg::SvgTree tree;
+        if (tree.Parse(xml)) {
+            std::size_t index = 0;
+            for (const svg::SvgElement& element : tree.Elements()) {
+                const bool isAnchor = element.tag == "a";
+                const std::string& tabindex = element.Attribute("tabindex");
+                int tab = 0;
+                bool hasTab = false;
+                if (!tabindex.empty()) {
+                    char* end = nullptr;
+                    const long parsed = std::strtol(tabindex.c_str(), &end, 10);
+                    if (end != tabindex.c_str()) { tab = static_cast<int>(parsed); hasTab = true; }
+                }
+                if (!element.id.empty() && (isAnchor || hasTab)) {
+                    std::string title;
+                    std::string description;
+                    for (const svg::SvgElement& child : tree.Elements()) {
+                        if (child.parent == index && child.tag == "title") title = child.text;
+                        if (child.parent == index && child.tag == "desc") description = child.text;
+                    }
+                    svgInteraction_.AddFocusable(element.id, tab, index,
+                                                 title, description, isAnchor);
+                }
+                ++index;
+            }
+        }
     }
 
     void TickSvgAnimation(double seconds) {
@@ -224,6 +254,12 @@ public:
         svgInteraction_.ResetVisibility();
         svgAnimationTime_ = 0.0;
         svgAnimationDriver_.SetActive(false);
+    }
+
+    std::string SvgFocusNext() { return svgInteraction_.FocusNext(); }
+    std::string SvgFocusPrevious() { return svgInteraction_.FocusPrevious(); }
+    bool SvgActivateFocused(bool enter, std::string* id) {
+        return svgInteraction_.ActivateFocused(enter, id);
     }
 
     void ActivateSvgFragment(const std::string& href) {

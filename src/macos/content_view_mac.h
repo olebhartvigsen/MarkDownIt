@@ -260,10 +260,15 @@ public:
         renderer_.TickSvgAnimation(seconds);
     }
 
+    std::string SvgFocusNext() { return renderer_.SvgFocusNext(); }
+    std::string SvgFocusPrevious() { return renderer_.SvgFocusPrevious(); }
+    bool SvgActivateFocused(bool enter, std::string* id) {
+        return renderer_.SvgActivateFocused(enter, id);
+    }
+
     void ResetSvgView() {
         renderer_.ResetSvgView();
     }
-
     void ActivateSvgFragment(const std::string& href) {
         renderer_.ActivateSvgFragment(href);
     }
