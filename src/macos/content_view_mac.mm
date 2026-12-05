@@ -1464,7 +1464,7 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
 
 - (void)startSvgAnimation {
     if (svgAnimationTimer_) return;
-    if (!app_ || !app_->IsStandaloneSvg()) return;
+    if (!app_ || !app_->IsStandaloneSvg() || app_->Editing() || [NSApp isHidden]) return;
     svgAnimationStarted_ = [NSDate timeIntervalSinceReferenceDate];
     svgAnimationTimer_ = [NSTimer scheduledTimerWithTimeInterval:1.0 / 60.0
                                                          target:self
@@ -1807,9 +1807,11 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
                                         fromView:nil];
         std::string href;
         if (content_->LinkAt(static_cast<float>(point.x),
-                             static_cast<float>(point.y), &href) &&
-            svg::IsOpenableUrl(href)) {
-            [[NSCursor pointingHandCursor] set];
+                             static_cast<float>(point.y), &href)) {
+            const svg::SvgLinkAction action = svg::ResolveLinkAction(href, "");
+            if (action.kind == "OpenExternal" || action.kind == "ShowFragment") {
+                [[NSCursor pointingHandCursor] set];
+            }
         }
     }
     if (!content_ || !app_ || !app_->WelcomeMode()) return;

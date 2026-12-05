@@ -2326,9 +2326,11 @@ void AppWindow::OnMouseMove(HWND hwnd, int x, int y) {
         std::string href;
         if (renderer_.SvgLinkAt(static_cast<float>(x) * scale,
                                 static_cast<float>(y) * scale + scrollY_,
-                                &href) &&
-            svg::IsOpenableUrl(href)) {
-            SetCursor(LoadCursorW(nullptr, IDC_HAND));
+                                &href)) {
+            const svg::SvgLinkAction action = svg::ResolveLinkAction(href, "");
+            if (action.kind == "OpenExternal" || action.kind == "ShowFragment") {
+                SetCursor(LoadCursorW(nullptr, IDC_HAND));
+            }
         }
     }
 
@@ -7519,7 +7521,8 @@ LRESULT AppWindow::ContentWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 // The painted caret's blink phase (the system's interval).
                 BlinkPaintedCaret();
             } else if (wp == 9) {
-                if (source_view_ || !controller_.fileFormat().isSvg) {
+                if (source_view_ || !controller_.fileFormat().isSvg ||
+                    !has_focus_ || IsIconic(hwnd_) || IsIconic(hwnd_content_)) {
                     if (svg_animation_timer_) {
                         KillTimer(hwnd, 9);
                         svg_animation_timer_ = 0;
