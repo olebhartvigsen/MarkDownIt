@@ -545,9 +545,10 @@ void SvgInteraction::ClearFocusables() {
 void SvgInteraction::AddFocusable(const std::string& id, int tabindex,
                                   std::size_t documentIndex,
                                   const std::string& title,
-                                  const std::string& description) {
+                                  const std::string& description,
+                                  bool isLink) {
     if (id.empty()) return;
-    focusables_.push_back(SvgFocusable{id, tabindex, documentIndex, title, description});
+    focusables_.push_back(SvgFocusable{id, tabindex, documentIndex, title, description, isLink});
 }
 
 std::vector<std::string> SvgInteraction::FocusableIds() const {
@@ -573,6 +574,47 @@ std::vector<std::string> SvgInteraction::FocusableIds() const {
     for (const SvgFocusable& item : positive) result.push_back(item.id);
     for (const SvgFocusable& item : document) result.push_back(item.id);
     return result;
+}
+
+std::string SvgInteraction::FocusNext() {
+    const std::vector<std::string> ids=FocusableIds();
+    if (ids.empty()) { SetFocused(""); return {}; }
+    std::size_t index=0;
+    for (std::size_t i=0;i<ids.size();++i) {
+        if (ids[i]==focusedId_) { index=i+1; break; }
+        if (focusedId_.empty() && i+1==ids.size()) index=0;
+    }
+    if (index>=ids.size()) index=0;
+    SetFocused(ids[index]);
+    return focusedId_;
+}
+
+std::string SvgInteraction::FocusPrevious() {
+    const std::vector<std::string> ids=FocusableIds();
+    if (ids.empty()) { SetFocused(""); return {}; }
+    std::size_t index=ids.size()-1;
+    for (std::size_t i=0;i<ids.size();++i) {
+        if (ids[i]==focusedId_) {
+            index=i==0 ? ids.size()-1 : i-1;
+            break;
+        }
+    }
+    if (focusedId_.empty()) index=ids.size()-1;
+    SetFocused(ids[index]);
+    return focusedId_;
+}
+
+bool SvgInteraction::ActivateFocused(bool enter, std::string* id) {
+    if (mode_==SvgMode::Edit || focusedId_.empty()) return false;
+    for (const SvgFocusable& item : focusables_) {
+        if (item.id!=focusedId_) continue;
+        if ((enter && item.isLink) || (!enter && !item.isLink)) {
+            if (id) *id=focusedId_;
+            return true;
+        }
+        return false;
+    }
+    return false;
 }
 
 std::string SvgInteraction::Tooltip(const std::string& id) const {

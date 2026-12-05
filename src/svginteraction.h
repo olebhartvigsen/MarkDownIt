@@ -70,6 +70,7 @@ struct SvgFocusable {
     std::size_t documentIndex = 0;
     std::string title;
     std::string description;
+    bool isLink = false;
 };
 
 struct SvgCssContext {
@@ -228,8 +229,12 @@ public:
     void AddFocusable(const std::string& id, int tabindex,
                       std::size_t documentIndex,
                       const std::string& title,
-                      const std::string& description);
+                      const std::string& description,
+                      bool isLink=false);
     std::vector<std::string> FocusableIds() const;
+    std::string FocusNext();
+    std::string FocusPrevious();
+    bool ActivateFocused(bool enter, std::string* id);
     std::string Tooltip(const std::string& id) const;
     void ClearHitRects();
     bool HitTest(float u, float v, SvgHit* hit) const;
