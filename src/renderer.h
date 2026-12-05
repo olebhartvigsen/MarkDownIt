@@ -271,6 +271,11 @@ public:
     // recorded during the last frame, so an answer always describes what
     // is on screen.
     bool SvgLinkAt(float docX, float docY, std::string* href) const;
+    bool SvgHitAt(float docX, float docY, svg::SvgHit* hit) const {
+        return frame_.SvgHitAt(docX, docY, hit);
+    }
+    void SvgSetHovered(const std::string& id) { frame_.SvgSetHovered(id); }
+    void SvgSetActive(const std::string& id) { frame_.SvgSetActive(id); }
     void TickSvgAnimation(double seconds) {
         frame_.TickSvgAnimation(seconds);
     }
@@ -283,6 +288,10 @@ public:
 
     void ResetSvgView() {
         frame_.ResetSvgView();
+    }
+
+    void ActivateSvgElement(const std::string& id) {
+        frame_.ActivateSvgElement(id);
     }
 
     void ActivateSvgFragment(const std::string& href) {

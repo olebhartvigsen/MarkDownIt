@@ -1319,6 +1319,14 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
     // A link inside a diagram opens in the browser, like a link in the
     // text. The URL is checked first: a diagram is untrusted input.
     if (commands::DocumentHitTargetsLive(welcome, false)) {
+        svg::SvgHit hit;
+        if (content_->SvgHitAt(static_cast<float>(point.x),
+                               static_cast<float>(point.y), &hit)) {
+            content_->SvgSetActive(hit.id);
+            content_->ActivateSvgElement(hit.id);
+        } else {
+            content_->SvgSetActive(std::string());
+        }
         std::string href;
         if (app_ && content_->LinkAt(static_cast<float>(point.x),
                                      static_cast<float>(point.y), &href)) {
@@ -1805,6 +1813,10 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
     if (content_) {
         const NSPoint point = [self convertPoint:[event locationInWindow]
                                         fromView:nil];
+        svg::SvgHit hit;
+        const bool svgHit = content_->SvgHitAt(static_cast<float>(point.x),
+                                               static_cast<float>(point.y), &hit);
+        content_->SvgSetHovered(svgHit ? hit.id : std::string());
         std::string href;
         if (content_->LinkAt(static_cast<float>(point.x),
                              static_cast<float>(point.y), &href)) {
@@ -1861,6 +1873,7 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
 
 - (void)mouseUp:(NSEvent*)event {
     [self stopAutoscroll];
+    if (content_) content_->SvgSetActive(std::string());
     if (gesture_.Consumed()) {
         // The release ends the sequence the press took; it places nothing.
         gesture_.OnRelease();

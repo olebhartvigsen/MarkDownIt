@@ -357,6 +357,9 @@ void SvgInteraction::ResetVisibility() {
     hiddenIds_.clear();
     targetHiddenIds_.clear();
     targetId_.clear();
+    hoveredId_.clear();
+    activeId_.clear();
+    focusedId_.clear();
 }
 
 std::vector<std::string> SvgInteraction::HiddenIds() const {

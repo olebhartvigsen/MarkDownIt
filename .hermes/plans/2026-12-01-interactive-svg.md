@@ -3,10 +3,16 @@
 Date: 2026-12-01 (revised after a code and spec review)
 
 Status: implementation complete for the first supported SVG interaction subset.
-Element and resource parsing, hit testing, edit/view reset, view filtering,
-fragment state, fixed-time SMIL sampling, hidden paint state and the Windows and
-macOS timers are implemented. Script execution, accessibility, the layer panel,
-reset-view command and printing the filtered view remain out of scope.
+A dated implementation checkpoint is below.
+
+**Implementation checkpoint (2026-12-05):** shared shape hit registration now covers
+rect, ellipse, circle, line, polygon and polyline elements. The frame registers
+those shapes from the existing SVG tree and routes pointer hover and press
+activation through the same interaction model on Windows and macOS. Reset visibility
+clears pointer, active, focus and fragment state. Returning from edit mode restores
+source animation activity from the base markup rather than stale interaction state.
+Verified by 249 shared SVG checks and `tools/check_alignment.sh`. Native Windows,
+macOS and CI capture gates remain unverified until their platform runs execute.
 
 Scope: add real interaction to standalone `.svg` documents on Windows and
 macOS, while keeping the existing static SVG renderer, image dark mode,

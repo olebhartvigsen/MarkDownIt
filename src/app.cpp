@@ -1840,6 +1840,14 @@ void AppWindow::OnLButtonDown(HWND hwnd, int x, int y) {
     // caret work, so a press on a shape does not also move the caret.
     {
         const float pressScale = 96.0f / static_cast<float>(dpi_);
+        svg::SvgHit hit;
+        if (renderer_.SvgHitAt(static_cast<float>(x) * pressScale,
+                               static_cast<float>(y) * pressScale, &hit)) {
+            renderer_.SvgSetActive(hit.id);
+            renderer_.ActivateSvgElement(hit.id);
+        } else {
+            renderer_.SvgSetActive(std::string());
+        }
         std::string href;
         if (renderer_.SvgLinkAt(static_cast<float>(x) * pressScale,
                                 static_cast<float>(y) * pressScale + scrollY_,
@@ -2341,6 +2349,10 @@ void AppWindow::OnMouseMove(HWND hwnd, int x, int y) {
     // links give, so a reader can see the shape is clickable.
     {
         const float scale = 96.0f / static_cast<float>(dpi_);
+        svg::SvgHit hit;
+        const bool svgHit = renderer_.SvgHitAt(static_cast<float>(x) * scale,
+                                               static_cast<float>(y) * scale, &hit);
+        renderer_.SvgSetHovered(svgHit ? hit.id : std::string());
         std::string href;
         if (renderer_.SvgLinkAt(static_cast<float>(x) * scale,
                                 static_cast<float>(y) * scale + scrollY_,
@@ -2569,6 +2581,7 @@ void AppWindow::FinishTextDrag() {
 }
 
 void AppWindow::OnLButtonUp(HWND hwnd) {
+    renderer_.SvgSetActive(std::string());
     gesture_.OnRelease();
     FinishTextDrag();
     // The selection just settled; the marker toggle follows it. This

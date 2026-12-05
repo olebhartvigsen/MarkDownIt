@@ -7,6 +7,8 @@
 
 namespace svg {
 
+class SvgInteraction;
+
 struct SvgElement {
     std::string tag;
     std::string id;
@@ -30,6 +32,7 @@ public:
 
     bool IsEmbeddedResource(const std::string& reference) const;
     std::vector<std::string> ExternalResources() const;
+    void RegisterHitShapes(SvgInteraction& interaction) const;
 
 private:
     std::vector<SvgElement> elements_;

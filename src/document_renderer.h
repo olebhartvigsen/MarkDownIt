@@ -210,13 +210,16 @@ public:
 
     void SetSvgDocumentSource(const std::string& xml) {
         svgTimeline_.Parse(xml);
+        svgAnimationSourceActive_ =
+            xml.find("<animate") != std::string::npos;
         svgAnimationDriver_.SetActive(
-            xml.find("<animate") != std::string::npos);
+            svgAnimationSourceActive_);
         if (!svgAnimationDriver_.Active()) svgAnimationTime_ = 0.0;
 
         svgInteraction_.ClearFocusables();
         svg::SvgTree tree;
         if (tree.Parse(xml)) {
+            tree.RegisterHitShapes(svgInteraction_);
             std::size_t index = 0;
             for (const svg::SvgElement& element : tree.Elements()) {
                 const bool isAnchor = element.tag == "a";
@@ -262,6 +265,11 @@ public:
         return svgInteraction_.ActivateFocused(enter, id);
     }
 
+    void ActivateSvgElement(const std::string& id) {
+        if (sourceMode_ || id.empty()) return;
+        svgTimeline_.OnClick(id, svgInteraction_);
+    }
+
     void ActivateSvgFragment(const std::string& href) {
         if (sourceMode_ || href.empty() || href.front() != '#') return;
         const std::string id = href.substr(1);
@@ -298,8 +306,11 @@ public:
     void SetSourceMode(bool on) {
         sourceMode_ = on;
         svgInteraction_.SetMode(on ? svg::SvgMode::Edit : svg::SvgMode::View);
-        svgAnimationDriver_.SetActive(on ? false : svgAnimationDriver_.Active());
-        if (on) svgAnimationTime_ = 0.0;
+        svgAnimationDriver_.SetActive(on ? false : svgAnimationSourceActive_);
+        if (on) {
+            svgAnimationTime_ = 0.0;
+            svgInteraction_.ResetVisibility();
+        }
         caretCache_.SetSyntaxRevealed(on);
         ++themeEpoch_;
     }
@@ -586,6 +597,10 @@ public:
     // The link of a picture under a document point, the space before the
     // scroll. The areas were recorded by the last frame.
     bool SvgLinkAt(float docX, float docY, std::string* href) const;
+    bool SvgHitAt(float docX, float docY, svg::SvgHit* hit) const;
+    void SvgSetHovered(const std::string& id);
+    void SvgSetActive(const std::string& id);
+    const std::string& SvgHoveredId() const;
 
     // The raw source view: the whole buffer in one monospaced block, so
     // every byte is addressable by the caret and the find scope, with the
@@ -873,6 +888,7 @@ private:
     svg::SvgSmilTimeline svgTimeline_;
     svg::SvgAnimationDriver svgAnimationDriver_;
     double svgAnimationTime_ = 0.0;
+    bool svgAnimationSourceActive_ = false;
     int searchCurrent_ = -1;
     // The zoom of the document.
     float zoom_ = 1.0f;

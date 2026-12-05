@@ -15,6 +15,7 @@
 #include "gtest_lite.h"
 
 #include <cmath>
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -566,6 +567,133 @@ private:
     std::unique_ptr<platform::CoreTextEngine> engine_;
     std::unique_ptr<platform::CoreGraphicsTarget> target_;
     bool ready_ = false;
+};
+
+#else
+
+// The portable Linux fallback is a recording target, not a pixel surface.
+// It is enough to prove DrawLayout placement and per-run colour routing;
+// native ink and offscreen pixels are tested on Windows and macOS.
+class InkSurface {
+public:
+    bool Ready() const { return true; }
+    platform::RenderTarget& Target() { return target_; }
+
+    void Begin() { target_.Clear(); }
+    void End() {}
+
+    platform::Rect Ink() { return target_.Ink(); }
+    platform::Rect RedInk() { return target_.InkHue(2); }
+    platform::Rect BlueInk() { return target_.InkHue(0); }
+
+private:
+    class RecordingTarget final : public platform::RenderTarget {
+    public:
+        void Clear() {
+            ink_.clear();
+            red_.clear();
+            blue_.clear();
+        }
+
+        platform::Rect Ink() const { return Union(ink_); }
+        platform::Rect InkHue(int hue) const {
+            return hue == 2 ? Union(red_) : Union(blue_);
+        }
+
+        void FillRect(const platform::Rect& rect,
+                      const platform::Color& color) override {
+            Record(rect, color);
+        }
+        void FillRoundedRect(const platform::Rect& rect, float,
+                             const platform::Color& color) override {
+            Record(rect, color);
+        }
+        void StrokeRect(const platform::Rect& rect,
+                        const platform::Color& color, float) override {
+            Record(rect, color);
+        }
+        void StrokeRoundedRect(const platform::Rect& rect, float,
+                               const platform::Color& color, float) override {
+            Record(rect, color);
+        }
+        void StrokeLine(float x0, float y0, float x1, float y1,
+                        const platform::Color& color, float) override {
+            Record(platform::Rect{x0, y0, x1-x0, y1-y0}, color);
+        }
+        void DrawText(const std::string&, const platform::FontSpec& font,
+                      float x, float baselineY,
+                      const platform::Color& color) override {
+            platform::Rect rect{x, baselineY - font.size,
+                                font.size * 4.0f, font.size};
+            Record(rect, color);
+        }
+        void DrawBitmap(void*, const platform::Rect&) override {}
+        void FillEllipse(const platform::Rect& rect,
+                         const platform::Color& color) override {
+            Record(rect, color);
+        }
+        void StrokeEllipse(const platform::Rect& rect,
+                           const platform::Color& color, float) override {
+            Record(rect, color);
+        }
+        void FillPolygon(const std::vector<platform::Point>& points,
+                         const platform::Color& color) override {
+            if (points.empty()) return;
+            float minX=points[0].x, minY=points[0].y;
+            float maxX=minX, maxY=minY;
+            for (const platform::Point& p : points) {
+                minX=std::min(minX,p.x); minY=std::min(minY,p.y);
+                maxX=std::max(maxX,p.x); maxY=std::max(maxY,p.y);
+            }
+            Record(platform::Rect{minX,minY,maxX-minX,maxY-minY},color);
+        }
+        void StrokePolygon(const std::vector<platform::Point>& points,
+                           const platform::Color& color, float,
+                           bool) override {
+            if (!points.empty()) {
+                float minX=points[0].x, minY=points[0].y;
+                float maxX=minX, maxY=minY;
+                for (const platform::Point& p : points) {
+                    minX=std::min(minX,p.x); minY=std::min(minY,p.y);
+                    maxX=std::max(maxX,p.x); maxY=std::max(maxY,p.y);
+                }
+                Record(platform::Rect{minX,minY,maxX-minX,maxY-minY},color);
+            }
+        }
+        void FillPieSlice(const platform::Rect& rect, float, float,
+                          const platform::Color& color) override {
+            Record(rect, color);
+        }
+        void PushClip(const platform::Rect&) override {}
+        void PopClip() override {}
+
+    private:
+        std::vector<platform::Rect> ink_;
+        std::vector<platform::Rect> red_;
+        std::vector<platform::Rect> blue_;
+
+        void Record(const platform::Rect& rect,
+                    const platform::Color& color) {
+            ink_.push_back(rect);
+            if (color.r > 0.5f && color.g < 0.3f) red_.push_back(rect);
+            if (color.b > 0.5f && color.r < 0.3f) blue_.push_back(rect);
+        }
+
+        static platform::Rect Union(const std::vector<platform::Rect>& rects) {
+            if (rects.empty()) return {};
+            float minX=rects[0].x, minY=rects[0].y;
+            float maxX=rects[0].x+rects[0].width;
+            float maxY=rects[0].y+rects[0].height;
+            for (const platform::Rect& r : rects) {
+                minX=std::min(minX,r.x); minY=std::min(minY,r.y);
+                maxX=std::max(maxX,r.x+r.width);
+                maxY=std::max(maxY,r.y+r.height);
+            }
+            return {minX,minY,maxX-minX,maxY-minY};
+        }
+    };
+
+    RecordingTarget target_;
 };
 
 #endif  // _WIN32 / __APPLE__

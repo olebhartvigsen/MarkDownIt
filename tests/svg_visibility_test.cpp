@@ -1,6 +1,21 @@
 #include "gtest_lite.h"
 #include "svginteraction.h"
 
+TEST(SvgVisibility, ResetClearsPointerFocusAndTarget) {
+    svg::SvgInteraction interaction;
+    interaction.SetHovered("button-a");
+    interaction.SetActive("button-a");
+    interaction.SetFocused("button-a");
+    interaction.SetTarget("cat-a");
+
+    interaction.ResetVisibility();
+
+    EXPECT_EQ("", interaction.HoveredId());
+    EXPECT_EQ("", interaction.ActiveId());
+    EXPECT_EQ("", interaction.FocusedId());
+    EXPECT_EQ("", interaction.TargetId());
+}
+
 TEST(SvgVisibility, HiddenElementLeavesNoPointerOrFocusState) {
     svg::SvgInteraction interaction;
     interaction.SetHovered("item-a");

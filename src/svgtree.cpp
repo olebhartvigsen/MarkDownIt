@@ -1,9 +1,11 @@
+#include "svginteraction.h"
 #include "svgtree.h"
 
 #include "pugixml.hpp"
 
 #include <cctype>
 #include <cstddef>
+#include <cstdlib>
 #include <functional>
 #include <string>
 
@@ -198,6 +200,100 @@ std::vector<std::string> SvgTree::ExternalResources() const {
     }
 
     return result;
+}
+
+void SvgTree::RegisterHitShapes(SvgInteraction& interaction) const {
+    interaction.ClearHitRects();
+
+    const auto number = [](const std::string& text, float fallback) {
+        if (text.empty()) return fallback;
+        char* end = nullptr;
+        const float value = std::strtof(text.c_str(), &end);
+        return end != text.c_str() ? value : fallback;
+    };
+    const auto pointerEvents = [](const std::string& value) {
+        std::string lower = Lower(value);
+        if (lower == "none") return SvgPointerEvents::None;
+        if (lower == "bounding-box") return SvgPointerEvents::BoundingBox;
+        if (lower == "fill") return SvgPointerEvents::Fill;
+        if (lower == "visiblefill") return SvgPointerEvents::VisibleFill;
+        if (lower == "stroke") return SvgPointerEvents::Stroke;
+        if (lower == "visiblestroke") return SvgPointerEvents::VisibleStroke;
+        if (lower == "painted") return SvgPointerEvents::Painted;
+        if (lower == "visiblepainted") return SvgPointerEvents::VisiblePainted;
+        if (lower == "visible") return SvgPointerEvents::Visible;
+        if (lower == "all") return SvgPointerEvents::All;
+        return SvgPointerEvents::VisiblePainted;
+    };
+
+    for (const SvgElement& element : elements_) {
+        std::string id = element.id;
+        if (id.empty()) {
+            std::size_t parent = element.parent;
+            for (std::size_t guards = 0; guards < elements_.size() && parent < elements_.size(); ++guards) {
+                if (!elements_[parent].id.empty()) {
+                    id = elements_[parent].id;
+                    break;
+                }
+                if (elements_[parent].parent == parent) break;
+                parent = elements_[parent].parent;
+            }
+        }
+        if (id.empty()) continue;
+
+        const SvgPointerEvents events = pointerEvents(element.Attribute("pointer-events"));
+        const std::string fill = element.Attribute("fill");
+        const std::string stroke = element.Attribute("stroke");
+        const bool hasFill = fill.empty() || (fill != "none" && fill != "transparent");
+        const bool hasStroke = !stroke.empty() && stroke != "none" && stroke != "transparent";
+
+        if (element.tag == "rect") {
+            const float x = number(element.Attribute("x"), 0.0f);
+            const float y = number(element.Attribute("y"), 0.0f);
+            const float width = number(element.Attribute("width"), 0.0f);
+            const float height = number(element.Attribute("height"), 0.0f);
+            interaction.AddHitRect(id, x, y, width, height,
+                                   hasFill, hasStroke, events);
+        } else if (element.tag == "circle" || element.tag == "ellipse") {
+            const float cx = number(element.Attribute("cx"), 0.0f);
+            const float cy = number(element.Attribute("cy"), 0.0f);
+            float rx = number(element.Attribute("r"), 0.0f);
+            float ry = rx;
+            if (element.tag == "ellipse") {
+                rx = number(element.Attribute("rx"), 0.0f);
+                ry = number(element.Attribute("ry"), 0.0f);
+            }
+            interaction.AddHitEllipse(id, cx, cy, rx, ry,
+                                      hasFill, hasStroke, events);
+        } else if (element.tag == "line") {
+            const float strokeWidth = number(element.Attribute("stroke-width"), 1.0f);
+            interaction.AddHitLine(id,
+                                   number(element.Attribute("x1"), 0.0f),
+                                   number(element.Attribute("y1"), 0.0f),
+                                   number(element.Attribute("x2"), 0.0f),
+                                   number(element.Attribute("y2"), 0.0f),
+                                   false, hasStroke, strokeWidth);
+        } else if (element.tag == "polygon" || element.tag == "polyline") {
+            std::vector<float> points;
+            const std::string text = element.Attribute("points");
+            char* cursor = const_cast<char*>(text.c_str());
+            while (*cursor) {
+                while (*cursor && (*cursor == ' ' || *cursor == ',' ||
+                                   *cursor == '\t' || *cursor == '\n' ||
+                                   *cursor == '\r')) ++cursor;
+                if (!*cursor) break;
+                char* end = nullptr;
+                const float value = std::strtof(cursor, &end);
+                if (end == cursor) break;
+                points.push_back(value);
+                cursor = end;
+            }
+            if (!points.empty()) {
+                interaction.AddHitPolygon(id, points, hasFill, hasStroke,
+                                          element.tag == "polygon");
+            }
+        }
+    }
 }
 
 }  // namespace svg

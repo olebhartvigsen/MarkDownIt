@@ -256,6 +256,12 @@ public:
         return renderer_.SvgLinkInView(x, y, href);
     }
 
+    bool SvgHitAt(float x, float y, svg::SvgHit* hit) const {
+        return renderer_.SvgHitAt(x, y, hit);
+    }
+    void SvgSetHovered(const std::string& id) { renderer_.SvgSetHovered(id); }
+    void SvgSetActive(const std::string& id) { renderer_.SvgSetActive(id); }
+
     void TickSvgAnimation(double seconds) {
         renderer_.TickSvgAnimation(seconds);
     }
@@ -268,6 +274,9 @@ public:
 
     void ResetSvgView() {
         renderer_.ResetSvgView();
+    }
+    void ActivateSvgElement(const std::string& id) {
+        renderer_.ActivateSvgElement(id);
     }
     void ActivateSvgFragment(const std::string& href) {
         renderer_.ActivateSvgFragment(href);

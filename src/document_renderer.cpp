@@ -2085,6 +2085,30 @@ bool DocumentRenderer::SvgLinkAt(float docX, float docY,
     return SvgLinkInView(docX - lastScrollX_, docY - lastScrollY_, href);
 }
 
+bool DocumentRenderer::SvgHitAt(float docX, float docY,
+                                svg::SvgHit* hit) const {
+    if (!hit || sourceMode_) return false;
+    for (auto it = svgLinkAreas_.rbegin(); it != svgLinkAreas_.rend(); ++it) {
+        if (it->scale <= 0.0f) continue;
+        const float u = (docX - it->x) / it->scale;
+        const float v = (docY - it->y) / it->scale;
+        if (svgInteraction_.HitTest(u, v, hit)) return true;
+    }
+    return false;
+}
+
+void DocumentRenderer::SvgSetHovered(const std::string& id) {
+    svgInteraction_.SetHovered(id);
+}
+
+void DocumentRenderer::SvgSetActive(const std::string& id) {
+    svgInteraction_.SetActive(id);
+}
+
+const std::string& DocumentRenderer::SvgHoveredId() const {
+    return svgInteraction_.HoveredId();
+}
+
 float DocumentRenderer::MeasureSourceView(const std::string& src,
                                           float widthDip) {
     // The raw buffer is the document here: one monospaced block whose
