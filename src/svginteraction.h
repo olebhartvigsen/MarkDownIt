@@ -137,6 +137,21 @@ struct SvgCssRule {
     unsigned specificity = 0;
 };
 
+struct SvgDirtyRect {
+    bool valid = false;
+    float x = 0.0f;
+    float y = 0.0f;
+    float width = 0.0f;
+    float height = 0.0f;
+};
+
+struct SvgRestyle {
+    bool changed = false;
+    std::string property;
+    std::string value;
+    SvgDirtyRect dirty;
+};
+
 class SvgCssCascade {
 public:
     void SetPresentation(const std::string& property,
@@ -148,6 +163,12 @@ public:
     std::string Resolve(const std::string& property,
                         const SvgCssContext& context,
                         const std::string& inlineValue) const;
+    SvgRestyle ResolveRestyle(const std::string& property,
+                              const SvgCssContext& context,
+                              const std::string& inlineValue,
+                              const std::string& oldValue,
+                              float x, float y,
+                              float width, float height) const;
 
 private:
     std::unordered_map<std::string,std::string> presentation_;

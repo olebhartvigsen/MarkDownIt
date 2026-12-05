@@ -273,6 +273,26 @@ std::string SvgCssCascade::Resolve(const std::string& property,
     return found==presentation_.end() ? std::string{} : found->second;
 }
 
+SvgRestyle SvgCssCascade::ResolveRestyle(const std::string& property,
+                                         const SvgCssContext& context,
+                                         const std::string& inlineValue,
+                                         const std::string& oldValue,
+                                         float x, float y,
+                                         float width, float height) const {
+    SvgRestyle restyle;
+    restyle.property=property;
+    restyle.value=Resolve(property,context,inlineValue);
+    if (restyle.value==oldValue) return restyle;
+
+    restyle.changed=true;
+    restyle.dirty.valid=true;
+    restyle.dirty.x=x;
+    restyle.dirty.y=y;
+    restyle.dirty.width=width;
+    restyle.dirty.height=height;
+    return restyle;
+}
+
 bool SvgSelector::Matches(const std::string& tag,
                           const std::string& id,
                           const std::string& classes,
