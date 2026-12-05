@@ -1322,14 +1322,15 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
         std::string href;
         if (app_ && content_->LinkAt(static_cast<float>(point.x),
                                      static_cast<float>(point.y), &href)) {
-            if (!href.empty() && href.front() == '#') {
-                content_->ActivateSvgFragment(href);
+            const svg::SvgLinkAction action = svg::ResolveLinkAction(href, "");
+            if (action.kind == "ShowFragment") {
+                content_->ActivateSvgFragment("#" + action.fragment);
                 [self setNeedsDisplay:YES];
                 gesture_.Consume();
                 return;
             }
-            if (svg::IsOpenableUrl(href)) {
-                app_->OpenExternalUrl(href);
+            if (action.kind == "OpenExternal") {
+                app_->OpenExternalUrl(action.url);
                 gesture_.Consume();
                 return;
             }

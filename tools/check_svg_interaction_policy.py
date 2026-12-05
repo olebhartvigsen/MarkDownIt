@@ -21,6 +21,7 @@ def check(root):
             if re.search(r"ShellExecute(?:Ex)?W?\s*\(", line):
                 context = "\n".join(lines[max(0, line_no-80):line_no])
                 if ("safeScheme" not in context and "IsOpenableUrl" not in context
+                        and "ResolveLinkAction" not in context
                         and "https://" not in line and "http://" not in line):
                     errors.append(f"{rel}:{line_no}: shell open outside SvgLinkPolicy action path")
     shared = "\n".join((root / p).read_text(encoding="utf-8") for p in (
@@ -31,6 +32,10 @@ def check(root):
             errors.append(f"{rel}: pointer-events was interpreted outside shared SVG code")
     if not shared:
         errors.append("missing shared SVG policy sources")
+    for rel in ("src/app.cpp", "src/macos/content_view_mac.mm"):
+        text=(root/rel).read_text(encoding="utf-8")
+        if "ResolveLinkAction" not in text:
+            errors.append(f"{rel}: SVG shell link routing bypasses SvgLinkAction")
     return errors
 
 

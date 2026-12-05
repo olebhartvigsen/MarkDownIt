@@ -1826,14 +1826,15 @@ void AppWindow::OnLButtonDown(HWND hwnd, int x, int y) {
         if (renderer_.SvgLinkAt(static_cast<float>(x) * pressScale,
                                 static_cast<float>(y) * pressScale + scrollY_,
                                 &href)) {
-            if (!href.empty() && href.front() == '#') {
-                renderer_.ActivateSvgFragment(href);
+            const svg::SvgLinkAction action = svg::ResolveLinkAction(href, "");
+            if (action.kind == "ShowFragment") {
+                renderer_.ActivateSvgFragment("#" + action.fragment);
                 ForceRepaintNow();
                 gesture_.Consume();
                 return;
             }
-            if (svg::IsOpenableUrl(href)) {
-                const std::wstring wide = textenc::Utf8ToWide(href);
+            if (action.kind == "OpenExternal") {
+                const std::wstring wide = textenc::Utf8ToWide(action.url);
                 ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr,
                               SW_SHOWNORMAL);
                 gesture_.Consume();
