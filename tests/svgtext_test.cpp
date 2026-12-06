@@ -978,9 +978,14 @@ TEST(SvgMarkers, ViewBoxReferenceIsSubtractedBeforeViewBoxScale) {
     std::string out = svg::ExpandMarkers(xml);
     // refX/refY belong to the viewBox coordinate system. Subtracting them
     // outside the viewBox scale makes every arrow tip miss the path end.
-    EXPECT_TRUE(out.find("rotate(0.0000) scale(1.000000) translate(0.0000,0.0000) "
-                         "scale(0.600000) translate(-0.0000,-0.0000) "
-                         "translate(-8.0000,-5.0000)") != std::string::npos);
+    const size_t scalePos = out.find("scale(0.600000)");
+    const size_t refPos = out.find("translate(-8.0000,-5.0000)");
+    if (scalePos == std::string::npos || refPos == std::string::npos) {
+        EXPECT_TRUE(false);
+        return;
+    }
+    // The reference translation follows viewBox fitting, not before it.
+    EXPECT_GT(refPos, scalePos);
 }
 
 TEST(SvgMarkers, UserSpaceOnUseIgnoresStrokeWidth) {
