@@ -1958,7 +1958,7 @@ std::string MarkerRefId(const std::string& v) {
 void EmitMarker(std::string& out, const std::vector<MarkerDef>& defs,
                 const std::string& id, bool have, float x, float y,
                 float dx, float dy, bool isStart, const std::string& elemTf,
-                float strokeWidth) {
+                float strokeWidth, const std::string& contextStroke) {
     if (!have || id.empty()) return;
     const MarkerDef* m = nullptr;
     for (const auto& d : defs) {
@@ -2003,8 +2003,16 @@ void EmitMarker(std::string& out, const std::vector<MarkerDef>& defs,
         out += " ";
         out += m->transform;
     }
+    std::string content = m->content;
+    if (!contextStroke.empty()) {
+        size_t p = 0;
+        while ((p=content.find("context-stroke",p)) != std::string::npos) {
+            content.replace(p,14,contextStroke);
+            p += contextStroke.size();
+        }
+    }
     out += "\">";
-    out += m->content;
+    out += content;
     out += "</g>";
 }
 
@@ -2089,13 +2097,14 @@ std::string ExpandMarkers(const std::string& xml) {
         }
 
         out += StripAttr(StripAttr(tag, "marker-end"), "marker-start");
+        const std::string contextStroke = GetAttr(tag, "stroke");
         if (!me.empty()) {
             EmitMarker(out, defs, MarkerRefId(me), g.hasEnd, g.ex, g.ey,
-                       g.edx, g.edy, false, elemTf, strokeW);
+                       g.edx, g.edy, false, elemTf, strokeW, contextStroke);
         }
         if (!ms.empty()) {
             EmitMarker(out, defs, MarkerRefId(ms), g.hasStartDir, g.sx, g.sy,
-                       g.sdx, g.sdy, true, elemTf, strokeW);
+                       g.sdx, g.sdy, true, elemTf, strokeW, contextStroke);
         }
     }
     return out;

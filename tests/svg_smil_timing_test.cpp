@@ -1,6 +1,35 @@
 #include "gtest_lite.h"
 #include "svgsmil.h"
 
+TEST(SvgSmilTiming, AnimateMotionTracksAnonymousCircles) {
+    svg::SvgSmilTimeline timeline;
+    ASSERT_TRUE(timeline.Parse(
+        "<svg><circle r='3.5'>"
+        "<animateMotion id='j1' dur='1s' begin='0s;a2.end+0.9s' fill='freeze' "
+        "path='M480 146 L480 186 L580 186 L580 242'/></circle>"
+        "<circle r='3.5'><animateMotion id='j2' dur='0.35s' begin='j1.end+0.25s' "
+        "fill='freeze' path='M660 274 L696 274'/></circle>"
+        "<circle r='3.5'><animateMotion id='j3' dur='0.6s' begin='j2.end+0.3s' "
+        "fill='freeze' path='M800 302 L800 418'/></circle>"
+        "<circle r='3.5'><animateMotion id='a1' dur='0.7s' begin='j2.end+0.45s' "
+        "fill='freeze' path='M740 302 L740 377 L684 377'/></circle>"
+        "<circle r='3.5'><animateMotion id='a2' dur='0.35s' begin='a1.end+0.3s' "
+        "fill='freeze' path='M380 388 L380 418'/></circle></svg>"));
+
+    double x = -1.0;
+    double y = -1.0;
+    EXPECT_TRUE(timeline.EvaluateMotion(static_cast<std::size_t>(0), 0.0, &x, &y));
+    EXPECT_NEAR(480.0, x, 0.001);
+    EXPECT_NEAR(146.0, y, 0.001);
+
+    EXPECT_TRUE(timeline.EvaluateMotion(static_cast<std::size_t>(0), 1.0, &x, &y));
+    EXPECT_NEAR(580.0, x, 0.001);
+    EXPECT_NEAR(242.0, y, 0.001);
+
+    EXPECT_TRUE(timeline.EvaluateMotion(static_cast<std::size_t>(2), 2.0, &x, &y));
+    EXPECT_GT(y, 317.0);
+    EXPECT_NEAR(800.0, x, 0.001);
+}
 TEST(SvgSmilTiming, KeyTimesRepeatAndFreeze) {
     svg::SvgSmilTimeline timeline;
     ASSERT_TRUE(timeline.Parse(

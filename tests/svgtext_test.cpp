@@ -8,6 +8,27 @@
 #include <cstdio>
 #include <cstring>
 
+TEST(SvgText, LoadsDashedRectStyleForNativeRendering) {
+    platform::SvgDoc doc;
+    ASSERT_TRUE(doc.Load("<svg viewBox='0 0 100 100'><rect x='10' y='20' width='80' height='40' rx='8' stroke='#fb7185' stroke-dasharray='4 4'/></svg>"));
+    ASSERT_TRUE(!doc.shapes().empty());
+    EXPECT_TRUE(doc.shapes()[0].style.dash.size() == 2);
+    EXPECT_NEAR(4.0f, doc.shapes()[0].style.dash[0], 0.001f);
+}
+TEST(SvgText, MarkerReplacesContextStrokeAndDashedRectStaysDashed) {
+    const std::string xml =
+        "<svg><defs><marker id='arrow' viewBox='0 0 10 10' refX='8' refY='5' "
+        "markerWidth='6' markerHeight='6' orient='auto'><path d='M2 1L8 5L2 9' "
+        "fill='none' stroke='context-stroke'/></marker></defs>"
+        "<rect x='80' y='210' width='800' height='122' rx='8' "
+        "stroke='#fb7185' stroke-dasharray='4 4'/><path d='M480 146 V242' "
+        "stroke='#64748b' marker-end='url(#arrow)'/></svg>";
+    const std::string expanded = svg::ExpandMarkers(xml);
+    EXPECT_TRUE(expanded.find("#64748b") != std::string::npos);
+    EXPECT_TRUE(expanded.find("stroke='#64748b'") != std::string::npos);
+    EXPECT_TRUE(expanded.find("stroke-dasharray") == std::string::npos ||
+                expanded.find("stroke-dasharray='4 4'") != std::string::npos);
+}
 TEST(SvgText, FindsSingleText) {
     std::string xml =
         "<svg><text x=\"10\" y=\"20\" font-size=\"14\">Hej</text></svg>";

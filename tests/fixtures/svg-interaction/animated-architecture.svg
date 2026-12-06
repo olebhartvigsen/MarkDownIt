@@ -1,0 +1,145 @@
+<svg id="flowsvg" width="100%" viewBox="0 0 1000 752" role="img">
+      <title>Shop platform Kubernetes animated architecture diagram</title>
+      <desc>An NGINX ingress routes traffic to the users, catalog, cart and payments services in the shop namespace. A Kafka bus sits between the services and two async workers (email and analytics). Payments writes orders to PostgreSQL; catalog reads from MongoDB. Prometheus and Grafana run in an observability namespace. Animated cyan dots show a checkout request traveling from the ingress through cart and payments to PostgreSQL; orange dots show an async event from payments through Kafka to the email worker.</desc>
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </marker>
+      </defs>
+
+      <!-- ===== BOUNDARIES (static — containment never animates) ===== -->
+      <rect x="50" y="40" width="860" height="620" rx="12" fill="none" stroke="#fbbf24" stroke-width="1" stroke-dasharray="8 4" opacity="0.6"></rect>
+      <text x="70" y="64" fill="#fbbf24" font-size="11" opacity="0.9">Kubernetes cluster</text>
+
+      <rect x="80" y="210" width="800" height="122" rx="8" fill="none" stroke="#fb7185" stroke-width="1" stroke-dasharray="4 4" opacity="0.6"></rect>
+      <text x="94" y="228" fill="#fb7185" font-size="10" opacity="0.9">namespace: shop</text>
+
+      <rect x="280" y="522" width="400" height="112" rx="8" fill="none" stroke="#fb7185" stroke-width="1" stroke-dasharray="4 4" opacity="0.6"></rect>
+      <text x="294" y="540" fill="#fb7185" font-size="10" opacity="0.9">namespace: observability</text>
+
+      <!-- ===== CONNECTORS (request paths animate; drawn before components) ===== -->
+      <g fill="none" stroke-width="1">
+        <!-- ingress fan-out to the four shop services -->
+        <path class="flow" d="M480 146 V186 H180 V242" stroke="#64748b" marker-end="url(#arrow)"></path>
+        <path class="flow" d="M480 146 V186 H380 V242" stroke="#64748b" marker-end="url(#arrow)"></path>
+        <path class="flow" d="M480 146 V186 H580 V242" stroke="#64748b" marker-end="url(#arrow)"></path>
+        <path class="flow" d="M480 146 V186 H780 V242" stroke="#64748b" marker-end="url(#arrow)"></path>
+        <!-- synchronous service-to-service + data paths -->
+        <path class="flow" d="M660 274 H696" stroke="#64748b" marker-end="url(#arrow)"></path>
+        <path class="flow" d="M180 302 V418" stroke="#64748b" marker-end="url(#arrow)"></path>
+        <path class="flow" d="M800 302 V418" stroke="#64748b" marker-end="url(#arrow)"></path>
+        <!-- async edges through the Kafka bus (dotted, orange) -->
+        <path class="flow-async" d="M380 302 V362" stroke="#fb923c" marker-end="url(#arrow)"></path>
+        <path class="flow-async" d="M740 302 V377 H684" stroke="#fb923c" marker-end="url(#arrow)"></path>
+        <path class="flow-async" d="M380 388 V418" stroke="#fb923c" marker-end="url(#arrow)"></path>
+        <path class="flow-async" d="M580 388 V418" stroke="#fb923c" marker-end="url(#arrow)"></path>
+        <!-- observability traffic (slower rhythm) -->
+        <path class="flow-metrics" d="M300 586 H270 V336" stroke="#94a3b8" marker-end="url(#arrow)"></path>
+        <path class="flow-metrics" d="M500 586 H464" stroke="#94a3b8" marker-end="url(#arrow)"></path>
+      </g>
+      <text x="494" y="170" fill="#64748b" font-size="9">HTTPS</text>
+      <text x="188" y="410" fill="#64748b" font-size="9">:27017</text>
+      <text x="808" y="410" fill="#64748b" font-size="9">:5432</text>
+      <text x="748" y="348" fill="#64748b" font-size="9">publish</text>
+      <text x="588" y="410" fill="#64748b" font-size="9">consume</text>
+      <text x="180" y="508" fill="#64748b" font-size="9">scrape /metrics</text>
+      <text x="464" y="574" fill="#64748b" font-size="9">PromQL</text>
+
+      <!-- ===== DOTS (journeys; drawn before components) ===== -->
+      <!-- Checkout: ingress → cart → payments → PostgreSQL -->
+      <g fill="#22d3ee">
+        <circle r="3.5" class="dot"><animateMotion dur="1s" begin="0s;a2.end+0.9s" id="j1" fill="freeze" path="M480 146 L480 186 L580 186 L580 242"></animateMotion></circle>
+        <circle r="3.5" class="dot"><animateMotion dur="0.35s" begin="j1.end+0.25s" id="j2" fill="freeze" path="M660 274 L696 274"></animateMotion></circle>
+        <circle r="3.5" class="dot" fill="#a78bfa"><animateMotion dur="0.6s" begin="j2.end+0.3s" id="j3" fill="freeze" path="M800 302 L800 418"></animateMotion></circle>
+      </g>
+      <!-- Async event: payments → Kafka → email worker -->
+      <g fill="#fb923c">
+        <circle r="3.5" class="dot"><animateMotion dur="0.7s" begin="j2.end+0.45s" id="a1" fill="freeze" path="M740 302 L740 377 L684 377"></animateMotion></circle>
+        <circle r="3.5" class="dot"><animateMotion dur="0.35s" begin="a1.end+0.3s" id="a2" fill="freeze" path="M380 388 L380 418"></animateMotion></circle>
+      </g>
+
+      <!-- ===== COMPONENTS (opaque base + styled rect, drawn last) ===== -->
+      <g font-family="JetBrains Mono, ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace" text-anchor="middle">
+        <!-- NGINX ingress (gateway) -->
+        <rect x="400" y="90" width="160" height="56" rx="8" fill="#0b1226"></rect>
+        <rect x="400" y="90" width="160" height="56" rx="8" fill="rgba(120,53,15,0.35)" stroke="#fbbf24" stroke-width="1.5"></rect>
+        <text x="480" y="114" fill="#e2e8f0" font-size="13" font-weight="500">NGINX Ingress</text>
+        <text x="480" y="132" fill="#64748b" font-size="10">ingress-nginx · L7</text>
+
+        <!-- shop namespace services -->
+        <rect x="100" y="246" width="160" height="56" rx="8" fill="#0b1226"></rect>
+        <rect x="100" y="246" width="160" height="56" rx="8" fill="rgba(6,78,59,0.45)" stroke="#34d399" stroke-width="1.5"></rect>
+        <text x="180" y="270" fill="#e2e8f0" font-size="13" font-weight="500">Catalog</text>
+        <text x="180" y="288" fill="#64748b" font-size="10">products · REST</text>
+
+        <rect x="300" y="246" width="160" height="56" rx="8" fill="#0b1226"></rect>
+        <rect x="300" y="246" width="160" height="56" rx="8" fill="rgba(6,78,59,0.45)" stroke="#34d399" stroke-width="1.5"></rect>
+        <text x="380" y="270" fill="#e2e8f0" font-size="13" font-weight="500">Users</text>
+        <text x="380" y="288" fill="#64748b" font-size="10">accounts · REST</text>
+
+        <rect x="500" y="246" width="160" height="56" rx="8" fill="#0b1226"></rect>
+        <rect x="500" y="246" width="160" height="56" rx="8" fill="rgba(6,78,59,0.45)" stroke="#34d399" stroke-width="1.5"></rect>
+        <text x="580" y="270" fill="#e2e8f0" font-size="13" font-weight="500">Cart</text>
+        <text x="580" y="288" fill="#64748b" font-size="10">sessions · REST</text>
+
+        <rect x="700" y="246" width="160" height="56" rx="8" fill="#0b1226"></rect>
+        <rect x="700" y="246" width="160" height="56" rx="8" fill="rgba(6,78,59,0.45)" stroke="#34d399" stroke-width="1.5"></rect>
+        <text x="780" y="270" fill="#e2e8f0" font-size="13" font-weight="500">Payments</text>
+        <text x="780" y="288" fill="#64748b" font-size="10">checkout · gRPC</text>
+
+        <!-- Kafka message bus (thin element in the tier gap) -->
+        <rect x="280" y="366" width="400" height="22" rx="4" fill="#0b1226"></rect>
+        <rect x="280" y="366" width="400" height="22" rx="4" fill="rgba(154,52,18,0.35)" stroke="#fb923c" stroke-width="1"></rect>
+        <text x="480" y="381" fill="#fb923c" font-size="9">Kafka · order &amp; event topics</text>
+
+        <!-- bottom tier: data stores + async workers -->
+        <rect x="100" y="422" width="160" height="56" rx="8" fill="#0b1226"></rect>
+        <rect x="100" y="422" width="160" height="56" rx="8" fill="rgba(76,29,149,0.45)" stroke="#a78bfa" stroke-width="1.5"></rect>
+        <text x="180" y="446" fill="#e2e8f0" font-size="13" font-weight="500">MongoDB</text>
+        <text x="180" y="464" fill="#64748b" font-size="10">catalog</text>
+
+        <rect x="300" y="422" width="160" height="56" rx="8" fill="#0b1226"></rect>
+        <rect x="300" y="422" width="160" height="56" rx="8" fill="rgba(6,78,59,0.45)" stroke="#34d399" stroke-width="1.5"></rect>
+        <text x="380" y="446" fill="#e2e8f0" font-size="13" font-weight="500">Email Worker</text>
+        <text x="380" y="464" fill="#64748b" font-size="10">Kafka consumer</text>
+
+        <rect x="500" y="422" width="160" height="56" rx="8" fill="#0b1226"></rect>
+        <rect x="500" y="422" width="160" height="56" rx="8" fill="rgba(6,78,59,0.45)" stroke="#34d399" stroke-width="1.5"></rect>
+        <text x="580" y="446" fill="#e2e8f0" font-size="13" font-weight="500">Analytics Worker</text>
+        <text x="580" y="464" fill="#64748b" font-size="10">Kafka consumer</text>
+
+        <rect x="700" y="422" width="160" height="56" rx="8" fill="#0b1226"></rect>
+        <rect x="700" y="422" width="160" height="56" rx="8" fill="rgba(76,29,149,0.45)" stroke="#a78bfa" stroke-width="1.5"></rect>
+        <text x="780" y="446" fill="#e2e8f0" font-size="13" font-weight="500">PostgreSQL</text>
+        <text x="780" y="464" fill="#64748b" font-size="10">orders</text>
+
+        <!-- observability namespace -->
+        <rect x="300" y="558" width="160" height="56" rx="8" fill="#0b1226"></rect>
+        <rect x="300" y="558" width="160" height="56" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"></rect>
+        <text x="380" y="582" fill="#e2e8f0" font-size="13" font-weight="500">Prometheus</text>
+        <text x="380" y="600" fill="#64748b" font-size="10">metrics · scrape</text>
+
+        <rect x="500" y="558" width="160" height="56" rx="8" fill="#0b1226"></rect>
+        <rect x="500" y="558" width="160" height="56" rx="8" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"></rect>
+        <text x="580" y="582" fill="#e2e8f0" font-size="13" font-weight="500">Grafana</text>
+        <text x="580" y="600" fill="#64748b" font-size="10">dashboards</text>
+      </g>
+
+      <!-- ===== LEGEND (outside all boundaries) ===== -->
+      <g font-family="JetBrains Mono, ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace" font-size="11">
+        <rect x="50" y="690" width="12" height="12" rx="3" fill="rgba(120,53,15,0.35)" stroke="#fbbf24"></rect>
+        <text x="70" y="700" fill="#94a3b8">gateway</text>
+        <rect x="140" y="690" width="12" height="12" rx="3" fill="rgba(6,78,59,0.45)" stroke="#34d399"></rect>
+        <text x="160" y="700" fill="#94a3b8">service</text>
+        <rect x="230" y="690" width="12" height="12" rx="3" fill="rgba(76,29,149,0.45)" stroke="#a78bfa"></rect>
+        <text x="250" y="700" fill="#94a3b8">data store</text>
+        <rect x="340" y="690" width="12" height="12" rx="3" fill="rgba(154,52,18,0.35)" stroke="#fb923c"></rect>
+        <text x="360" y="700" fill="#94a3b8">message bus</text>
+        <rect x="460" y="690" width="12" height="12" rx="3" fill="rgba(30,41,59,0.5)" stroke="#94a3b8"></rect>
+        <text x="480" y="700" fill="#94a3b8">observability</text>
+        <circle cx="600" cy="696" r="3.5" fill="#22d3ee"></circle>
+        <text x="614" y="700" fill="#94a3b8">request in flight</text>
+        <circle cx="760" cy="696" r="3.5" fill="#fb923c"></circle>
+        <text x="774" y="700" fill="#94a3b8">async event</text>
+      </g>
+    </svg>

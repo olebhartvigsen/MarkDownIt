@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace svg {
@@ -38,6 +39,18 @@ struct SvgTranslateRule {
     double durationSeconds = 1.0;
 };
 
+struct SvgMotionRule {
+    std::string targetId;
+    std::string eventId;
+    std::string path;
+    std::string beginRefId;
+    std::vector<double> fixedBegins;
+    std::vector<std::pair<std::string,double>> eventBegins;
+    double durationSeconds = 1.0;
+    std::string fill;
+    std::size_t targetIndex = 0;
+};
+
 class SvgAnimationDriver {
 public:
     bool Active() const { return active_; }
@@ -67,10 +80,21 @@ public:
                            double* x,
                            double* y) const;
 
+    bool EvaluateMotion(const std::string& targetId,
+                        double seconds,
+                        double* x,
+                        double* y) const;
+    bool HasMotion(std::size_t targetIndex) const;
+    bool EvaluateMotion(std::size_t targetIndex,
+                        double seconds,
+                        double* x,
+                        double* y) const;
+
 private:
     std::vector<SvgSetRule> rules_;
     std::vector<SvgAnimateRule> animateRules_;
     std::vector<SvgTranslateRule> translateRules_;
+    std::vector<SvgMotionRule> motionRules_;
 };
 
 }  // namespace svg

@@ -1442,6 +1442,7 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
     // The flip sends its near white to the paper like any other white
     // shape, so a baked white card becomes the page it sits on, which is
     // what it did before the scene took the colour decision over.
+    std::size_t motionEllipseIndex = 0;
     for (const Shape& baseShape : shapes_) {
         if (baseShape.points.empty()) continue;
         Shape shape = baseShape;
@@ -1468,6 +1469,17 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
             }
         }
 
+        if (shape.kind == Kind::Ellipse) {
+            double mx = 0.0;
+            double my = 0.0;
+            const std::size_t motionIndex = motionEllipseIndex++;
+            if (smilTimeline_.EvaluateMotion(motionIndex, animationTime_, &mx, &my)) {
+                shape.placement.e = static_cast<float>(mx);
+                shape.placement.f = static_cast<float>(my);
+            } else if (smilTimeline_.HasMotion(motionIndex)) {
+                continue;
+            }
+        }
         if (std::find(hiddenIds_.begin(), hiddenIds_.end(), shape.id) !=
             hiddenIds_.end()) {
             continue;
@@ -1506,17 +1518,35 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
                         target->FillRoundedRect(rect, radius, fill);
                     }
                     if (shape.style.hasStroke) {
-                        target->StrokeRoundedRect(
-                            rect, radius, stroke,
-                            shape.style.strokeWidth * strokeFactor);
+                        if (!shape.style.dash.empty()) {
+                            const Point topRight{bottomRight.x, topLeft.y};
+                            const Point bottomLeft{topLeft.x, bottomRight.y};
+                            StrokeDashed(target,
+                                         {topLeft, topRight, bottomRight, bottomLeft},
+                                         true, shape.style.dash, strokeFactor,
+                                         stroke, shape.style.strokeWidth * strokeFactor);
+                        } else {
+                            target->StrokeRoundedRect(
+                                rect, radius, stroke,
+                                shape.style.strokeWidth * strokeFactor);
+                        }
                     }
                 } else {
                     if (shape.style.hasFill) {
                         target->FillRect(rect, fill);
                     }
                     if (shape.style.hasStroke) {
-                        target->StrokeRect(rect, stroke,
-                                           shape.style.strokeWidth * strokeFactor);
+                        if (!shape.style.dash.empty()) {
+                            const Point topRight{bottomRight.x, topLeft.y};
+                            const Point bottomLeft{topLeft.x, bottomRight.y};
+                            StrokeDashed(target,
+                                         {topLeft, topRight, bottomRight, bottomLeft},
+                                         true, shape.style.dash, strokeFactor,
+                                         stroke, shape.style.strokeWidth * strokeFactor);
+                        } else {
+                            target->StrokeRect(rect, stroke,
+                                               shape.style.strokeWidth * strokeFactor);
+                        }
                     }
                 }
                 break;

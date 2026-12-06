@@ -10,6 +10,7 @@ FIXTURES = (
     "fragments.svg", "focus.svg", "states.svg", "anim-basic.svg", "anim-timing.svg",
     "text.svg", "show-hide.svg", "filter.svg", "filter-self-hide.svg", "toggle.svg",
     "target-filter.svg", "filter-large.svg", "external-resources.svg", "script-inert.svg",
+    "animated-architecture.svg",
 )
 
 

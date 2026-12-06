@@ -84,6 +84,455 @@
       ]
     },
     {
+      "file": "animated-architecture.svg",
+      "ids": [
+        "arrow",
+        "j1",
+        "j2",
+        "j3",
+        "a1",
+        "a2"
+      ],
+      "hits": [
+        {
+          "u": 20,
+          "v": 60,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 60,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 60,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 60,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 60,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 60,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 60,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 60,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 60,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 200,
+          "v": 60,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 220,
+          "v": 60,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 240,
+          "v": 60,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 80,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 80,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 80,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 80,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 80,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 80,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 80,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 80,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 80,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 200,
+          "v": 80,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 220,
+          "v": 80,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 240,
+          "v": 80,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 100,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 100,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 100,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 100,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 100,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 100,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 100,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 100,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 100,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 200,
+          "v": 100,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 220,
+          "v": 100,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 240,
+          "v": 100,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 120,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 120,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 120,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 120,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 120,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 120,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 120,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 120,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 120,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 200,
+          "v": 120,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 220,
+          "v": 120,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 240,
+          "v": 120,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 20,
+          "v": 140,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 40,
+          "v": 140,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 60,
+          "v": 140,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 80,
+          "v": 140,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 100,
+          "v": 140,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 120,
+          "v": 140,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 140,
+          "v": 140,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 160,
+          "v": 140,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 180,
+          "v": 140,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 200,
+          "v": 140,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 220,
+          "v": 140,
+          "stack": [
+            "folder0"
+          ]
+        },
+        {
+          "u": 240,
+          "v": 140,
+          "stack": [
+            "folder0"
+          ]
+        }
+      ],
+      "zooms": [
+        0.4,
+        1,
+        2
+      ],
+      "focus": [],
+      "restyle": [],
+      "animation": [],
+      "visible": [
+        "arrow",
+        "j1",
+        "j2",
+        "j3",
+        "a1",
+        "a2"
+      ]
+    },
+    {
       "file": "clip.svg",
       "ids": [
         "clip",

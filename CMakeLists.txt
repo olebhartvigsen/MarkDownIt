@@ -709,6 +709,7 @@ if(BUILD_TESTS AND NOT WIN32)
     add_executable(MarkDownIt.svg-tests
         tests/test_main.cpp
         tests/svglink_test.cpp
+        tests/svgtext_test.cpp
         tests/svg_interaction_fuzz_test.cpp
         tests/svg_interaction_hit_test.cpp
         tests/svg_selector_test.cpp
