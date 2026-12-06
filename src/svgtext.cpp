@@ -1981,10 +1981,17 @@ void EmitMarker(std::string& out, const std::vector<MarkerDef>& defs,
                                    : 1.0f;
 
     char buf[512];
-    std::snprintf(buf, sizeof buf,
-                  "<g transform=\"%s translate(%.4f,%.4f) rotate(%.4f) "
-                  "scale(%.6f) translate(%.4f,%.4f)",
-                  elemTf.c_str(), x, y, ang, s, -m->refX, -m->refY);
+    if (m->hasViewBox) {
+        std::snprintf(buf, sizeof buf,
+                      "<g transform=\"%s translate(%.4f,%.4f) rotate(%.4f) "
+                      "scale(%.6f)",
+                      elemTf.c_str(), x, y, ang, s);
+    } else {
+        std::snprintf(buf, sizeof buf,
+                      "<g transform=\"%s translate(%.4f,%.4f) rotate(%.4f) "
+                      "scale(%.6f) translate(%.4f,%.4f)",
+                      elemTf.c_str(), x, y, ang, s, -m->refX, -m->refY);
+    }
     out += buf;
     if (m->hasViewBox) {
         // The content is fitted into markerWidth x markerHeight with the
@@ -1997,6 +2004,9 @@ void EmitMarker(std::string& out, const std::vector<MarkerDef>& defs,
         std::snprintf(buf, sizeof buf,
                       " translate(%.4f,%.4f) scale(%.6f) translate(%.4f,%.4f)",
                       tx, ty, vs, -m->vbX, -m->vbY);
+        out += buf;
+        std::snprintf(buf, sizeof buf,
+                      " translate(%.4f,%.4f)", -m->refX, -m->refY);
         out += buf;
     }
     if (!m->transform.empty()) {

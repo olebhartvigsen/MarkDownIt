@@ -967,6 +967,22 @@ TEST(SvgMarkers, StartMarkerReversesOnAutoStartReverse) {
     EXPECT_TRUE(out.find("rotate(225.0000)") != std::string::npos);
 }
 
+TEST(SvgMarkers, ViewBoxReferenceIsSubtractedBeforeViewBoxScale) {
+    std::string xml =
+        "<svg width='100' height='100'>"
+        "<defs><marker id='m' viewBox='0 0 10 10' markerWidth='6' "
+        "markerHeight='6' refX='8' refY='5' orient='auto'>"
+        "<path d='M2 1 L8 5 L2 9'/></marker></defs>"
+        "<path d='M10,10 L50,10' marker-end='url(#m)'/>"
+        "</svg>";
+    std::string out = svg::ExpandMarkers(xml);
+    // refX/refY belong to the viewBox coordinate system. Subtracting them
+    // outside the viewBox scale makes every arrow tip miss the path end.
+    EXPECT_TRUE(out.find("rotate(0.0000) scale(1.000000) translate(0.0000,0.0000) "
+                         "scale(0.600000) translate(-0.0000,-0.0000) "
+                         "translate(-8.0000,-5.0000)") != std::string::npos);
+}
+
 TEST(SvgMarkers, UserSpaceOnUseIgnoresStrokeWidth) {
     std::string xml =
         "<svg width='100' height='100'>"
