@@ -337,6 +337,21 @@ TEST(SvgSmil, EditModeStopsSetEffects) {
     timeline.OnClick("a", interaction);
     EXPECT_TRUE(interaction.IsVisible("b"));
 }
+TEST(SvgSmil, MultipleTagFiltersStackWithOr) {
+    svg::SvgSmilTimeline timeline;
+    ASSERT_TRUE(timeline.Parse(
+        "<svg><rect id='story-a' data-state='Ready' data-pilot='1' data-tags='konfiguration;pilot'/><rect id='story-b' data-state='Ready' data-pilot='1' data-tags='ux;pilot'/><rect id='filter-tag-konfiguration'/><rect id='filter-tag-ux'/></svg>"));
+    svg::SvgInteraction interaction;
+    timeline.OnClick("filter-tag-konfiguration", interaction);
+    EXPECT_TRUE(interaction.IsVisible("story-a"));
+    EXPECT_FALSE(interaction.IsVisible("story-b"));
+    timeline.OnClick("filter-tag-ux", interaction);
+    EXPECT_TRUE(interaction.IsVisible("story-a"));
+    EXPECT_TRUE(interaction.IsVisible("story-b"));
+    timeline.OnClick("filter-tag-konfiguration", interaction);
+    EXPECT_FALSE(interaction.IsVisible("story-a"));
+    EXPECT_TRUE(interaction.IsVisible("story-b"));
+}
 TEST(SvgTree, LinkHrefIsNavigationNotAnExternalResource) {
     svg::SvgTree tree;
     ASSERT_TRUE(tree.Parse("<svg><a href='https://example.com/docs'><rect width='10' height='10'/></a></svg>"));

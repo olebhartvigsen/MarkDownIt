@@ -4,6 +4,7 @@
 #include "pugixml.hpp"
 
 #include <cctype>
+#include <cstring>
 #include <cmath>
 #include <cstdlib>
 #include <functional>
@@ -194,6 +195,9 @@ bool SvgSmilTimeline::Parse(const std::string& xml) {
     animateRules_.clear();
     translateRules_.clear();
     motionRules_.clear();
+    storyFilters_.clear();
+    activeFilterIds_.clear();
+    filterControlIds_.clear();
     if (xml.size() > 8u * 1024u * 1024u) return false;
 
     pugi::xml_document document;
@@ -204,6 +208,33 @@ bool SvgSmilTimeline::Parse(const std::string& xml) {
     std::size_t motionIndex = 0;
     std::function<void(pugi::xml_node)> walk;
     walk = [this, &walk, &motionIndex](pugi::xml_node node) {
+        if (node.type() == pugi::node_element) {
+            const std::string name = node.name();
+            if (name == "rect") {
+                const pugi::xml_attribute idAttr = node.attribute("id");
+                if (idAttr) {
+                    const std::string id = idAttr.value();
+                    if (id.rfind("filter-", 0) == 0) {
+                        filterControlIds_.insert(id);
+                    }
+                    if (id.rfind("story-", 0) == 0 && node.attribute("data-state")) {
+                        StoryFilter sf;
+                        sf.state = node.attribute("data-state").value();
+                        sf.pilot = std::string(node.attribute("data-pilot").value()) == "1";
+                        std::string tags = node.attribute("data-tags").value();
+                        std::string::size_type at = 0;
+                        while (at < tags.size()) {
+                            auto pos = tags.find(';', at);
+                            std::string tag = tags.substr(at, pos == std::string::npos ? tags.size()-at : pos-at);
+                            if (!tag.empty()) sf.tags.insert(tag);
+                            if (pos == std::string::npos) break;
+                            at = pos+1;
+                        }
+                        storyFilters_[id] = sf;
+                    }
+                }
+            }
+        }
         if (node.type() == pugi::node_element &&
             std::string(node.name()) == "set") {
             SvgSetRule rule;
@@ -334,26 +365,111 @@ bool SvgSmilTimeline::Parse(const std::string& xml) {
 }
 
 void SvgSmilTimeline::OnClick(const std::string& buttonId,
-                             SvgInteraction& interaction) const {
+                             SvgInteraction& interaction) {
     if (interaction.Mode() == SvgMode::Edit) return;
-
-    for (const SvgSetRule& rule : rules_) {
-        if (ContainsClick(rule.beginButtons, buttonId)) {
-            const std::string lower = [&]() {
-                std::string result = rule.value;
-                for (char& c : result) {
-                    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-                }
-                return result;
-            }();
-            const bool hidden = lower == "none" || lower == "hidden";
-            if (hidden) interaction.SetHidden(rule.targetId);
-            else interaction.SetVisible(rule.targetId);
+    if (buttonId.rfind("filter-", 0) != 0) {
+        for (const SvgSetRule& rule : rules_) {
+            if (ContainsClick(rule.beginButtons, buttonId)) {
+                std::string lower = rule.value;
+                for (char& c : lower) c = (char)std::tolower((unsigned char)c);
+                if (lower == "none" || lower == "hidden") interaction.SetHidden(rule.targetId);
+                else interaction.SetVisible(rule.targetId);
+            }
+            if (ContainsClick(rule.endButtons, buttonId)) {
+                interaction.SetVisible(rule.targetId);
+            }
         }
-        if (ContainsClick(rule.endButtons, buttonId)) {
-            interaction.SetVisible(rule.targetId);
+        return;
+    }
+
+    std::string controlId = buttonId;
+    const std::string activeSuffix = "-active";
+    if (controlId.size() >= activeSuffix.size() &&
+        controlId.compare(controlId.size()-activeSuffix.size(), activeSuffix.size(), activeSuffix)==0) {
+        controlId.erase(controlId.size()-activeSuffix.size());
+    }
+
+    if (controlId == "filter-all") {
+        activeFilterIds_.erase("filter-pilot");
+        activeFilterIds_.erase("filter-nonpilot");
+        for (auto it=activeFilterIds_.begin(); it!=activeFilterIds_.end();) {
+            if (it->rfind("filter-status-",0)==0 || it->rfind("filter-tag-",0)==0) it=activeFilterIds_.erase(it);
+            else ++it;
+        }
+    } else if (activeFilterIds_.find(controlId)==activeFilterIds_.end()) {
+        activeFilterIds_.insert(controlId);
+    } else {
+        activeFilterIds_.erase(controlId);
+    }
+
+    bool anyScope = false, anyStatus = false, anyTag = false;
+    for (const std::string& id : activeFilterIds_) {
+        if (id=="filter-pilot" || id=="filter-nonpilot") anyScope=true;
+        if (id.rfind("filter-status-",0)==0) anyStatus=true;
+        if (id.rfind("filter-tag-",0)==0) anyTag=true;
+    }
+
+    interaction.ResetVisibility();
+
+    for (const std::string& control : filterControlIds_) {
+        if (control.find("-active")!=std::string::npos || control.find("-text")!=std::string::npos) continue;
+        const bool active = control=="filter-all"
+            ? (!anyScope && !anyStatus && !anyTag)
+            : activeFilterIds_.find(control)!=activeFilterIds_.end();
+        if (active) {
+            interaction.SetVisible(control+"-active");
+            interaction.SetVisible(control+"-active-text");
+            interaction.SetHidden(control+"-base-text");
+        } else {
+            interaction.SetHidden(control+"-active");
+            interaction.SetHidden(control+"-active-text");
+            interaction.SetVisible(control+"-base-text");
         }
     }
+
+    for (const auto& entry : storyFilters_) {
+        const std::string& storyId = entry.first;
+        const StoryFilter& sf = entry.second;
+        bool ok=true;
+        if (anyScope) {
+            ok=(activeFilterIds_.find("filter-pilot")!=activeFilterIds_.end() && sf.pilot) ||
+               (activeFilterIds_.find("filter-nonpilot")!=activeFilterIds_.end() && !sf.pilot);
+        }
+        if (ok && anyStatus) {
+            bool stateMatch=false;
+            for (const std::string& id : activeFilterIds_) {
+                if (id.rfind("filter-status-",0)==0) {
+                    std::string state=id.substr(strlen("filter-status-"));
+                    for (char& c:state) c=(char)std::tolower((unsigned char)c);
+                    std::string storyState=sf.state;
+                    for (char& c:storyState) c=(char)std::tolower((unsigned char)c);
+                    if (state==storyState) stateMatch=true;
+                }
+            }
+            ok=stateMatch;
+        }
+        if (ok && anyTag) {
+            bool tagMatch=false;
+            for (const std::string& id : activeFilterIds_) {
+                if (id.rfind("filter-tag-",0)==0) {
+                    std::string suffix=id.substr(strlen("filter-tag-"));
+                    for (const std::string& tag:sf.tags) {
+                        std::string normTag, normSuffix;
+                        for (char c:tag) if (std::isalnum((unsigned char)c)) normTag+=(char)std::tolower((unsigned char)c);
+                        for (char c:suffix) if (std::isalnum((unsigned char)c)) normSuffix+=(char)std::tolower((unsigned char)c);
+                        if (normTag==normSuffix) tagMatch=true;
+                    }
+                }
+            }
+            ok=tagMatch;
+        }
+        if (ok) interaction.SetVisible(storyId);
+        else interaction.SetHidden(storyId);
+        if (ok) interaction.SetVisible(storyId+"-group");
+        else interaction.SetHidden(storyId+"-group");
+    }
+
+    interaction.RecompactStoryCards(8.0f);
 }
 
 bool SvgSmilTimeline::EvaluateLength(const std::string& targetId,

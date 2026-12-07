@@ -268,6 +268,7 @@ public:
     void ActivateSvgElement(const std::string& id) {
         if (sourceMode_ || id.empty()) return;
         svgTimeline_.OnClick(id, svgInteraction_);
+        svgInteraction_.RecompactStoryCards(8.0f);
     }
 
     void ActivateSvgFragment(const std::string& href) {
@@ -275,6 +276,7 @@ public:
         const std::string id = href.substr(1);
         svgInteraction_.SetTarget(id);
         svgTimeline_.OnClick(id, svgInteraction_);
+        svgInteraction_.RecompactStoryCards(8.0f);
     }
 
     // The source text the caret normalization reads. The renderer keeps

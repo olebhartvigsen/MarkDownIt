@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "pugixml.hpp"
@@ -1485,12 +1486,47 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
     // The flip sends its near white to the paper like any other white
     // shape, so a baked white card becomes the page it sits on, which is
     // what it did before the scene took the colour decision over.
+    std::unordered_map<std::string, float> reflowOffsetY;
+    {
+        struct Card {
+            std::string id;
+            float x;
+            float y;
+            float height;
+        };
+        std::vector<Card> cards;
+        for (const Shape& shape : shapes_) {
+            if (shape.kind != Kind::Rect || shape.id.rfind("story-", 0) != 0) continue;
+            if (shape.points.size() < 2) continue;
+            const float width = shape.points[1].x - shape.points[0].x;
+            const float height = shape.points[1].y - shape.points[0].y;
+            if (width < 100.0f || height <= 0.0f) continue;
+            cards.push_back({shape.id, shape.points[0].x, shape.points[0].y, height});
+        }
+        std::unordered_map<float, std::vector<Card>> columns;
+        for (const Card& card : cards) columns[std::round(card.x)].push_back(card);
+        for (auto& entry : columns) {
+            std::sort(entry.second.begin(), entry.second.end(),
+                      [](const Card& a, const Card& b){ return a.y < b.y; });
+            float yTarget = entry.second.front().y;
+            for (const Card& card : entry.second) {
+                const bool hidden = std::find(hiddenIds_.begin(), hiddenIds_.end(), card.id) != hiddenIds_.end();
+                if (!hidden) {
+                    reflowOffsetY[card.id] = yTarget - card.y;
+                    yTarget += card.height + 8.0f;
+                }
+            }
+        }
+    }
     std::size_t motionEllipseIndex = 0;
     for (const Shape& baseShape : shapes_) {
         if (baseShape.points.empty()) continue;
         Shape shape = baseShape;
-
         if (!shape.id.empty()) {
+            const auto reflow = reflowOffsetY.find(shape.id);
+            if (reflow != reflowOffsetY.end()) {
+                shape.placement.f += reflow->second;
+            }
             double tx = 0.0;
             double ty = 0.0;
             if (smilTimeline_.EvaluateTranslate(shape.id, animationTime_, &tx, &ty)) {

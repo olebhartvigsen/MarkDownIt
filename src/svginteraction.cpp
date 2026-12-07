@@ -539,6 +539,75 @@ void SvgInteraction::AddHitPolygon(const std::string& id,
 void SvgInteraction::ClearHitRects() {
     hitRects_.clear();
     hitShapes_.clear();
+    baseHitRects_.clear();
+    baseHitShapes_.clear();
+}
+
+void SvgInteraction::RecompactStoryCards(float gap) {
+    if (baseHitRects_.empty() && !hitRects_.empty()) {
+        baseHitRects_ = hitRects_;
+    }
+    if (baseHitShapes_.empty() && !hitShapes_.empty()) {
+        baseHitShapes_ = hitShapes_;
+    }
+    hitRects_ = baseHitRects_;
+    hitShapes_ = baseHitShapes_;
+
+    struct CardBase {
+        std::string id;
+        float x;
+        float y;
+        float height;
+    };
+    std::vector<CardBase> cards;
+    for (const SvgHitRect& rect : baseHitRects_) {
+        if (rect.id.rfind("story-", 0) != 0) continue;
+        if (rect.width < 100.0f) continue;
+        cards.push_back({rect.id, rect.x, rect.y, rect.height});
+    }
+    if (cards.empty()) return;
+
+    std::unordered_map<std::string, float> offsets;
+    std::unordered_map<float, std::vector<CardBase*>> columns;
+    std::vector<CardBase> columnCards;
+    for (CardBase& card : cards) columnCards.push_back(card);
+    for (size_t i=0;i<columnCards.size();++i) {
+        columns[std::round(columnCards[i].x)].push_back(&columnCards[i]);
+    }
+    for (auto& entry : columns) {
+        std::sort(entry.second.begin(), entry.second.end(),
+                  [](const CardBase* a, const CardBase* b){ return a->y < b->y; });
+        float y = entry.second.front()->y;
+        for (CardBase* card : entry.second) {
+            if (IsVisible(card->id)) {
+                offsets[card->id] = y - card->y;
+                y += card->height + gap;
+            }
+        }
+    }
+
+    for (SvgHitRect& rect : hitRects_) {
+        auto it = offsets.find(rect.id);
+        if (it != offsets.end()) rect.y += it->second;
+    }
+    for (SvgHitShape& shape : hitShapes_) {
+        auto it = offsets.find(shape.id);
+        if (it == offsets.end()) continue;
+        switch (shape.kind) {
+            case SvgHitShapeKind::Rect:
+            case SvgHitShapeKind::Ellipse:
+                shape.y += it->second;
+                shape.cy += it->second;
+                break;
+            case SvgHitShapeKind::Line:
+                shape.y1 += it->second;
+                shape.y2 += it->second;
+                break;
+            case SvgHitShapeKind::Polygon:
+                for (size_t i=1;i<shape.points.size();i+=2) shape.points[i]+=it->second;
+                break;
+        }
+    }
 }
 
 void SvgInteraction::ClearFocusables() {

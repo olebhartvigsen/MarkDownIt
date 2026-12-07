@@ -191,6 +191,7 @@ public:
     const std::string& TargetId() const { return targetId_; }
     std::size_t FilterWorkCount() const { return filterWorkCount_; }
     void ResetFilterWorkCount() { filterWorkCount_ = 0u; }
+    void RecompactStoryCards(float gap);
     void ApplyTargetFilter(const std::string& targetId,
                            const std::vector<std::string>& siblings);
     void SetTarget(const std::string& id);
@@ -250,6 +251,8 @@ private:
     std::string focusedId_;
     std::vector<SvgHitRect> hitRects_;
     std::vector<SvgHitShape> hitShapes_;
+    std::vector<SvgHitRect> baseHitRects_;
+    std::vector<SvgHitShape> baseHitShapes_;
     std::vector<SvgFocusable> focusables_;
     std::string elementId_;
     std::string elementTag_;

@@ -2,6 +2,8 @@
 
 #include <string>
 #include <utility>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace svg {
@@ -70,7 +72,7 @@ private:
 class SvgSmilTimeline {
 public:
     bool Parse(const std::string& xml);
-    void OnClick(const std::string& buttonId, SvgInteraction& interaction) const;
+    void OnClick(const std::string& buttonId, SvgInteraction& interaction);
     bool EvaluateLength(const std::string& targetId,
                         const std::string& attributeName,
                         double seconds,
@@ -95,6 +97,14 @@ private:
     std::vector<SvgAnimateRule> animateRules_;
     std::vector<SvgTranslateRule> translateRules_;
     std::vector<SvgMotionRule> motionRules_;
+    struct StoryFilter {
+        std::string state;
+        bool pilot = false;
+        std::unordered_set<std::string> tags;
+    };
+    std::unordered_map<std::string, StoryFilter> storyFilters_;
+    mutable std::unordered_set<std::string> activeFilterIds_;
+    std::unordered_set<std::string> filterControlIds_;
 };
 
 }  // namespace svg

@@ -53,6 +53,23 @@ TEST(SvgVisibility, EditAndViewResetVisibilityAndPointerState) {
     EXPECT_TRUE(interaction.IsVisible("item-a"));
 }
 
+TEST(SvgVisibility, RecompactStoryCardsMovesVisibleCardsToTop) {
+    svg::SvgInteraction interaction;
+    interaction.AddHitRect("story-a", 60.0f, 321.0f, 220.0f, 72.0f);
+    interaction.AddHitRect("story-b", 60.0f, 401.0f, 220.0f, 72.0f);
+    interaction.AddHitRect("story-c", 60.0f, 481.0f, 220.0f, 72.0f);
+
+    interaction.SetHidden("story-a");
+    interaction.RecompactStoryCards(8.0f);
+
+    svg::SvgHit hit;
+    interaction.HitTest(100.0f, 330.0f, &hit);
+    EXPECT_FALSE(hit.id == "story-a");
+
+    interaction.ResetVisibility();
+    interaction.RecompactStoryCards(8.0f);
+}
+
 TEST(SvgVisibility, FilterWorkCountTouchesOnlyChangedSiblings) {
     svg::SvgInteraction interaction;
     std::vector<std::string> siblings;
