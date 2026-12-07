@@ -1487,6 +1487,7 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
     // shape, so a baked white card becomes the page it sits on, which is
     // what it did before the scene took the colour decision over.
     std::unordered_map<std::string, float> reflowOffsetY;
+    std::unordered_map<std::string, float> reflowHeight;
     {
         struct Card {
             std::string id;
@@ -1494,28 +1495,59 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
             float y;
             float height;
         };
+        struct Background {
+            std::string id;
+            float x;
+            float y;
+            float width;
+        };
         std::vector<Card> cards;
+        std::vector<Background> backgrounds;
         for (const Shape& shape : shapes_) {
-            if (shape.kind != Kind::Rect || shape.id.rfind("story-", 0) != 0) continue;
-            if (shape.points.size() < 2) continue;
+            if (shape.kind != Kind::Rect || shape.points.size() < 2) continue;
             const float width = shape.points[1].x - shape.points[0].x;
             const float height = shape.points[1].y - shape.points[0].y;
+            if (shape.id.rfind("feature-background-", 0) == 0 &&
+                width > 0.0f && height > 0.0f) {
+                backgrounds.push_back({shape.id, shape.points[0].x,
+                                       shape.points[0].y, width});
+                continue;
+            }
+            if (shape.id.rfind("story-", 0) != 0) continue;
             if (width < 100.0f || height <= 0.0f) continue;
-            cards.push_back({shape.id, shape.points[0].x, shape.points[0].y, height});
+            cards.push_back({shape.id, shape.points[0].x,
+                             shape.points[0].y, height});
         }
         std::unordered_map<float, std::vector<Card>> columns;
         for (const Card& card : cards) columns[std::round(card.x)].push_back(card);
-        for (auto& entry : columns) {
-            std::sort(entry.second.begin(), entry.second.end(),
-                      [](const Card& a, const Card& b){ return a.y < b.y; });
-            float yTarget = entry.second.front().y;
-            for (const Card& card : entry.second) {
-                const bool hidden = std::find(hiddenIds_.begin(), hiddenIds_.end(), card.id) != hiddenIds_.end();
-                if (!hidden) {
-                    reflowOffsetY[card.id] = yTarget - card.y;
-                    yTarget += card.height + 8.0f;
+        for (const Background& background : backgrounds) {
+            float headerFloor = 0.0f;
+            bool hasColumn = false;
+            float yTarget = 0.0f;
+            bool hasVisible = false;
+            for (const auto& entry : columns) {
+                if (entry.second.empty()) continue;
+                const float cardX = entry.second.front().x;
+                if (cardX < background.x || cardX > background.x + background.width) continue;
+                std::vector<Card> column = entry.second;
+                std::sort(column.begin(), column.end(),
+                          [](const Card& a, const Card& b){ return a.y < b.y; });
+                yTarget = column.front().y;
+                headerFloor = yTarget + 4.0f;
+                hasColumn = true;
+                for (const Card& card : column) {
+                    const bool hidden = std::find(hiddenIds_.begin(), hiddenIds_.end(), card.id) != hiddenIds_.end();
+                    if (!hidden) {
+                        reflowOffsetY[card.id] = yTarget - card.y;
+                        yTarget += card.height + 8.0f;
+                        hasVisible = true;
+                    }
                 }
+                break;
             }
+            if (!hasColumn) continue;
+            const float bottom = hasVisible ? yTarget - 8.0f + 18.0f : headerFloor;
+            reflowHeight[background.id] = std::max(1.0f, bottom - background.y);
         }
     }
     std::size_t motionEllipseIndex = 0;
@@ -1526,6 +1558,11 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
             const auto reflow = reflowOffsetY.find(shape.id);
             if (reflow != reflowOffsetY.end()) {
                 shape.placement.f += reflow->second;
+            }
+            const auto resized = reflowHeight.find(shape.id);
+            if (resized != reflowHeight.end() && shape.kind == Kind::Rect &&
+                shape.points.size() >= 2) {
+                shape.points[1].y = shape.points[0].y + resized->second;
             }
             double tx = 0.0;
             double ty = 0.0;

@@ -2117,6 +2117,47 @@ TEST(DocumentRenderer, DrawsTheBlankLineNextToListBareInBothModes) {
 // checked here against the same fixed text engine the rest of the suite
 // uses. A browser is the reference for every one of them.
 
+TEST(DocumentRenderer, SvgFeatureBackgroundFitsRepackedVisibleStories) {
+    platform::SvgDoc doc;
+    ASSERT_TRUE(doc.Load(
+        "<svg width='300' height='360'>"
+        "<rect id='feature-background-63879' x='0' y='10' width='240' height='300' fill='#eee'/>"
+        "<rect id='story-a' x='10' y='100' width='200' height='60' fill='#fff'/>"
+        "<rect id='story-b' x='10' y='180' width='200' height='60' fill='#fff'/>"
+        "</svg>"));
+    doc.SetHiddenIds({"story-a"});
+    RecordingTarget target;
+    FakeEngine engine;
+    doc.Draw(&target, &engine, 0.0f, 0.0f, 300.0f, 360.0f);
+
+    const RecordingTarget::Fill* background = nullptr;
+    for (const RecordingTarget::Fill& fill : target.fills) {
+        if (std::abs(fill.rect.x) < 0.01f &&
+            std::abs(fill.rect.width - 240.0f) < 0.01f) {
+            background = &fill;
+            break;
+        }
+    }
+    ASSERT_TRUE(background != nullptr);
+    EXPECT_NEAR(10.0f, background->rect.y, 0.01f);
+    EXPECT_NEAR(168.0f, background->rect.height, 0.01f);
+
+    // When no card remains, the background stops just below the header.
+    RecordingTarget empty;
+    doc.SetHiddenIds({"story-a", "story-b"});
+    doc.Draw(&empty, &engine, 0.0f, 0.0f, 300.0f, 360.0f);
+    background = nullptr;
+    for (const RecordingTarget::Fill& fill : empty.fills) {
+        if (std::abs(fill.rect.x) < 0.01f &&
+            std::abs(fill.rect.width - 240.0f) < 0.01f) {
+            background = &fill;
+            break;
+        }
+    }
+    ASSERT_TRUE(background != nullptr);
+    EXPECT_NEAR(94.0f, background->rect.height, 0.01f);
+}
+
 TEST(DocumentRenderer, SvgCentresAMiddleAnchoredLabel) {
     platform::SvgDoc doc;
     ASSERT_TRUE(doc.Load(
