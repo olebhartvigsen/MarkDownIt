@@ -352,6 +352,49 @@ TEST(SvgSmil, MultipleTagFiltersStackWithOr) {
     EXPECT_FALSE(interaction.IsVisible("story-a"));
     EXPECT_TRUE(interaction.IsVisible("story-b"));
 }
+TEST(SvgSmil, FiltersSurviveRepaintsThatHandTheSameSource) {
+    // The draw pass hands the source over every frame. Without the gate the
+    // repeated parse wiped the active set, so only one button could be on.
+    const std::string xml =
+        "<svg><rect id='story-a' data-state='Ready' data-pilot='1' data-tags='konfiguration;pilot'/>"
+        "<rect id='story-b' data-state='Ready' data-pilot='1' data-tags='ux;pilot'/>"
+        "<rect id='story-c' data-state='Ready' data-pilot='1' data-tags='andet'/>"
+        "<rect id='filter-tag-konfiguration'/><rect id='filter-tag-ux'/></svg>";
+    svg::SvgSmilTimeline timeline;
+    svg::SvgInteraction interaction;
+    svg::SvgSourceGate gate;
+    const auto repaint = [&] {
+        if (gate.NeedsParse(xml)) timeline.Parse(xml);
+    };
+    repaint();
+    timeline.OnClick("filter-tag-konfiguration", interaction);
+    repaint();
+    timeline.OnClick("filter-tag-ux", interaction);
+    repaint();
+    EXPECT_TRUE(interaction.IsVisible("story-a"));
+    EXPECT_TRUE(interaction.IsVisible("story-b"));
+    EXPECT_FALSE(interaction.IsVisible("story-c"));
+    timeline.OnClick("filter-tag-konfiguration", interaction);
+    repaint();
+    EXPECT_FALSE(interaction.IsVisible("story-a"));
+    EXPECT_TRUE(interaction.IsVisible("story-b"));
+    // A reset asks for a fresh parse, which clears every filter.
+    gate.Invalidate();
+    repaint();
+    timeline.OnClick("filter-tag-konfiguration", interaction);
+    EXPECT_TRUE(interaction.IsVisible("story-a"));
+    EXPECT_FALSE(interaction.IsVisible("story-b"));
+}
+
+TEST(SvgSmil, SourceGateParsesOnlyOnChange) {
+    svg::SvgSourceGate gate;
+    EXPECT_TRUE(gate.NeedsParse("<svg/>"));
+    EXPECT_FALSE(gate.NeedsParse("<svg/>"));
+    EXPECT_TRUE(gate.NeedsParse("<svg><g/></svg>"));
+    gate.Invalidate();
+    EXPECT_TRUE(gate.NeedsParse("<svg><g/></svg>"));
+}
+
 TEST(SvgTree, LinkHrefIsNavigationNotAnExternalResource) {
     svg::SvgTree tree;
     ASSERT_TRUE(tree.Parse("<svg><a href='https://example.com/docs'><rect width='10' height='10'/></a></svg>"));

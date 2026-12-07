@@ -69,6 +69,26 @@ private:
     double timeSeconds_ = 0.0;
 };
 
+// Decides whether the draw pass has to parse a picture's source again.
+// The draw pass hands over the same source every frame. Parsing it again
+// clears the active filter buttons, the hit rects and the repacked card
+// positions, so a click would be forgotten at the next paint. Only a
+// changed source, or an explicit Invalidate(), needs a new parse.
+class SvgSourceGate {
+public:
+    bool NeedsParse(const std::string& xml) {
+        if (parsed_ && xml == source_) return false;
+        source_ = xml;
+        parsed_ = true;
+        return true;
+    }
+    void Invalidate() { parsed_ = false; }
+
+private:
+    std::string source_;
+    bool parsed_ = false;
+};
+
 class SvgSmilTimeline {
 public:
     bool Parse(const std::string& xml);

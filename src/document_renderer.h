@@ -209,6 +209,12 @@ public:
     void SetStandaloneSvg(bool value) { standaloneSvg_ = value; }
 
     void SetSvgDocumentSource(const std::string& xml) {
+        // The draw pass calls this every frame. Parsing again would clear
+        // the active filter set, the hit rects and the focus list, so a
+        // click on a filter button would be forgotten at the next paint
+        // and only one button could ever be on. A source that has not
+        // changed keeps its interaction state.
+        if (!svgSourceGate_.NeedsParse(xml)) return;
         svgTimeline_.Parse(xml);
         svgAnimationSourceActive_ =
             xml.find("<animate") != std::string::npos;
@@ -255,6 +261,7 @@ public:
 
     void ResetSvgView() {
         svgInteraction_.ResetVisibility();
+        svgSourceGate_.Invalidate();  // next draw parses again: filters start cleared
         svgAnimationTime_ = 0.0;
         svgAnimationDriver_.SetActive(false);
     }
@@ -312,6 +319,7 @@ public:
         if (on) {
             svgAnimationTime_ = 0.0;
             svgInteraction_.ResetVisibility();
+            svgSourceGate_.Invalidate();
         }
         caretCache_.SetSyntaxRevealed(on);
         ++themeEpoch_;
@@ -888,6 +896,7 @@ private:
     bool standaloneSvg_ = false;
     svg::SvgInteraction svgInteraction_;
     svg::SvgSmilTimeline svgTimeline_;
+    svg::SvgSourceGate svgSourceGate_;
     svg::SvgAnimationDriver svgAnimationDriver_;
     double svgAnimationTime_ = 0.0;
     bool svgAnimationSourceActive_ = false;
