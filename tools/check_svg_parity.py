@@ -10,7 +10,17 @@ import json
 import math
 from pathlib import Path
 
-FILES = ("ai-components.svg", "diagram.svg", "svg-parity.svg", "svg-arrow-contacts.svg", "two-boxes.svg", "wide-diagram.svg", "mermaid-diagram-1788899219877.svg")
+FILES = (
+    "ai-components.svg", "diagram.svg", "svg-parity.svg",
+    "svg-arrow-contacts.svg", "two-boxes.svg", "wide-diagram.svg",
+    "mermaid-diagram-1788899219877.svg",
+    # Pinned wpt-svg cases from web-platform-tests/wpt/svg.
+    "circle-01.svg", "ellipse-01.svg", "ellipse-02.svg", "ellipse-07.svg",
+    "rect-05.svg", "line-dasharray.svg", "marker-001.svg", "marker-002.svg",
+    "marker-003.svg", "marker-004.svg",
+    "viewBox-zero-disables-rendering-001.svg",
+    "viewBox-zero-disables-rendering-002.svg",
+)
 ZOOMS = (0.4, 1, 2)
 TOLERANCE = 0.001
 
@@ -100,8 +110,8 @@ def validate(document):
         if key in indexed:
             raise ValueError(f"Duplicate SVG case: {key}")
         operations = case["operations"]
-        if type(operations) is not list or not operations:
-            raise ValueError(f"Empty SVG drawing: {key}")
+        if type(operations) is not list:
+            raise ValueError(f"Invalid SVG drawing stream: {key}")
         for index, operation in enumerate(operations):
             validate_operation(operation, f"{key} command {index}")
         indexed[key] = case

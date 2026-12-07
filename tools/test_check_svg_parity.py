@@ -73,10 +73,11 @@ class ParityGateTests(unittest.TestCase):
 
     def test_equal_traces_pass(self):
         data = trace()
-        self.assertEqual(len(FILES), 7)
-        self.assertEqual(len(data["cases"]), 42)
+        self.assertEqual(len(FILES), 19)
+        case_count = len(FILES) * len(ZOOMS) * 2
+        self.assertEqual(len(data["cases"]), case_count)
         self.assertEqual(set(OP_FIELDS), {op[0] for op in operations()})
-        self.assertEqual(compare(data, copy.deepcopy(data)), (42, 42 * len(operations())))
+        self.assertEqual(compare(data, copy.deepcopy(data)), (case_count, case_count * len(operations())))
 
     def test_top_level_type_fails(self):
         for value in (None, [], "trace", 1, True):
@@ -128,8 +129,13 @@ class ParityGateTests(unittest.TestCase):
                 with self.subTest(field=field, value=value):
                     self.assert_rejected(lambda data: data["cases"][0].__setitem__(field, value))
 
-    def test_empty_or_invalid_operation_stream_fails(self):
-        for value in ([], None, {}, "commands", True):
+    def test_empty_scene_stream_passes(self):
+        data = trace()
+        data["cases"][0]["operations"] = []
+        self.assertEqual(compare(data, copy.deepcopy(data))[0], len(data["cases"]))
+
+    def test_invalid_operation_stream_fails(self):
+        for value in (None, {}, "commands", True):
             self.assert_rejected(lambda data: data["cases"][0].__setitem__("operations", value))
 
     def test_unknown_or_malformed_operation_fails(self):
@@ -209,7 +215,7 @@ class ParityGateTests(unittest.TestCase):
                     operation[index] += 0.0001
                 elif kind == "p":
                     operation[index][0][0] += 0.0001
-        self.assertEqual(compare(reference, windows)[0], 42)
+        self.assertEqual(compare(reference, windows)[0], len(FILES) * len(ZOOMS) * 2)
 
     def test_numeric_drift_fails_for_every_field(self):
         for operation_index, operation in enumerate(operations()):
@@ -270,7 +276,7 @@ class ParityGateTests(unittest.TestCase):
         reference = trace()
         windows = copy.deepcopy(reference)
         windows["cases"].reverse()
-        self.assertEqual(compare(reference, windows)[0], 42)
+        self.assertEqual(compare(reference, windows)[0], len(FILES) * len(ZOOMS) * 2)
 
 
 if __name__ == "__main__":

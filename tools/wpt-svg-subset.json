@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "source": "web-platform-tests/wpt",
+  "commit": "5897dd7e32164f2e6af4527caddafad334c164f1",
+  "commit_date": "2026-12-06T19:52:29Z",
+  "license": "3-clause BSD; contributors retain copyright",
+  "cases": [
+    {
+      "upstream_test": "svg/shapes/circle-01.svg",
+      "upstream_reference": "svg/shapes/circle-01-ref.svg",
+      "test": "circle-01.svg",
+      "reference": "circle-01-ref.svg",
+      "test_sha256": "6901491f0d65e73ff958fa38ab8d5d4a569d00c1779b35bd5233fdc9cf485ec5",
+      "reference_sha256": "0a0f67b9c6abf8618a5d00b67b14b4e79e85d7a283eb5c4f9a3121cf8438a40d"
+    },
+    {
+      "upstream_test": "svg/shapes/ellipse-01.svg",
+      "upstream_reference": "svg/shapes/ellipse-01-ref.svg",
+      "test": "ellipse-01.svg",
+      "reference": "ellipse-01-ref.svg",
+      "test_sha256": "8761caf6f44e3e48994cb53f65157eef7da9c1c27523c14ea60e457a4fa28f51",
+      "reference_sha256": "ecf403a7d5cbc90048f7d7ca5f2308a0a1dbbb64850ac2eefa5c4ed58dcef63a"
+    },
+    {
+      "upstream_test": "svg/shapes/ellipse-02.svg",
+      "upstream_reference": "svg/shapes/ellipse-02-ref.svg",
+      "test": "ellipse-02.svg",
+      "reference": "ellipse-02-ref.svg",
+      "test_sha256": "f7658a3e7ef43581dc3bd248dafea64ea43cd4ad260959c61ea1e1085b0de628",
+      "reference_sha256": "c896ac062b7c5b6c04b53b2c75e6e28cf5b409aa189d6089369a2d3b1c2f527e"
+    },
+    {
+      "upstream_test": "svg/shapes/ellipse-07.svg",
+      "upstream_reference": "svg/shapes/ellipse-07-ref.svg",
+      "test": "ellipse-07.svg",
+      "reference": "ellipse-07-ref.svg",
+      "test_sha256": "df0a285d6e56a3cf6fba0f9ea1b413dceb632c5301a3b5e01d062c564bea7ea6",
+      "reference_sha256": "10c40e3d0c5622b906b9a8a27c9b465e4693b8f6e9b975ad90ce2414eb271a70"
+    },
+    {
+      "upstream_test": "svg/shapes/rect-05.svg",
+      "upstream_reference": "svg/shapes/rect-05-ref.svg",
+      "test": "rect-05.svg",
+      "reference": "rect-05-ref.svg",
+      "test_sha256": "6cea874d23cc298806f0421f972d4c40d79cafbc3cd7bbb60655474fecb0fcf9",
+      "reference_sha256": "0a0f67b9c6abf8618a5d00b67b14b4e79e85d7a283eb5c4f9a3121cf8438a40d"
+    },
+    {
+      "upstream_test": "svg/shapes/line-dasharray.svg",
+      "upstream_reference": "svg/shapes/line-dasharray-ref.svg",
+      "test": "line-dasharray.svg",
+      "reference": "line-dasharray-ref.svg",
+      "test_sha256": "d408bf7c3e1599b66f39276f700f7d77abc72793ccf0f7a64058d8e1856eb1a5",
+      "reference_sha256": "ff41531681b55ed8b4c411deaf77b963ef6ce5781d9c305738b0494f60469845"
+    },
+    {
+      "upstream_test": "svg/painting/marker-001.svg",
+      "upstream_reference": "svg/painting/marker-001-ref.svg",
+      "test": "marker-001.svg",
+      "reference": "marker-001-ref.svg",
+      "test_sha256": "eec9ccec0aed8ea091e28ca11e311b9a1b95d3c6044d8aef9ec5fd4b2f3b22d9",
+      "reference_sha256": "cdbdff20bd44053c5aa555c73b6a3810c7cd64c6bac5f8919630f4c82dcf53ec"
+    },
+    {
+      "upstream_test": "svg/painting/marker-002.svg",
+      "upstream_reference": "svg/painting/marker-002-ref.svg",
+      "test": "marker-002.svg",
+      "reference": "marker-002-ref.svg",
+      "test_sha256": "160b5ad32df24410c70872cb21a2b9b49390861089fb596062a3f01c1860a63a",
+      "reference_sha256": "e00ece331f181ea4d98c2a7330e565b86dc17a5c61c390750d693cbe7f4c78b6"
+    },
+    {
+      "upstream_test": "svg/painting/marker-003.svg",
+      "upstream_reference": "svg/painting/marker-003-ref.svg",
+      "test": "marker-003.svg",
+      "reference": "marker-003-ref.svg",
+      "test_sha256": "2ad0155727d9b7dc3ca275cc28179d817bf05b6ef014b0f7d03c980b5da444ae",
+      "reference_sha256": "0261f5dd15840bb2472076afe34025397cb95ab9d504ef9809953cfc41444eb0"
+    },
+    {
+      "upstream_test": "svg/painting/marker-004.svg",
+      "upstream_reference": "svg/painting/marker-004-ref.svg",
+      "test": "marker-004.svg",
+      "reference": "marker-004-ref.svg",
+      "test_sha256": "6611963342a528a68444a604660333ec86784ef39d6d1f39c51ae5233461ba41",
+      "reference_sha256": "8e057e2ba715aa7a05f6534b1459d915db516420629de4f244d5bb311eb70c63"
+    },
+    {
+      "upstream_test": "svg/coordinate-systems/viewBox-zero-disables-rendering-001.svg",
+      "upstream_reference": "svg/coordinate-systems/viewBox-zero-disables-rendering-001-expected.svg",
+      "test": "viewBox-zero-disables-rendering-001.svg",
+      "reference": "viewBox-zero-disables-rendering-001-expected.svg",
+      "test_sha256": "d301da559211ad64a65662897f78060246215c96255f978440574aeaa07b6f09",
+      "reference_sha256": "ae91693cfd5f15f907b20e8a9b2970a0388b2d1c6e3518e1c247544d16ccff15"
+    },
+    {
+      "upstream_test": "svg/coordinate-systems/viewBox-zero-disables-rendering-002.svg",
+      "upstream_reference": "svg/coordinate-systems/viewBox-zero-disables-rendering-002-expected.svg",
+      "test": "viewBox-zero-disables-rendering-002.svg",
+      "reference": "viewBox-zero-disables-rendering-002-expected.svg",
+      "test_sha256": "6c366df92086c1ac9fc4530b6623e8fd44dd4f6ecc5a24ad463dcebb70ced622",
+      "reference_sha256": "ae91693cfd5f15f907b20e8a9b2970a0388b2d1c6e3518e1c247544d16ccff15"
+    }
+  ]
+}

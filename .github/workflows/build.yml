@@ -105,8 +105,10 @@ jobs:
           python3 tools/test_check_no_telemetry.py
           python3 tools/check_no_telemetry.py
 
-      - name: Verify the SVG interaction test plan
+      - name: Verify the pinned WPT SVG subset and interaction test plan
         run: |
+          python3 tools/test_check_wpt_svg_subset.py
+          python3 tools/check_wpt_svg_subset.py  # wpt-svg-subset.json
           python3 tools/test_check_svg_interaction_testplan.py
           python3 tools/check_svg_interaction_testplan.py
           python3 tools/test_check_svg_interaction_policy.py
@@ -230,7 +232,7 @@ jobs:
           mkdir -p "$MDI_OFFICE_OUT_DIR"
           build/Release/MarkDownIt.tests.exe
           python tools/test_svg_arrow_contacts.py --exe build/Release/MarkDownIt.svg-parity.exe
-          build/Release/MarkDownIt.svg-parity.exe "$RUNNER_TEMP/svg-commands.json" tests/fixtures/ai-components.svg tests/fixtures/diagram.svg tests/fixtures/svg-parity.svg tests/fixtures/svg-arrow-contacts.svg tests/fixtures/two-boxes.svg tests/fixtures/wide-diagram.svg tests/markdown-mermaid/mermaid-diagram-1788899219877.svg
+          build/Release/MarkDownIt.svg-parity.exe "$RUNNER_TEMP/svg-commands.json" tests/fixtures/ai-components.svg tests/fixtures/diagram.svg tests/fixtures/svg-parity.svg tests/fixtures/svg-arrow-contacts.svg tests/fixtures/two-boxes.svg tests/fixtures/wide-diagram.svg tests/markdown-mermaid/mermaid-diagram-1788899219877.svg tests/fixtures/wpt-svg/circle-01.svg tests/fixtures/wpt-svg/ellipse-01.svg tests/fixtures/wpt-svg/ellipse-02.svg tests/fixtures/wpt-svg/ellipse-07.svg tests/fixtures/wpt-svg/rect-05.svg tests/fixtures/wpt-svg/line-dasharray.svg tests/fixtures/wpt-svg/marker-001.svg tests/fixtures/wpt-svg/marker-002.svg tests/fixtures/wpt-svg/marker-003.svg tests/fixtures/wpt-svg/marker-004.svg tests/fixtures/wpt-svg/viewBox-zero-disables-rendering-001.svg tests/fixtures/wpt-svg/viewBox-zero-disables-rendering-002.svg
           build/Release/MarkDownIt.layout-parity.exe "$RUNNER_TEMP/layout-dump.windows.json" tests/fixtures/parity/*.md
           build/Release/MarkDownIt.svg-interaction-dump.exe "$RUNNER_TEMP/svg-interaction.windows.json" tests/fixtures/svg-interaction/*.svg
           ls -la "$MDI_OFFICE_OUT_DIR"
@@ -465,7 +467,7 @@ jobs:
       - name: Record macOS SVG commands
         run: |
           python3 tools/test_svg_arrow_contacts.py --exe ./build-native/MarkDownIt.svg-parity
-          ./build-native/MarkDownIt.svg-parity "$RUNNER_TEMP/svg-commands.json" tests/fixtures/ai-components.svg tests/fixtures/diagram.svg tests/fixtures/svg-parity.svg tests/fixtures/svg-arrow-contacts.svg tests/fixtures/two-boxes.svg tests/fixtures/wide-diagram.svg tests/markdown-mermaid/mermaid-diagram-1788899219877.svg
+          ./build-native/MarkDownIt.svg-parity "$RUNNER_TEMP/svg-commands.json" tests/fixtures/ai-components.svg tests/fixtures/diagram.svg tests/fixtures/svg-parity.svg tests/fixtures/svg-arrow-contacts.svg tests/fixtures/two-boxes.svg tests/fixtures/wide-diagram.svg tests/markdown-mermaid/mermaid-diagram-1788899219877.svg tests/fixtures/wpt-svg/circle-01.svg tests/fixtures/wpt-svg/ellipse-01.svg tests/fixtures/wpt-svg/ellipse-02.svg tests/fixtures/wpt-svg/ellipse-07.svg tests/fixtures/wpt-svg/rect-05.svg tests/fixtures/wpt-svg/line-dasharray.svg tests/fixtures/wpt-svg/marker-001.svg tests/fixtures/wpt-svg/marker-002.svg tests/fixtures/wpt-svg/marker-003.svg tests/fixtures/wpt-svg/marker-004.svg tests/fixtures/wpt-svg/viewBox-zero-disables-rendering-001.svg tests/fixtures/wpt-svg/viewBox-zero-disables-rendering-002.svg
 
       - name: Upload macOS SVG commands
         uses: actions/upload-artifact@v7

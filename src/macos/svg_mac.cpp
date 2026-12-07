@@ -494,6 +494,8 @@ int SelectorWeight(const std::string& selector) {
 // then a matching stylesheet rule, the strongest winning and a later rule
 // of the same weight beating an earlier one, then the inline style, which
 // sits above both.
+// The value of one property for one element, in the order CSS applies
+// them: presentation attribute, matching stylesheet, then inline style.
 std::string PropertyValue(const pugi::xml_node& node, const CssSheet* sheet,
                           const char* name) {
     std::string value;
@@ -522,6 +524,46 @@ std::string PropertyValue(const pugi::xml_node& node, const CssSheet* sheet,
     return value;
 }
 
+std::string PropertyValue(const pugi::xml_node& node, const CssSheet* sheet,
+                          const char* name);
+std::vector<float> ReadNumbers(const std::string& text);
+
+// The value of an SVG geometry property. Presentation attributes, a
+// stylesheet and an inline style reach this helper through PropertyValue.
+// Percentages are resolved against the root viewBox (or root dimensions).
+float GeometryLength(const pugi::xml_node& node, const CssSheet* sheet,
+                     const char* name, bool horizontal) {
+    const std::string text = PropertyValue(node, sheet, name);
+    if (text.empty()) return 0.0f;
+    const char* p = text.c_str();
+    while (*p && std::isspace(static_cast<unsigned char>(*p))) ++p;
+    char* end = nullptr;
+    const double value = std::strtod(p, &end);
+    if (end == p) return 0.0f;
+    while (*end && std::isspace(static_cast<unsigned char>(*end))) ++end;
+    if (*end != '%') return static_cast<float>(value);
+
+    pugi::xml_node root = node;
+    while (root.parent()) root = root.parent();
+    pugi::xml_node svg = root;
+    if (std::string(svg.name()) != "svg") {
+        svg = root.first_child();
+    }
+    while (svg && std::string(svg.name()) != "svg") svg = svg.next_sibling();
+
+    float viewport = 0.0f;
+    if (svg) {
+        const std::vector<float> box = ReadNumbers(svg.attribute("viewBox").value());
+        if (box.size() >= 4) viewport = horizontal ? box[2] : box[3];
+        if (!(viewport > 0.0f)) {
+            const pugi::xml_attribute axis = svg.attribute(horizontal ? "width" : "height");
+            if (axis) viewport = ReadLength(axis, 0.0f);
+        }
+    }
+    return viewport > 0.0f
+               ? static_cast<float>(viewport * value / 100.0)
+               : 0.0f;
+}
 // The typography a browser draws for a diagram label.
 //
 // draw.io and its kin put every label inside a <switch> as HTML in a
@@ -1143,25 +1185,23 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
     std::vector<SvgDoc::Shape> tspanLines;
 
     if (name == "rect") {
-        const float x = ReadLength(node.attribute("x"), 0.0f);
-        const float y = ReadLength(node.attribute("y"), 0.0f);
-        const float w = ReadLength(node.attribute("width"), 0.0f);
-        const float h = ReadLength(node.attribute("height"), 0.0f);
+        const float x = GeometryLength(node, sheet, "x", true);
+        const float y = GeometryLength(node, sheet, "y", false);
+        const float w = GeometryLength(node, sheet, "width", true);
+        const float h = GeometryLength(node, sheet, "height", false);
         if (w > 0.0f && h > 0.0f) {
             shape.kind = SvgDoc::Kind::Rect;
             shape.points.push_back(Point{x, y});
             shape.points.push_back(Point{x + w, y + h});
-            // A rounded rectangle: rx and ry default to each other, and a
-            // diagram's boxes carry rx="10".
-            const float rx = ReadLength(node.attribute("rx"), 0.0f);
-            const float ry = ReadLength(node.attribute("ry"), 0.0f);
+            const float rx = GeometryLength(node, sheet, "rx", true);
+            const float ry = GeometryLength(node, sheet, "ry", false);
             shape.radiusX = rx > 0.0f ? rx : ry;
             shape.radiusY = ry > 0.0f ? ry : rx;
         }
     } else if (name == "circle") {
-        const float cx = ReadLength(node.attribute("cx"), 0.0f);
-        const float cy = ReadLength(node.attribute("cy"), 0.0f);
-        const float r = ReadLength(node.attribute("r"), 0.0f);
+        const float cx = GeometryLength(node, sheet, "cx", true);
+        const float cy = GeometryLength(node, sheet, "cy", false);
+        const float r = GeometryLength(node, sheet, "r", true);
         if (r > 0.0f) {
             shape.kind = SvgDoc::Kind::Ellipse;
             shape.points.push_back(Point{cx, cy});
@@ -1169,10 +1209,13 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
             shape.radiusY = r;
         }
     } else if (name == "ellipse") {
-        const float cx = ReadLength(node.attribute("cx"), 0.0f);
-        const float cy = ReadLength(node.attribute("cy"), 0.0f);
-        const float rx = ReadLength(node.attribute("rx"), 0.0f);
-        const float ry = ReadLength(node.attribute("ry"), 0.0f);
+        const float cx = GeometryLength(node, sheet, "cx", true);
+        const float cy = GeometryLength(node, sheet, "cy", false);
+        float rx = GeometryLength(node, sheet, "rx", true);
+        float ry = GeometryLength(node, sheet, "ry", false);
+        if ((ry <= 0.0f) && rx > 0.0f) {
+            ry = rx;
+        }
         if (rx > 0.0f && ry > 0.0f) {
             shape.kind = SvgDoc::Kind::Ellipse;
             shape.points.push_back(Point{cx, cy});
@@ -1368,7 +1411,7 @@ bool SvgDoc::Load(const std::string& xml) {
     CssSheet sheet;
     CollectCss(document, &sheet);
     ReadShapes(root, style, placement, nullptr, &sheet, &shapes_);
-    return !shapes_.empty();
+    return true;
 }
 
 namespace {

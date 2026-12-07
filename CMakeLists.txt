@@ -667,7 +667,7 @@ elseif(BUILD_TESTS)
 endif()
 
 # Both platforms record the unchanged macOS SVG scene with injected metrics.
-# The CI parity job compares these commands without desktop captures.
+# The pinned tests/fixtures/wpt-svg cases are also drawn through this executable.
 if(BUILD_TESTS)
     add_executable(MarkDownIt.svg-parity
         tests/svg_parity_dump.cpp

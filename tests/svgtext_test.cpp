@@ -8,6 +8,18 @@
 #include <cstdio>
 #include <cstring>
 
+TEST(SvgText, LoadsCssEllipseGeometryAndAllowsEmptyShapes) {
+    platform::SvgDoc ellipse;
+    ASSERT_TRUE(ellipse.Load("<svg viewBox='0 0 100 100'><style>ellipse { rx: 40px; ry: auto; }</style><ellipse cx='50' cy='50'/></svg>"));
+    ASSERT_EQ(ellipse.shapes().size(), 1u);
+    EXPECT_NEAR(ellipse.shapes()[0].radiusX, 40.0f, 0.001f);
+    EXPECT_NEAR(ellipse.shapes()[0].radiusY, 40.0f, 0.001f);
+
+    platform::SvgDoc empty;
+    ASSERT_TRUE(empty.Load("<svg width='100' height='100'><circle r='0'/><rect width='0' height='10'/></svg>"));
+    EXPECT_TRUE(empty.shapes().empty());
+}
+
 TEST(SvgText, LoadsDashedRectStyleForNativeRendering) {
     platform::SvgDoc doc;
     ASSERT_TRUE(doc.Load("<svg viewBox='0 0 100 100'><rect x='10' y='20' width='80' height='40' rx='8' stroke='#fb7185' stroke-dasharray='4 4'/></svg>"));

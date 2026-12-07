@@ -328,7 +328,7 @@ int main(int argc, char** argv) {
                     if (std::filesystem::path(argv[i]).filename() == "svg-arrow-contacts.svg") {
                         target.CheckArrowContacts(zoom, translated);
                     }
-                    if (target.ops.empty()) throw std::runtime_error("Empty SVG scene");
+                    // An empty scene is valid when the SVG disables every shape.
                     if (!first) out << ',';
                     first = false;
                     out << "{\"file\":" << Json(std::filesystem::path(argv[i]).filename().string())
