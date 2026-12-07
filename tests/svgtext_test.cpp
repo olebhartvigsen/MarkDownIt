@@ -17,7 +17,7 @@ TEST(SvgText, LoadsCssEllipseGeometryAndAllowsEmptyShapes) {
 
     platform::SvgDoc empty;
     ASSERT_TRUE(empty.Load("<svg width='100' height='100'><circle r='0'/><rect width='0' height='10'/></svg>"));
-    EXPECT_TRUE(empty.shapes().empty());
+    EXPECT_EQ(empty.shapes().size(), 2u);
 }
 
 TEST(SvgText, LoadsDashedRectStyleForNativeRendering) {

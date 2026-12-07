@@ -5,23 +5,76 @@
 
 #include <cctype>
 #include <cstring>
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <limits>
 #include <functional>
 #include <vector>
 
 namespace svg {
 namespace {
 
-std::string ParseSecondsText(std::string text) {
+double ParseClockSeconds(std::string text) {
     while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back()))) text.pop_back();
     while (!text.empty() && std::isspace(static_cast<unsigned char>(text.front()))) text.erase(text.begin());
-    if (text.size() >= 2 && text.substr(text.size()-2) == "ms") {
-        text.erase(text.size()-2);
-        return std::to_string(std::strtod(text.c_str(), nullptr)/1000.0);
+    if (text.empty()) return 0.0;
+
+    double sign = 1.0;
+    if (text.front() == '+') text.erase(text.begin());
+    if (!text.empty() && text.front() == '-') {
+        sign = -1.0;
+        text.erase(text.begin());
     }
-    if (!text.empty() && text.back() == 's') text.pop_back();
-    return text;
+    if (text.empty()) return 0.0;
+
+    const std::size_t firstColon = text.find(':');
+    if (firstColon != std::string::npos) {
+        const std::size_t secondColon = text.find(':', firstColon + 1);
+        char* end = nullptr;
+        double first = std::strtod(text.c_str(), &end);
+        if (end != text.c_str() + firstColon) return 0.0;
+        if (secondColon == std::string::npos) {
+            double seconds = std::strtod(text.c_str() + firstColon + 1, &end);
+            if (end != text.c_str() + text.size()) return 0.0;
+            return sign * (first * 60.0 + seconds);
+        }
+        const char* minuteStart = text.c_str() + firstColon + 1;
+        double minutes = std::strtod(minuteStart, &end);
+        if (end != text.c_str() + secondColon) return 0.0;
+        double seconds = std::strtod(text.c_str() + secondColon + 1, &end);
+        if (end != text.c_str() + text.size()) return 0.0;
+        return sign * (first * 3600.0 + minutes * 60.0 + seconds);
+    }
+
+    char* end = nullptr;
+    const double count = std::strtod(text.c_str(), &end);
+    if (end == text.c_str()) return 0.0;
+    const std::string unit = text.substr(static_cast<std::size_t>(end - text.c_str()));
+    double factor = 1.0;
+    if (unit == "h") factor = 3600.0;
+    else if (unit == "min") factor = 60.0;
+    else if (unit == "ms") factor = 0.001;
+    else if (!unit.empty() && unit != "s") return 0.0;
+    return sign * count * factor;
+}
+
+std::vector<double> ParseNumberTokens(const char* text) {
+    std::vector<double> values;
+    if (!text) return values;
+    const char* p = text;
+    while (*p) {
+        if (*p == ',' || std::isspace(static_cast<unsigned char>(*p)) || *p == ';') {
+            ++p;
+            continue;
+        }
+        char* end = nullptr;
+        const double value = std::strtod(p, &end);
+        if (end == p) { ++p; continue; }
+        values.push_back(value);
+        p = end;
+    }
+    return values;
 }
 
 std::vector<double> ParseDoubleList(const char* text) {
@@ -37,6 +90,158 @@ std::vector<double> ParseDoubleList(const char* text) {
         begin = end+1;
     }
     return values;
+}
+
+std::string AnimationTargetId(pugi::xml_node node) {
+    pugi::xml_attribute href = node.attribute("href");
+    if (!href) href = node.attribute("xlink:href");
+    if (href) {
+        std::string target = href.value();
+        if (!target.empty() && target.front() == '#') target.erase(target.begin());
+        return target;
+    }
+    return node.parent().attribute("id").value();
+}
+
+bool FindPathData(pugi::xml_node node, const std::string& id,
+                  std::string* path) {
+    if (node.type() == pugi::node_element && node.attribute("id") &&
+        id == node.attribute("id").value()) {
+        const pugi::xml_attribute data = node.attribute("d");
+        if (data) {
+            *path = data.value();
+            return true;
+        }
+    }
+    for (pugi::xml_node child = node.first_child(); child; child = child.next_sibling()) {
+        if (FindPathData(child, id, path)) return true;
+    }
+    return false;
+}
+
+std::vector<std::string> ParseStringList(const char* text) {
+    std::vector<std::string> values;
+    if (!text) return values;
+    std::string source(text);
+    if (source.empty()) return values;
+    std::size_t start = 0;
+    while (start <= source.size()) {
+        std::size_t end = source.find(';', start);
+        if (end == std::string::npos) end = source.size();
+        std::string value = source.substr(start, end-start);
+        while (!value.empty() && std::isspace(static_cast<unsigned char>(value.front()))) value.erase(value.begin());
+        while (!value.empty() && std::isspace(static_cast<unsigned char>(value.back()))) value.pop_back();
+        values.push_back(value);
+        if (end == source.size()) break;
+        start = end+1;
+    }
+    return values;
+}
+
+SvgAnimatedColor ParseColorValue(const char* text) {
+    SvgAnimatedColor result;
+    if (!text) return result;
+    std::string value = text;
+    for (char& c : value) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (value == "red") return {1.0, 0.0, 0.0, 1.0};
+    if (value == "blue") return {0.0, 0.0, 1.0, 1.0};
+    if (value == "green") return {0.0, 0.5, 0.0, 1.0};
+    if (value == "black") return {0.0, 0.0, 0.0, 1.0};
+    if (value == "white") return {1.0, 1.0, 1.0, 1.0};
+    if (!value.empty() && value.front() == '#') {
+        if (value.size() == 4) {
+            std::string expanded = "#";
+            expanded.push_back(value[1]); expanded.push_back(value[1]);
+            expanded.push_back(value[2]); expanded.push_back(value[2]);
+            expanded.push_back(value[3]); expanded.push_back(value[3]);
+            value = expanded;
+        }
+        if (value.size() == 7 || value.size() == 9) {
+            const auto component = [&value](std::size_t offset) {
+                const std::string pair = value.substr(offset, 2);
+                return static_cast<double>(std::strtoul(pair.c_str(), nullptr, 16))/255.0;
+            };
+            result.r = component(1);
+            result.g = component(3);
+            result.b = component(5);
+            if (value.size() == 9) result.a = component(7);
+            return result;
+        }
+    }
+    return result;
+}
+
+double AnimationProgress(const SvgAnimateRule& rule, double seconds,
+                         double* iteration) {
+    const double elapsed = seconds - rule.beginSeconds;
+    if (rule.durationSeconds <= 0.0) return 1.0;
+    if (iteration) *iteration = std::floor(std::max(0.0, elapsed)/rule.durationSeconds);
+    if (rule.repeatCount > 0.0 || rule.repeatDur > 0.0 || rule.repeatIndefinite) {
+        const double cycle = std::fmod(std::max(0.0, elapsed), rule.durationSeconds);
+        return std::clamp(cycle/rule.durationSeconds, 0.0, 1.0);
+    }
+    return std::clamp(elapsed/rule.durationSeconds, 0.0, 1.0);
+}
+
+double AnimationEnd(const SvgAnimateRule& rule) {
+    double end = rule.durationSeconds;
+    if (rule.repeatCount > 0.0) end = rule.durationSeconds*rule.repeatCount;
+    if (rule.repeatIndefinite) end = std::numeric_limits<double>::infinity();
+    if (rule.repeatDur > 0.0) end = std::min(end, rule.repeatDur);
+    if (!rule.endText.empty()) end = std::min(end, ParseClockSeconds(rule.endText)-rule.beginSeconds);
+    return end;
+}
+
+std::vector<SvgSpline> ParseSplineList(const char* text) {
+    std::vector<SvgSpline> splines;
+    if (!text) return splines;
+    std::string value = text;
+    std::size_t start = 0;
+    while (start <= value.size()) {
+        std::size_t end = value.find(';', start);
+        if (end == std::string::npos) end = value.size();
+        std::string item = value.substr(start, end-start);
+        for (char& c : item) if (c == ',') c = ' ';
+        double points[4] = {0.0, 0.0, 1.0, 1.0};
+        std::size_t at = 0;
+        bool valid = true;
+        for (double& point : points) {
+            char* parsedEnd = nullptr;
+            point = std::strtod(item.c_str()+at, &parsedEnd);
+            if (parsedEnd == item.c_str()+at) { valid = false; break; }
+            at = static_cast<std::size_t>(parsedEnd-item.c_str());
+            while (at < item.size() && std::isspace(static_cast<unsigned char>(item[at]))) ++at;
+        }
+        if (valid && at == item.size() &&
+            points[0] >= 0.0 && points[0] <= 1.0 && points[2] >= 0.0 && points[2] <= 1.0) {
+            splines.push_back({points[0], points[1], points[2], points[3]});
+        }
+        if (end == value.size()) break;
+        start = end+1;
+    }
+    return splines;
+}
+
+double CubicBezier(double t, double a, double b) {
+    const double u = 1.0-t;
+    return 3.0*u*u*t*a + 3.0*u*t*t*b + t*t*t;
+}
+
+double SplineProgress(double progress, const SvgSpline& spline) {
+    double low = 0.0;
+    double high = 1.0;
+    for (int i = 0; i < 24; ++i) {
+        const double mid = (low+high)*0.5;
+        if (CubicBezier(mid, spline.x1, spline.x2) < progress) low = mid;
+        else high = mid;
+    }
+    return CubicBezier((low+high)*0.5, spline.y1, spline.y2);
+}
+
+std::vector<double> DefaultTransformValues(const std::string& type) {
+    if (type == "scale") return {1.0};
+    if (type == "matrix") return {1.0, 0.0, 0.0, 1.0, 0.0, 0.0};
+    return {0.0};
 }
 
 std::vector<std::string> ClickEvents(const char* text) {
@@ -58,8 +263,8 @@ std::vector<std::string> ClickEvents(const char* text) {
         if (item.size() >= suffix.size() &&
             item.compare(item.size() - suffix.size(), suffix.size(), suffix) == 0) {
             item.resize(item.size() - suffix.size());
+            if (!item.empty()) result.push_back(item);
         }
-        if (!item.empty()) result.push_back(item);
         if (end == std::string::npos) break;
         start = end + 1;
     }
@@ -96,6 +301,22 @@ void AddMotionLine(std::vector<MotionSegment>* segments,
     if (std::sqrt(dx*dx+dy*dy) > 1e-6) segments->push_back({a,b});
 }
 
+void AddMotionCurve(std::vector<MotionSegment>* segments,
+                    const MotionPoint& a, const MotionPoint& c1,
+                    const MotionPoint& c2, const MotionPoint& b) {
+    MotionPoint previous = a;
+    for (int i = 1; i <= 24; ++i) {
+        const double t = static_cast<double>(i)/24.0;
+        const double u = 1.0-t;
+        MotionPoint point{
+            u*u*u*a.x + 3.0*u*u*t*c1.x + 3.0*u*t*t*c2.x + t*t*t*b.x,
+            u*u*u*a.y + 3.0*u*u*t*c1.y + 3.0*u*t*t*c2.y + t*t*t*b.y,
+        };
+        AddMotionLine(segments, previous, point);
+        previous = point;
+    }
+}
+
 std::vector<MotionSegment> MotionSegments(const std::string& path) {
     std::vector<MotionSegment> segments;
     size_t at = 0;
@@ -125,6 +346,21 @@ std::vector<MotionSegment> MotionSegments(const std::string& path) {
                 AddMotionLine(&segments,current,next);
                 current = next;
             }
+        } else if (cmd == 'C' || cmd == 'c') {
+            double x1 = 0.0, y1 = 0.0, x2 = 0.0, y2 = 0.0, x3 = 0.0, y3 = 0.0;
+            if (!ReadMotionNumber(path,&at,&x1) || !ReadMotionNumber(path,&at,&y1) ||
+                !ReadMotionNumber(path,&at,&x2) || !ReadMotionNumber(path,&at,&y2) ||
+                !ReadMotionNumber(path,&at,&x3) || !ReadMotionNumber(path,&at,&y3)) break;
+            MotionPoint c1{x1,y1};
+            MotionPoint c2{x2,y2};
+            MotionPoint next{x3,y3};
+            if (cmd == 'c') {
+                c1.x += current.x; c1.y += current.y;
+                c2.x += current.x; c2.y += current.y;
+                next.x += current.x; next.y += current.y;
+            }
+            AddMotionCurve(&segments, current, c1, c2, next);
+            current = next;
         } else if (cmd == 'H' || cmd == 'h') {
             if (!ReadMotionNumber(path,&at,&a)) break;
             MotionPoint next{cmd == 'h' ? current.x+a : a,current.y};
@@ -207,7 +443,7 @@ bool SvgSmilTimeline::Parse(const std::string& xml) {
 
     std::size_t motionIndex = 0;
     std::function<void(pugi::xml_node)> walk;
-    walk = [this, &walk, &motionIndex](pugi::xml_node node) {
+    walk = [this, &walk, &motionIndex, &document](pugi::xml_node node) {
         if (node.type() == pugi::node_element) {
             const std::string name = node.name();
             if (name == "rect") {
@@ -238,43 +474,56 @@ bool SvgSmilTimeline::Parse(const std::string& xml) {
         if (node.type() == pugi::node_element &&
             std::string(node.name()) == "set") {
             SvgSetRule rule;
-            const pugi::xml_attribute href = node.attribute("href");
-            if (href) {
-                std::string target = href.value();
-                if (!target.empty() && target.front() == '#') target.erase(target.begin());
+            const std::string target = AnimationTargetId(node);
+            if (!target.empty()) {
                 rule.targetId = target;
                 rule.attributeName = node.attribute("attributeName").value();
                 rule.value = node.attribute("to").value();
+                rule.beginSeconds = ParseClockSeconds(node.attribute("begin").value());
+                rule.durationSeconds = ParseClockSeconds(node.attribute("dur").value());
+                rule.endSeconds = ParseClockSeconds(node.attribute("end").value());
+                rule.fill = node.attribute("fill").value();
                 rule.beginButtons = ClickEvents(node.attribute("begin").value());
                 rule.endButtons = ClickEvents(node.attribute("end").value());
-                if (!rule.targetId.empty() &&
-                    (rule.attributeName == "visibility" ||
-                     rule.attributeName == "display")) {
+                if (!rule.targetId.empty() && !rule.attributeName.empty()) {
                     rules_.push_back(rule);
                 }
             }
         }
         if (node.type() == pugi::node_element &&
-            std::string(node.name()) == "animate") {
-            const pugi::xml_attribute href = node.attribute("href");
-            if (href) {
-                std::string target = href.value();
-                if (!target.empty() && target.front() == '#') target.erase(target.begin());
+            (std::string(node.name()) == "animate" ||
+             std::string(node.name()) == "animateColor")) {
+            const std::string target = AnimationTargetId(node);
+            if (!target.empty()) {
                 SvgAnimateRule rule;
                 rule.targetId = target;
                 rule.attributeName = node.attribute("attributeName").value();
-                rule.from = std::strtod(node.attribute("from").value(), nullptr);
-                rule.to = std::strtod(node.attribute("to").value(), nullptr);
-                rule.beginSeconds = std::strtod(ParseSecondsText(node.attribute("begin").value()).c_str(), nullptr);
+                pugi::xml_attribute from = node.attribute("from");
+                pugi::xml_attribute to = node.attribute("to");
+                pugi::xml_attribute by = node.attribute("by");
+                rule.hasFrom = from != pugi::xml_attribute();
+                rule.hasTo = to != pugi::xml_attribute();
+                rule.hasBy = by != pugi::xml_attribute();
+                rule.fromText = from.value();
+                rule.toText = to.value();
+                rule.keyValueTexts = ParseStringList(node.attribute("values").value());
+                rule.from = std::strtod(from.value(), nullptr);
+                rule.to = std::strtod(to.value(), nullptr);
+                rule.by = std::strtod(by.value(), nullptr);
+                rule.beginSeconds = ParseClockSeconds(node.attribute("begin").value());
                 rule.repeatCount = std::strtod(node.attribute("repeatCount").value(), nullptr);
-                rule.repeatDur = std::strtod(ParseSecondsText(node.attribute("repeatDur").value()).c_str(), nullptr);
+                rule.repeatIndefinite = std::string(node.attribute("repeatCount").value()) == "indefinite";
+                rule.repeatDur = ParseClockSeconds(node.attribute("repeatDur").value());
                 rule.fill = node.attribute("fill").value();
+                rule.calcMode = node.attribute("calcMode").value();
                 rule.keyTimes = ParseDoubleList(node.attribute("keyTimes").value());
                 rule.keyValues = ParseDoubleList(node.attribute("values").value());
-                if (!rule.keyValues.empty()) rule.to = rule.keyValues.back();
+                rule.keySplines = ParseSplineList(node.attribute("keySplines").value());
+                rule.additiveSum = std::string(node.attribute("additive").value()) == "sum";
+                rule.accumulateSum = std::string(node.attribute("accumulate").value()) == "sum";
                 std::string dur = node.attribute("dur").value();
-                if (!dur.empty() && dur.back() == 's') dur.pop_back();
-                rule.durationSeconds = std::strtod(dur.c_str(), nullptr);
+                rule.durationSeconds = ParseClockSeconds(dur);
+                rule.endText = node.attribute("end").value();
                 if (rule.durationSeconds < 0.0) rule.durationSeconds = 0.0;
                 if (rule.durationSeconds == 0.0) rule.durationSeconds = 1.0;
                 if (!rule.targetId.empty() && !rule.attributeName.empty()) {
@@ -284,36 +533,70 @@ bool SvgSmilTimeline::Parse(const std::string& xml) {
         }
         if (node.type() == pugi::node_element &&
             std::string(node.name()) == "animateTransform") {
-            const pugi::xml_attribute href = node.attribute("href");
-            if (href && std::string(node.attribute("type").value()) == "translate") {
-                std::string target = href.value();
-                if (!target.empty() && target.front() == '#') target.erase(target.begin());
-
+            const std::string target = AnimationTargetId(node);
+            const std::string type = node.attribute("type").value();
+            if (!target.empty() && !type.empty()) {
                 SvgTranslateRule rule;
                 rule.targetId = target;
-                const char* from = node.attribute("from").value();
-                const char* to = node.attribute("to").value();
-                std::sscanf(from, "%lf %lf", &rule.fromX, &rule.fromY);
-                std::sscanf(to, "%lf %lf", &rule.toX, &rule.toY);
-                std::string dur = node.attribute("dur").value();
-                if (!dur.empty() && dur.back() == 's') dur.pop_back();
-                rule.durationSeconds = std::strtod(dur.c_str(), nullptr);
+                rule.type = type;
+                rule.fromValues = ParseNumberTokens(node.attribute("from").value());
+                rule.toValues = ParseNumberTokens(node.attribute("to").value());
+                rule.byValues = ParseNumberTokens(node.attribute("by").value());
+                rule.hasBy = node.attribute("by") != pugi::xml_attribute();
+                if (rule.fromValues.empty()) rule.fromValues = DefaultTransformValues(type);
+                if (rule.hasBy && rule.toValues.empty()) {
+                    rule.toValues = rule.fromValues;
+                    const std::size_t count = std::max(rule.toValues.size(), rule.byValues.size());
+                    rule.toValues.resize(count, type == "scale" ? 1.0 : 0.0);
+                    for (std::size_t i = 0; i < rule.byValues.size(); ++i) {
+                        rule.toValues[i] += rule.byValues[i];
+                    }
+                }
+                if (rule.toValues.empty()) rule.toValues = rule.fromValues;
+                if (!rule.fromValues.empty()) {
+                    rule.fromX = rule.fromValues[0];
+                    if (rule.fromValues.size() > 1) rule.fromY = rule.fromValues[1];
+                }
+                if (!rule.toValues.empty()) {
+                    rule.toX = rule.toValues[0];
+                    if (rule.toValues.size() > 1) rule.toY = rule.toValues[1];
+                }
+                rule.beginSeconds = ParseClockSeconds(node.attribute("begin").value());
+                rule.endSeconds = ParseClockSeconds(node.attribute("end").value());
+                rule.durationSeconds = ParseClockSeconds(node.attribute("dur").value());
                 if (rule.durationSeconds <= 0.0) rule.durationSeconds = 1.0;
-                if (!rule.targetId.empty()) translateRules_.push_back(rule);
+                rule.repeatIndefinite = std::string(node.attribute("repeatCount").value()) == "indefinite";
+                rule.repeatCount = std::strtod(node.attribute("repeatCount").value(), nullptr);
+                rule.repeatDur = ParseClockSeconds(node.attribute("repeatDur").value());
+                rule.fill = node.attribute("fill").value();
+                rule.additiveSum = std::string(node.attribute("additive").value()) == "sum";
+                translateRules_.push_back(rule);
             }
         }
         if (node.type() == pugi::node_element &&
             std::string(node.name()) == "animateMotion") {
-            pugi::xml_node target = node.parent();
-            std::string targetId = target.attribute("id").value();
+            std::string targetId = AnimationTargetId(node);
             SvgMotionRule rule;
             rule.targetId = targetId;
             rule.eventId = node.attribute("id").value();
             rule.path = node.attribute("path").value();
+            if (rule.path.empty()) {
+                const pugi::xml_node mpath = node.child("mpath");
+                pugi::xml_attribute href = mpath.attribute("href");
+                if (!href) href = mpath.attribute("xlink:href");
+                if (href) {
+                    std::string id = href.value();
+                    if (!id.empty() && id.front() == '#') id.erase(id.begin());
+                    FindPathData(document, id, &rule.path);
+                }
+            }
             rule.fill = node.attribute("fill").value();
-            rule.durationSeconds = std::strtod(
-                ParseSecondsText(node.attribute("dur").value()).c_str(), nullptr);
+            rule.endSeconds = ParseClockSeconds(node.attribute("end").value());
+            rule.durationSeconds = ParseClockSeconds(node.attribute("dur").value());
             if (rule.durationSeconds <= 0.0) rule.durationSeconds = 1.0;
+            rule.repeatIndefinite = std::string(node.attribute("repeatCount").value()) == "indefinite";
+            rule.repeatCount = std::strtod(node.attribute("repeatCount").value(), nullptr);
+            rule.repeatDur = ParseClockSeconds(node.attribute("repeatDur").value());
 
             const std::string begin = node.attribute("begin").value();
             size_t start = 0;
@@ -326,8 +609,11 @@ bool SvgSmilTimeline::Parse(const std::string& xml) {
                 if (!item.empty()) {
                     char* scan = nullptr;
                     double fixed = std::strtod(item.c_str(), &scan);
-                    if (scan != item.c_str()) {
-                        rule.fixedBegins.push_back(fixed);
+                    (void)fixed;
+                    if (scan != item.c_str() &&
+                        (*scan == '\0' || strcmp(scan,"s")==0 || strcmp(scan,"ms")==0 ||
+                         strcmp(scan,"min")==0 || strcmp(scan,"h")==0 || strchr(item.c_str(), ':'))) {
+                        rule.fixedBegins.push_back(ParseClockSeconds(item));
                     } else {
                         size_t dot = item.find(".end");
                         if (dot != std::string::npos) {
@@ -336,7 +622,7 @@ bool SvgSmilTimeline::Parse(const std::string& xml) {
                             double offset = 0.0;
                             if (!rest.empty()) {
                                 if (rest.front() == '+') rest.erase(rest.begin());
-                                offset = std::strtod(ParseSecondsText(rest).c_str(), nullptr);
+                                offset = ParseClockSeconds(rest);
                             }
                             rule.eventBegins.emplace_back(ref, offset);
                         }
@@ -346,9 +632,13 @@ bool SvgSmilTimeline::Parse(const std::string& xml) {
                 start = end+1;
             }
             if (!rule.path.empty()) {
-                rule.targetIndex = motionIndex;
+                if (rule.targetId.empty()) {
+                    rule.targetIndex = motionIndex;
+                    ++motionIndex;
+                } else {
+                    rule.targetIndex = std::numeric_limits<std::size_t>::max();
+                }
                 motionRules_.push_back(rule);
-                ++motionIndex;
             }
         }
         for (pugi::xml_node child = node.first_child(); child;
@@ -472,50 +762,204 @@ void SvgSmilTimeline::OnClick(const std::string& buttonId,
     interaction.RecompactStoryCards(8.0f);
 }
 
+bool SvgSmilTimeline::EvaluateString(const std::string& targetId,
+                                     const std::string& attributeName,
+                                     double seconds,
+                                     const std::string& baseValue,
+                                     std::string* value) const {
+    if (!value) return false;
+    for (const SvgSetRule& rule : rules_) {
+        if (rule.targetId != targetId || rule.attributeName != attributeName ||
+            !rule.beginButtons.empty()) continue;
+        if (seconds + 0.000001 < rule.beginSeconds) continue;
+        const bool endedByDuration = rule.durationSeconds > 0.0 &&
+            seconds >= rule.beginSeconds+rule.durationSeconds;
+        const bool endedByEnd = rule.endSeconds > rule.beginSeconds &&
+            seconds >= rule.endSeconds;
+        if ((endedByDuration || endedByEnd) && rule.fill != "freeze") continue;
+        *value = rule.value;
+        return true;
+    }
+    for (const SvgAnimateRule& rule : animateRules_) {
+        if (rule.targetId != targetId || rule.attributeName != attributeName ||
+            (rule.keyValueTexts.empty() && !rule.hasFrom && !rule.hasTo)) continue;
+        if (seconds + 0.000001 < rule.beginSeconds) continue;
+        const double elapsed = seconds-rule.beginSeconds;
+        const double end = AnimationEnd(rule);
+        if (elapsed >= end && rule.fill != "freeze") continue;
+        if (rule.keyValueTexts.empty()) {
+            const double progress = AnimationProgress(rule, seconds, nullptr);
+            if (rule.calcMode == "discrete") {
+                *value = progress < 0.5 && rule.hasFrom ? rule.fromText :
+                         (rule.hasTo ? rule.toText : baseValue);
+                return true;
+            }
+            *value = rule.hasTo ? rule.toText : baseValue;
+            return true;
+        }
+        if (rule.keyValueTexts.size() == 1 || rule.calcMode == "discrete") {
+            const double progress = AnimationProgress(rule, seconds, nullptr);
+            std::size_t index = rule.keyValueTexts.size()-1;
+            if (rule.keyTimes.size() == rule.keyValueTexts.size() && rule.keyTimes.size() > 1) {
+                index = 0;
+                for (std::size_t i = 1; i < rule.keyTimes.size(); ++i) {
+                    if (progress < rule.keyTimes[i]) break;
+                    index = i;
+                }
+            } else if (rule.keyValueTexts.size() > 1) {
+                index = static_cast<std::size_t>(progress*static_cast<double>(rule.keyValueTexts.size()));
+                if (index >= rule.keyValueTexts.size()) index = rule.keyValueTexts.size()-1;
+            }
+            *value = rule.keyValueTexts[index];
+            return true;
+        }
+        *value = rule.keyValueTexts.front();
+        return true;
+    }
+    return false;
+}
+
+bool SvgSmilTimeline::EvaluateColor(const std::string& targetId,
+                                    const std::string& attributeName,
+                                    double seconds,
+                                    const SvgAnimatedColor& baseValue,
+                                    SvgAnimatedColor* value) const {
+    if (!value) return false;
+    for (const SvgSetRule& rule : rules_) {
+        if (rule.targetId != targetId || rule.attributeName != attributeName ||
+            !rule.beginButtons.empty()) continue;
+        if (seconds + 0.000001 < rule.beginSeconds) continue;
+        const bool endedByDuration = rule.durationSeconds > 0.0 &&
+            seconds >= rule.beginSeconds+rule.durationSeconds;
+        const bool endedByEnd = rule.endSeconds > rule.beginSeconds &&
+            seconds >= rule.endSeconds;
+        if ((endedByDuration || endedByEnd) && rule.fill != "freeze") continue;
+        if (rule.value == "none") return false;
+        *value = ParseColorValue(rule.value.c_str());
+        return true;
+    }
+    for (const SvgAnimateRule& rule : animateRules_) {
+        if (rule.targetId != targetId || rule.attributeName != attributeName) continue;
+        if (seconds + 0.000001 < rule.beginSeconds) continue;
+        const double elapsed = seconds-rule.beginSeconds;
+        if (elapsed >= AnimationEnd(rule) && rule.fill != "freeze") continue;
+        SvgAnimatedColor from = rule.hasFrom ? ParseColorValue(rule.fromText.c_str()) : baseValue;
+        SvgAnimatedColor to = rule.hasTo ? ParseColorValue(rule.toText.c_str()) : from;
+        const double animationEnd = AnimationEnd(rule);
+        double progress = AnimationProgress(rule,
+            elapsed >= animationEnd ? rule.beginSeconds+animationEnd : seconds,
+            nullptr);
+        if (rule.keyValueTexts.size() == 1) {
+            from = to = ParseColorValue(rule.keyValueTexts.front().c_str());
+            progress = 0.0;
+        } else if (!rule.keyValueTexts.empty() && rule.keyValueTexts.size() >= 2) {
+            std::vector<double> keyTimes = rule.keyTimes;
+            if (keyTimes.empty()) {
+                keyTimes.resize(rule.keyValueTexts.size());
+                for (std::size_t i = 0; i < keyTimes.size(); ++i)
+                    keyTimes[i] = static_cast<double>(i)/static_cast<double>(keyTimes.size()-1);
+            }
+            if (keyTimes.size() == rule.keyValueTexts.size()) {
+                std::size_t segment = 0;
+                while (segment+1 < keyTimes.size()-1 && progress >= keyTimes[segment+1]) ++segment;
+                from = ParseColorValue(rule.keyValueTexts[segment].c_str());
+                to = ParseColorValue(rule.keyValueTexts[std::min(segment+1, keyTimes.size()-1)].c_str());
+                if (rule.calcMode == "discrete") {
+                    to = from;
+                } else {
+                    const double span = keyTimes[segment+1]-keyTimes[segment];
+                    progress = span > 0.0 ? (progress-keyTimes[segment])/span : 0.0;
+                }
+            }
+        }
+        value->r = from.r + (to.r-from.r)*progress;
+        value->g = from.g + (to.g-from.g)*progress;
+        value->b = from.b + (to.b-from.b)*progress;
+        value->a = from.a + (to.a-from.a)*progress;
+        return true;
+    }
+    return false;
+}
+
 bool SvgSmilTimeline::EvaluateLength(const std::string& targetId,
                                      const std::string& attributeName,
                                      double seconds,
+                                     double baseValue,
                                      double* value) const {
     if (value == nullptr) return false;
     for (const SvgAnimateRule& rule : animateRules_) {
         if (rule.targetId != targetId || rule.attributeName != attributeName) continue;
-        if (seconds + 0.000001 < rule.beginSeconds) {
-            *value = rule.from;
-            return true;
+        double startValue = rule.from;
+        double endValue = rule.to;
+        if (!rule.hasFrom) startValue = baseValue;
+        if (rule.hasBy && !rule.hasTo) endValue = startValue + rule.by;
+        if (!rule.hasTo && !rule.hasBy && !rule.keyValues.empty()) {
+            startValue = rule.keyValues.front();
+            endValue = rule.keyValues.back();
         }
+        if (seconds + 0.000001 < rule.beginSeconds) continue;
         double elapsed = seconds - rule.beginSeconds;
         double activeEnd = rule.durationSeconds;
-        if (rule.repeatCount > 0.0) activeEnd = rule.durationSeconds * rule.repeatCount;
-        if (rule.repeatDur > 0.0) activeEnd = rule.repeatDur;
+        if (rule.repeatIndefinite) activeEnd = std::numeric_limits<double>::infinity();
+        else if (rule.repeatCount > 0.0) activeEnd = rule.durationSeconds * rule.repeatCount;
+        if (rule.repeatDur > 0.0) {
+            activeEnd = rule.repeatCount > 0.0
+                ? std::min(activeEnd, rule.repeatDur)
+                : rule.repeatDur;
+        }
         if (elapsed >= activeEnd) {
-            if (rule.fill != "remove") {
-                *value = rule.to;
-                return true;
-            }
-            return false;
+            if (rule.fill != "freeze") return false;
+            elapsed = activeEnd;
         }
 
+        double iteration = std::floor(std::max(0.0, elapsed) / rule.durationSeconds);
         double cycle = elapsed;
-        if (rule.repeatCount > 0.0 && elapsed >= rule.durationSeconds) {
-            cycle = elapsed - rule.durationSeconds * std::floor(elapsed / rule.durationSeconds);
-        } else if (rule.repeatDur > 0.0 && elapsed >= rule.durationSeconds) {
-            cycle = elapsed - rule.durationSeconds * std::floor(elapsed / rule.durationSeconds);
+        if ((rule.repeatCount > 0.0 || rule.repeatDur > 0.0 || rule.repeatIndefinite) && elapsed >= rule.durationSeconds) {
+            cycle = elapsed - rule.durationSeconds * iteration;
+            if (cycle <= 0.0000001 && !std::isinf(activeEnd) && elapsed >= activeEnd) {
+                cycle = rule.durationSeconds;
+                iteration = std::max(0.0, iteration-1.0);
+            }
         }
+        auto compose = [&](double rawValue) {
+            if (rule.accumulateSum) rawValue += iteration * (endValue - startValue);
+            return rule.additiveSum ? baseValue + rawValue : rawValue;
+        };
         double t = cycle / rule.durationSeconds;
         if (t < 0.0) t = 0.0;
         if (t > 1.0) t = 1.0;
 
-        if (!rule.keyTimes.empty() && rule.keyTimes.size() >= 2 &&
-            rule.keyValues.size() == rule.keyTimes.size()) {
-            for (std::size_t i = 0; i+1 < rule.keyTimes.size(); ++i) {
-                if (t < rule.keyTimes[i] || t > rule.keyTimes[i+1]) continue;
-                double span = rule.keyTimes[i+1]-rule.keyTimes[i];
-                double local = span > 0.0 ? (t-rule.keyTimes[i])/span : 0.0;
-                *value = rule.keyValues[i]+(rule.keyValues[i+1]-rule.keyValues[i])*local;
-                return true;
+    std::vector<double> keyedValues = rule.keyValues.empty()
+        ? std::vector<double>{startValue, endValue}
+        : rule.keyValues;
+    std::vector<double> keyedTimes = rule.keyTimes;
+    if (keyedTimes.empty() && keyedValues.size() >= 2) {
+        keyedTimes.resize(keyedValues.size());
+        for (std::size_t i = 0; i < keyedTimes.size(); ++i) {
+            keyedTimes[i] = static_cast<double>(i) /
+                static_cast<double>(keyedTimes.size()-1);
+        }
+    }
+        if (!keyedTimes.empty() && keyedTimes.size() >= 2) {
+            if (keyedValues.size() == keyedTimes.size()) {
+                for (std::size_t i = 0; i+1 < keyedTimes.size(); ++i) {
+                    if (t < keyedTimes[i] ||
+                        (i + 2 < keyedTimes.size() && t >= keyedTimes[i+1])) continue;
+                    if (rule.calcMode == "discrete") {
+                        *value = compose(keyedValues[i]);
+                        return true;
+                    }
+                    double span = keyedTimes[i+1]-keyedTimes[i];
+                    double local = span > 0.0 ? (t-keyedTimes[i])/span : 0.0;
+                    if (rule.calcMode == "spline" && i < rule.keySplines.size()) {
+                        local = SplineProgress(local, rule.keySplines[i]);
+                    }
+                    *value = compose(keyedValues[i]+(keyedValues[i+1]-keyedValues[i])*local);
+                    return true;
+                }
             }
         }
-        *value = rule.from+(rule.to-rule.from)*t;
+        *value = compose(startValue+(endValue-startValue)*t);
         return true;
     }
     return false;
@@ -556,11 +1000,28 @@ bool SvgSmilTimeline::EvaluateMotion(const std::string& targetId,
         if (begin > seconds + 0.000001) return false;
             if (seconds + 0.000001 < begin) return false;
             double elapsed = seconds-begin;
-            if (elapsed >= rule.durationSeconds) {
-                if (rule.fill == "freeze") return PointOnMotionPath(rule.path,1.0,x,y);
+            double activeEnd = rule.durationSeconds;
+            if (rule.repeatIndefinite) activeEnd = std::numeric_limits<double>::infinity();
+            else if (rule.repeatCount > 0.0) activeEnd = rule.durationSeconds*rule.repeatCount;
+            if (rule.repeatDur > 0.0) {
+                activeEnd = rule.repeatCount > 0.0
+                    ? std::min(activeEnd, rule.repeatDur)
+                    : rule.repeatDur;
+            }
+            if (rule.endSeconds > begin) activeEnd = std::min(activeEnd, rule.endSeconds-begin);
+            if (elapsed >= activeEnd) {
+                if (rule.fill == "freeze") {
+                    const double cycle = std::fmod(activeEnd, rule.durationSeconds);
+                    const double progress = cycle <= 0.0 ? 1.0 : cycle/rule.durationSeconds;
+                    return PointOnMotionPath(rule.path,progress,x,y);
+                }
                 return false;
             }
-            return PointOnMotionPath(rule.path,elapsed/rule.durationSeconds,x,y);
+            const double repeats = rule.repeatIndefinite || rule.repeatCount > 0.0 || rule.repeatDur > 0.0;
+            const double progress = repeats && elapsed >= rule.durationSeconds
+                ? std::fmod(elapsed, rule.durationSeconds)/rule.durationSeconds
+                : elapsed/rule.durationSeconds;
+            return PointOnMotionPath(rule.path,progress,x,y);
         }
     }
     return false;
@@ -602,11 +1063,27 @@ bool SvgSmilTimeline::EvaluateMotion(std::size_t targetIndex,
 
         if (seconds + 0.000001 < begin) return false;
         double elapsed = seconds-begin;
-        if (elapsed >= rule.durationSeconds) {
-            if (rule.fill == "freeze") return PointOnMotionPath(rule.path,1.0,x,y);
+        double activeEnd = rule.durationSeconds;
+        if (rule.repeatIndefinite) activeEnd = std::numeric_limits<double>::infinity();
+        else if (rule.repeatCount > 0.0) activeEnd = rule.durationSeconds*rule.repeatCount;
+        if (rule.repeatDur > 0.0) {
+            activeEnd = rule.repeatCount > 0.0
+                ? std::min(activeEnd, rule.repeatDur)
+                : rule.repeatDur;
+        }
+        if (elapsed >= activeEnd) {
+            if (rule.fill == "freeze") {
+                const double cycle = std::fmod(activeEnd, rule.durationSeconds);
+                const double progress = cycle <= 0.0 ? 1.0 : cycle/rule.durationSeconds;
+                return PointOnMotionPath(rule.path,progress,x,y);
+            }
             return false;
         }
-        return PointOnMotionPath(rule.path,elapsed/rule.durationSeconds,x,y);
+        const bool repeats = rule.repeatIndefinite || rule.repeatCount > 0.0 || rule.repeatDur > 0.0;
+        const double progress = repeats && elapsed >= rule.durationSeconds
+            ? std::fmod(elapsed, rule.durationSeconds)/rule.durationSeconds
+            : elapsed/rule.durationSeconds;
+        return PointOnMotionPath(rule.path,progress,x,y);
     }
     return false;
 }
@@ -617,21 +1094,105 @@ bool SvgSmilTimeline::HasMotion(std::size_t targetIndex) const {
     return false;
 }
 
+SvgTransform TransformFromValues(const std::string& type,
+                                 const std::vector<double>& from,
+                                 const std::vector<double>& to,
+                                 double progress) {
+    const double kPi = 3.14159265358979323846;
+    std::vector<double> values;
+    const std::size_t count = std::max(from.size(), to.size());
+    values.resize(count, 0.0);
+    for (std::size_t i = 0; i < count; ++i) {
+        const double a = i < from.size() ? from[i] : 0.0;
+        const double b = i < to.size() ? to[i] : a;
+        values[i] = a + (b-a)*progress;
+    }
+    SvgTransform result;
+    if (type == "translate") {
+        result.e = values.empty() ? 0.0 : values[0];
+        result.f = values.size() > 1 ? values[1] : 0.0;
+    } else if (type == "scale") {
+        result.a = values.empty() ? 1.0 : values[0];
+        result.d = values.size() > 1 ? values[1] : result.a;
+    } else if (type == "rotate") {
+        const double angle = (values.empty() ? 0.0 : values[0]) * kPi / 180.0;
+        const double cx = values.size() > 1 ? values[1] : 0.0;
+        const double cy = values.size() > 2 ? values[2] : 0.0;
+        const double cs = std::cos(angle);
+        const double sn = std::sin(angle);
+        result.a = result.d = cs;
+        result.b = sn;
+        result.c = -sn;
+        result.e = cx - cs*cx + sn*cy;
+        result.f = cy - sn*cx - cs*cy;
+    } else if (type == "skewX") {
+        result.c = std::tan((values.empty() ? 0.0 : values[0]) * kPi / 180.0);
+    } else if (type == "skewY") {
+        result.b = std::tan((values.empty() ? 0.0 : values[0]) * kPi / 180.0);
+    } else if (type == "matrix" && values.size() >= 6) {
+        result.a = values[0]; result.b = values[1]; result.c = values[2];
+        result.d = values[3]; result.e = values[4]; result.f = values[5];
+    }
+    return result;
+}
+
+SvgTransform MultiplyTransform(const SvgTransform& left,
+                               const SvgTransform& right) {
+    return {
+        left.a*right.a + left.c*right.b,
+        left.b*right.a + left.d*right.b,
+        left.a*right.c + left.c*right.d,
+        left.b*right.c + left.d*right.d,
+        left.a*right.e + left.c*right.f + left.e,
+        left.b*right.e + left.d*right.f + left.f,
+    };
+}
+
+bool SvgSmilTimeline::EvaluateTransform(const std::string& targetId,
+                                        double seconds,
+                                        SvgTransform* transform) const {
+    if (!transform) return false;
+    SvgTransform output;
+    bool found = false;
+    for (const SvgTranslateRule& rule : translateRules_) {
+        if (rule.targetId != targetId || seconds < rule.beginSeconds) continue;
+        const double elapsed = seconds - rule.beginSeconds;
+        double activeEnd = rule.durationSeconds;
+        if (rule.repeatIndefinite) activeEnd = std::numeric_limits<double>::infinity();
+        else if (rule.repeatCount > 0.0) activeEnd = rule.durationSeconds*rule.repeatCount;
+        if (rule.repeatDur > 0.0) activeEnd = rule.repeatCount > 0.0
+            ? std::min(activeEnd, rule.repeatDur)
+            : rule.repeatDur;
+        if (rule.endSeconds > rule.beginSeconds)
+            activeEnd = std::min(activeEnd, rule.endSeconds-rule.beginSeconds);
+        if (elapsed >= activeEnd && rule.fill != "freeze") continue;
+        const double boundedElapsed = std::min(elapsed, activeEnd);
+        const double cycle = rule.repeatIndefinite || rule.repeatCount > 0.0 || rule.repeatDur > 0.0
+            ? std::fmod(boundedElapsed, rule.durationSeconds)
+            : boundedElapsed;
+        const bool partialEnd = std::isfinite(activeEnd) && elapsed >= activeEnd && cycle <= 0.0;
+        const double t = partialEnd ? 1.0
+            : std::clamp(cycle/rule.durationSeconds, 0.0, 1.0);
+        const SvgTransform current = TransformFromValues(
+            rule.type, rule.fromValues, rule.toValues, t);
+        output = rule.additiveSum ? MultiplyTransform(output, current) : current;
+        output.additiveSum = rule.additiveSum;
+        found = true;
+    }
+    if (found) *transform = output;
+    return found;
+}
+
 bool SvgSmilTimeline::EvaluateTranslate(const std::string& targetId,
                                         double seconds,
                                         double* x,
                                         double* y) const {
     if (x == nullptr || y == nullptr) return false;
-    for (const SvgTranslateRule& rule : translateRules_) {
-        if (rule.targetId != targetId) continue;
-        double t = seconds / rule.durationSeconds;
-        if (t < 0.0) t = 0.0;
-        if (t > 1.0) t = 1.0;
-        *x = rule.fromX + (rule.toX - rule.fromX) * t;
-        *y = rule.fromY + (rule.toY - rule.fromY) * t;
-        return true;
-    }
-    return false;
+    SvgTransform transform;
+    if (!EvaluateTransform(targetId, seconds, &transform)) return false;
+    *x = transform.e;
+    *y = transform.f;
+    return true;
 }
 
 }  // namespace svg

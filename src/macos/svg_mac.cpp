@@ -794,8 +794,7 @@ SvgDoc::Style ReadStyle(const pugi::xml_node& node,
 
     float opacity = 0.0f;
     if (ReadNumber(node.attribute("opacity"), &opacity)) {
-        style.fill.a *= opacity;
-        style.stroke.a *= opacity;
+        style.opacity = opacity;
     }
     return style;
 }
@@ -1122,15 +1121,20 @@ std::vector<Point> ReadPath(const std::string& text, bool* closed) {
 // carry itself.
 void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
                 const SvgDoc::Placement& placement, const HtmlLabel* html,
-                const CssSheet* sheet, std::vector<SvgDoc::Shape>* out);
+                const CssSheet* sheet, const std::vector<std::string>& ancestorIds,
+                std::vector<SvgDoc::Shape>* out);
 
 void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
                 const SvgDoc::Placement& placement, const HtmlLabel* html,
-                const CssSheet* sheet, std::vector<SvgDoc::Shape>* out) {
+                const CssSheet* sheet, const std::vector<std::string>& ancestorIds,
+                std::vector<SvgDoc::Shape>* out) {
     SvgDoc::Style childStyle = ReadStyle(node, style, sheet);
     const SvgDoc::Placement childPlacement = ReadPlacement(node, placement);
 
     const std::string name = node.name();
+    std::vector<std::string> childAnimationIds = ancestorIds;
+    const std::string sourceId = node.attribute("id").value();
+    if (!sourceId.empty()) childAnimationIds.push_back(sourceId);
 
     // Containers that define things rather than draw them. Their content is
     // reached through a reference, so walking into them would draw a copy of
@@ -1173,7 +1177,7 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
                 continue;
             }
             ReadShapes(child, childStyle, childPlacement,
-                       label.valid ? &label : nullptr, sheet, out);
+                       label.valid ? &label : nullptr, sheet, childAnimationIds, out);
             break;
         }
         return;
@@ -1190,7 +1194,8 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
         const float y = GeometryLength(node, sheet, "y", false);
         const float w = GeometryLength(node, sheet, "width", true);
         const float h = GeometryLength(node, sheet, "height", false);
-        if (w > 0.0f && h > 0.0f) {
+        if (w >= 0.0f && h >= 0.0f &&
+            node.attribute("width") && node.attribute("height")) {
             shape.kind = SvgDoc::Kind::Rect;
             shape.points.push_back(Point{x, y});
             shape.points.push_back(Point{x + w, y + h});
@@ -1203,7 +1208,7 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
         const float cx = GeometryLength(node, sheet, "cx", true);
         const float cy = GeometryLength(node, sheet, "cy", false);
         const float r = GeometryLength(node, sheet, "r", true);
-        if (r > 0.0f) {
+        if (r >= 0.0f && node.attribute("r")) {
             shape.kind = SvgDoc::Kind::Ellipse;
             shape.points.push_back(Point{cx, cy});
             shape.radiusX = r;
@@ -1217,7 +1222,8 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
         if ((ry <= 0.0f) && rx > 0.0f) {
             ry = rx;
         }
-        if (rx > 0.0f && ry > 0.0f) {
+        if (rx >= 0.0f && ry >= 0.0f &&
+            (rx > 0.0f || ry > 0.0f || node.attribute("rx") || node.attribute("ry"))) {
             shape.kind = SvgDoc::Kind::Ellipse;
             shape.points.push_back(Point{cx, cy});
             shape.radiusX = rx;
@@ -1328,18 +1334,24 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
         for (SvgDoc::Shape& line : tspanLines) {
             line.style = childStyle;
             line.placement = childPlacement;
+            line.parentPlacement = placement;
+            line.elementName = name;
+            line.animationIds = childAnimationIds;
             out->push_back(line);
         }
     } else if (!shape.points.empty() || name == "text") {
         shape.style = childStyle;
         shape.placement = childPlacement;
+        shape.parentPlacement = placement;
         shape.id = node.attribute("id").value();
+        shape.elementName = name;
+        shape.animationIds = childAnimationIds;
         out->push_back(shape);
     }
 
     for (pugi::xml_node child = node.first_child(); child;
          child = child.next_sibling()) {
-        ReadShapes(child, childStyle, childPlacement, nullptr, sheet, out);
+        ReadShapes(child, childStyle, childPlacement, nullptr, sheet, childAnimationIds, out);
     }
 }
 
@@ -1411,7 +1423,7 @@ bool SvgDoc::Load(const std::string& xml) {
     SvgDoc::Placement placement;
     CssSheet sheet;
     CollectCss(document, &sheet);
-    ReadShapes(root, style, placement, nullptr, &sheet, &shapes_);
+    ReadShapes(root, style, placement, nullptr, &sheet, {}, &shapes_);
     return true;
 }
 
@@ -1556,45 +1568,153 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
         Shape shape = baseShape;
         if (!shape.id.empty()) {
             const auto reflow = reflowOffsetY.find(shape.id);
-            if (reflow != reflowOffsetY.end()) {
-                shape.placement.f += reflow->second;
-            }
+            if (reflow != reflowOffsetY.end()) shape.placement.f += reflow->second;
             const auto resized = reflowHeight.find(shape.id);
             if (resized != reflowHeight.end() && shape.kind == Kind::Rect &&
                 shape.points.size() >= 2) {
                 shape.points[1].y = shape.points[0].y + resized->second;
             }
-            double tx = 0.0;
-            double ty = 0.0;
-            if (smilTimeline_.EvaluateTranslate(shape.id, animationTime_, &tx, &ty)) {
-                shape.placement.e += static_cast<float>(tx);
-                shape.placement.f += static_cast<float>(ty);
+        }
+        const std::vector<std::string> animationIds = shape.animationIds.empty()
+            ? std::vector<std::string>{shape.id}
+            : shape.animationIds;
+        bool smilHidden = false;
+        for (const std::string& animationId : animationIds) {
+            if (animationId.empty()) continue;
+            svg::SvgTransform animatedTransform;
+            if (smilTimeline_.EvaluateTransform(animationId, animationTime_, &animatedTransform)) {
+                const Placement addition{
+                    static_cast<float>(animatedTransform.a),
+                    static_cast<float>(animatedTransform.b),
+                    static_cast<float>(animatedTransform.c),
+                    static_cast<float>(animatedTransform.d),
+                    static_cast<float>(animatedTransform.e),
+                    static_cast<float>(animatedTransform.f),
+                };
+                if (animatedTransform.additiveSum) {
+                    shape.placement = Multiply(shape.placement, addition);
+                } else if (animationId == shape.id) {
+                    shape.placement = Multiply(shape.parentPlacement, addition);
+                } else {
+                    shape.placement = Multiply(shape.placement, addition);
+                }
             }
 
-            double width = 0.0;
-            if (shape.kind == Kind::Rect &&
-                smilTimeline_.EvaluateLength(shape.id, "width", animationTime_, &width) &&
-                shape.points.size() >= 2) {
-                shape.points[1].x = shape.points[0].x + static_cast<float>(width);
+            double number = 0.0;
+            if (shape.kind == Kind::Rect && shape.points.size() >= 2) {
+                const double baseX = shape.points[0].x;
+                const double baseY = shape.points[0].y;
+                const double baseWidth = shape.points[1].x - shape.points[0].x;
+                const double baseHeight = shape.points[1].y - shape.points[0].y;
+                if (smilTimeline_.EvaluateLength(animationId, "x", animationTime_, baseX, &number)) {
+                    const float dx = static_cast<float>(number-baseX);
+                    shape.points[0].x += dx;
+                    shape.points[1].x += dx;
+                }
+                if (smilTimeline_.EvaluateLength(animationId, "y", animationTime_, baseY, &number)) {
+                    const float dy = static_cast<float>(number-baseY);
+                    shape.points[0].y += dy;
+                    shape.points[1].y += dy;
+                }
+                if (smilTimeline_.EvaluateLength(animationId, "width", animationTime_, baseWidth, &number))
+                    shape.points[1].x = shape.points[0].x + static_cast<float>(number);
+                if (smilTimeline_.EvaluateLength(animationId, "height", animationTime_, baseHeight, &number))
+                    shape.points[1].y = shape.points[0].y + static_cast<float>(number);
+                if (smilTimeline_.EvaluateLength(animationId, "rx", animationTime_, shape.radiusX, &number))
+                    shape.radiusX = static_cast<float>(number);
+                if (smilTimeline_.EvaluateLength(animationId, "ry", animationTime_, shape.radiusY, &number))
+                    shape.radiusY = static_cast<float>(number);
+            } else if (shape.kind == Kind::Ellipse && !shape.points.empty()) {
+                if (smilTimeline_.EvaluateLength(animationId, "cx", animationTime_, shape.points[0].x, &number))
+                    shape.points[0].x = static_cast<float>(number);
+                if (smilTimeline_.EvaluateLength(animationId, "cy", animationTime_, shape.points[0].y, &number))
+                    shape.points[0].y = static_cast<float>(number);
+                if (shape.elementName == "circle" &&
+                    smilTimeline_.EvaluateLength(animationId, "r", animationTime_, shape.radiusX, &number)) {
+                    shape.radiusX = shape.radiusY = static_cast<float>(number);
+                }
+                if (smilTimeline_.EvaluateLength(animationId, "rx", animationTime_, shape.radiusX, &number))
+                    shape.radiusX = static_cast<float>(number);
+                if (smilTimeline_.EvaluateLength(animationId, "ry", animationTime_, shape.radiusY, &number))
+                    shape.radiusY = static_cast<float>(number);
+            } else if (shape.kind == Kind::Line && shape.points.size() >= 2) {
+                const char* attrs[] = {"x1", "y1", "x2", "y2"};
+                for (std::size_t i = 0; i < 4; ++i) {
+                    const std::size_t point = i / 2;
+                    const bool isY = i % 2 == 1;
+                    const double base = isY ? shape.points[point].y : shape.points[point].x;
+                    if (smilTimeline_.EvaluateLength(animationId, attrs[i], animationTime_, base, &number)) {
+                        if (isY) shape.points[point].y = static_cast<float>(number);
+                        else shape.points[point].x = static_cast<float>(number);
+                    }
+                }
+            } else if (shape.kind == Kind::Text && !shape.points.empty()) {
+                if (smilTimeline_.EvaluateLength(animationId, "x", animationTime_, shape.points[0].x, &number))
+                    shape.points[0].x = static_cast<float>(number);
+                if (smilTimeline_.EvaluateLength(animationId, "y", animationTime_, shape.points[0].y, &number))
+                    shape.points[0].y = static_cast<float>(number);
             }
-            double height = 0.0;
-            if (shape.kind == Kind::Rect &&
-                smilTimeline_.EvaluateLength(shape.id, "height", animationTime_, &height) &&
-                shape.points.size() >= 2) {
-                shape.points[1].y = shape.points[0].y + static_cast<float>(height);
+
+            if (smilTimeline_.EvaluateLength(animationId, "stroke-width", animationTime_, shape.style.strokeWidth, &number))
+                shape.style.strokeWidth = static_cast<float>(number);
+            if (smilTimeline_.EvaluateLength(animationId, "font-size", animationTime_, shape.style.fontSize, &number))
+                shape.style.fontSize = static_cast<float>(number);
+            if (smilTimeline_.EvaluateLength(animationId, "opacity", animationTime_, shape.style.opacity, &number)) {
+                shape.style.opacity = static_cast<float>(std::clamp(number, 0.0, 1.0));
+            }
+
+            svg::SvgAnimatedColor color;
+            if (smilTimeline_.EvaluateColor(animationId, "fill", animationTime_,
+                    {shape.style.fill.r, shape.style.fill.g, shape.style.fill.b, shape.style.fill.a}, &color)) {
+                shape.style.hasFill = true;
+                shape.style.fill = {static_cast<float>(color.r), static_cast<float>(color.g),
+                                    static_cast<float>(color.b), static_cast<float>(color.a)};
+            }
+            if (smilTimeline_.EvaluateColor(animationId, "stroke", animationTime_,
+                    {shape.style.stroke.r, shape.style.stroke.g, shape.style.stroke.b, shape.style.stroke.a}, &color)) {
+                shape.style.hasStroke = true;
+                shape.style.stroke = {static_cast<float>(color.r), static_cast<float>(color.g),
+                                      static_cast<float>(color.b), static_cast<float>(color.a)};
+            }
+            std::string presentationValue;
+            if (smilTimeline_.EvaluateString(animationId, "visibility", animationTime_,
+                                             "visible", &presentationValue)) {
+                smilHidden = smilHidden || presentationValue == "hidden" || presentationValue == "collapse";
+            }
+            if (smilTimeline_.EvaluateString(animationId, "display", animationTime_,
+                                             "inline", &presentationValue)) {
+                smilHidden = smilHidden || presentationValue == "none";
+            }
+            if (smilTimeline_.EvaluateString(animationId, "fill", animationTime_,
+                                             shape.style.hasFill ? "paint" : "none", &presentationValue)) {
+                shape.style.hasFill = presentationValue != "none";
+            }
+            if (smilTimeline_.EvaluateString(animationId, "stroke", animationTime_,
+                                             shape.style.hasStroke ? "paint" : "none", &presentationValue)) {
+                shape.style.hasStroke = presentationValue != "none";
             }
         }
 
-        if (shape.kind == Kind::Ellipse) {
-            double mx = 0.0;
-            double my = 0.0;
-            const std::size_t motionIndex = motionEllipseIndex++;
-            if (smilTimeline_.EvaluateMotion(motionIndex, animationTime_, &mx, &my)) {
-                shape.placement.e = static_cast<float>(mx);
-                shape.placement.f = static_cast<float>(my);
-            } else if (smilTimeline_.HasMotion(motionIndex)) {
-                continue;
+        if (smilHidden) continue;
+        double mx = 0.0;
+        double my = 0.0;
+        bool motionFound = false;
+        for (const std::string& animationId : animationIds) {
+            if (!animationId.empty() &&
+                smilTimeline_.EvaluateMotion(animationId, animationTime_, &mx, &my)) {
+                motionFound = true;
+                break;
             }
+        }
+        if (shape.kind == Kind::Ellipse && shape.id.empty()) {
+            const std::size_t motionIndex = motionEllipseIndex++;
+            if (!motionFound) {
+                motionFound = smilTimeline_.EvaluateMotion(motionIndex, animationTime_, &mx, &my);
+            }
+        }
+        if (motionFound) {
+            shape.placement.e += static_cast<float>(mx);
+            shape.placement.f += static_cast<float>(my);
         }
         if (std::find(hiddenIds_.begin(), hiddenIds_.end(), shape.id) !=
             hiddenIds_.end()) {
@@ -1605,8 +1725,10 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
         // on shows them. This is the only place the appearance is applied,
         // and it is applied on the way to the target, so nothing stored
         // and nothing parsed is touched.
-        const Color fill = svg::ForAppearance(shape.style.fill, appearance_);
-        const Color stroke = svg::ForAppearance(shape.style.stroke, appearance_);
+        Color fill = svg::ForAppearance(shape.style.fill, appearance_);
+        Color stroke = svg::ForAppearance(shape.style.stroke, appearance_);
+        fill.a *= shape.style.opacity;
+        stroke.a *= shape.style.opacity;
 
         const float shapeScale = scale * viewScale;
         // The shape's own transform multiplies its stroke widths and its
@@ -1624,6 +1746,25 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
 
         switch (shape.kind) {
             case Kind::Rect: {
+                if (std::abs(shape.placement.b) > 0.0001f ||
+                    std::abs(shape.placement.c) > 0.0001f) {
+                    const Point tl = placeShape(shape.points[0]);
+                    const Point br = placeShape(shape.points[1]);
+                    const Point tr = placeShape({shape.points[1].x, shape.points[0].y});
+                    const Point bl = placeShape({shape.points[0].x, shape.points[1].y});
+                    const std::vector<Point> polygon{tl, tr, br, bl};
+                    if (shape.style.hasFill) target->FillPolygon(polygon, fill);
+                    if (shape.style.hasStroke) {
+                        const float width = shape.style.strokeWidth * strokeFactor;
+                        if (!shape.style.dash.empty()) {
+                            StrokeDashed(target, polygon, true, shape.style.dash,
+                                         strokeFactor, stroke, width);
+                        } else {
+                            target->StrokePolygon(polygon, stroke, width, true);
+                        }
+                    }
+                    break;
+                }
                 const Point topLeft = placeShape(shape.points[0]);
                 const Point bottomRight = placeShape(shape.points[1]);
                 Rect rect{topLeft.x, topLeft.y, bottomRight.x - topLeft.x,
@@ -1668,6 +1809,25 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
                 break;
             }
             case Kind::Ellipse: {
+                if (std::abs(shape.placement.b) > 0.0001f ||
+                    std::abs(shape.placement.c) > 0.0001f) {
+                    const double pi = 3.14159265358979323846;
+                    std::vector<Point> polygon;
+                    polygon.reserve(48);
+                    for (int i = 0; i < 48; ++i) {
+                        const double angle = pi*2.0*static_cast<double>(i)/48.0;
+                        polygon.push_back(placeShape({
+                            shape.points[0].x + shape.radiusX*static_cast<float>(std::cos(angle)),
+                            shape.points[0].y + shape.radiusY*static_cast<float>(std::sin(angle)),
+                        }));
+                    }
+                    if (shape.style.hasFill) target->FillPolygon(polygon, fill);
+                    if (shape.style.hasStroke) {
+                        target->StrokePolygon(polygon, stroke,
+                                              shape.style.strokeWidth * strokeFactor, true);
+                    }
+                    break;
+                }
                 const Point centre = placeShape(shape.points[0]);
                 Rect rect{centre.x - shape.radiusX * strokeFactor,
                           centre.y - shape.radiusY * strokeFactor,
@@ -1748,10 +1908,11 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
                 font.italic = shape.style.italic;
                 // A label with no colour of its own is the document's
                 // default ink, which is black, and the page maps it.
-                const Color color = svg::ForAppearance(
+                Color color = svg::ForAppearance(
                     shape.style.hasFill ? shape.style.fill
                                         : Color{0.0f, 0.0f, 0.0f, 1.0f},
                     appearance_);
+                color.a *= shape.style.opacity;
                 // text-anchor places the label relative to its own width, so
                 // the width has to be measured with the same engine that
                 // draws it. A browser centres almost every diagram label.

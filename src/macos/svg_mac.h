@@ -58,6 +58,7 @@ public:
         // every child that says currentColor.
         Color color;
         bool hasColor = false;
+        float opacity = 1.0f;
     };
 
     // An affine transform: x' = a*x + c*y + e, y' = b*x + d*y + f.
@@ -90,12 +91,15 @@ public:
         Style style;
         // Where the shape sits.
         Placement placement;
+        Placement parentPlacement;
         // True when the path ended with Z. An open path must not be stroked
         // closed, or a two-segment arrow grows a diagonal back to its start.
         bool closed = false;
         // The source element id, inherited by descendants for visibility and
         // interaction. A shape with no id can still receive a parent id.
         std::string id;
+        std::string elementName;
+        std::vector<std::string> animationIds;
     };
 
     // Parses the document. Returns false when it cannot be read.

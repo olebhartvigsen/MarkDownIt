@@ -217,7 +217,8 @@ public:
         if (!svgSourceGate_.NeedsParse(xml)) return;
         svgTimeline_.Parse(xml);
         svgAnimationSourceActive_ =
-            xml.find("<animate") != std::string::npos;
+            xml.find("<animate") != std::string::npos ||
+            xml.find("<set") != std::string::npos;
         svgAnimationDriver_.SetActive(
             svgAnimationSourceActive_);
         if (!svgAnimationDriver_.Active()) svgAnimationTime_ = 0.0;
