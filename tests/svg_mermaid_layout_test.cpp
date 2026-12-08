@@ -67,6 +67,44 @@ TEST(SvgMermaidLayout, SvgPictureNaturalSizeAndWidestRight) {
     NEAR(y, 10.0f + b.height);
 }
 
+TEST(SvgMermaidLayout, SvgFitDocumentUsesColumnAtOneHundredPercent) {
+    Node n;
+    n.block = BlockKind::CodeBlock; n.lang = "svg";
+    n.raw = U"<svg width=\"1200\" height=\"800\" data-fit-document=\"width\"/>";
+    Rig rig(300.0f, 1.0f);
+    rig.in.imageSize = [](const std::string&) {
+        layout::ImageSize size;
+        size.known = true; size.width = 1200.0f; size.height = 800.0f;
+        return size;
+    };
+    float y = 0.0f;
+    layout::LaidBlock b = layout::LayoutSvgBlock(rig.ctx, n, 0, &y);
+
+    NEAR(b.width, 300.0f);
+    const display::Image& pic = std::get<display::Image>(rig.list.items[0]);
+    const float fittedW = 300.0f - 2.0f * rig.m.codePad;
+    NEAR(pic.rect.width, fittedW);
+    NEAR(pic.rect.height, fittedW * 800.0f / 1200.0f);
+    NEAR(b.height, pic.rect.height + 2.0f * rig.m.codePad);
+}
+
+TEST(SvgMermaidLayout, SvgFitDocumentStillHonoursZoom) {
+    Node n;
+    n.block = BlockKind::CodeBlock; n.lang = "svg";
+    n.raw = U"<svg width='1200' height='800' data-fit-document='width'/>";
+    Rig rig(300.0f, 2.0f);
+    rig.in.imageSize = [](const std::string&) {
+        layout::ImageSize size;
+        size.known = true; size.width = 1200.0f; size.height = 800.0f;
+        return size;
+    };
+    float y = 0.0f;
+    layout::LaidBlock b = layout::LayoutSvgBlock(rig.ctx, n, 0, &y);
+    const display::Image& pic = std::get<display::Image>(rig.list.items[0]);
+    NEAR(pic.rect.width, (300.0f - 2.0f * rig.m.codePad) * 2.0f);
+    NEAR(b.width, pic.rect.width + 2.0f * rig.m.codePad);
+}
+
 TEST(SvgMermaidLayout, SvgUnknownSizeFallsBackToCodeCard) {
     Node n;
     n.block = BlockKind::CodeBlock;

@@ -1183,8 +1183,9 @@ void DocumentRenderer::PaintOverlays(float scrollOffset) {
                     SvgScene* svgDoc = GetSvgDoc(*block.node);
                     if (svgDoc && svgDoc->Width() > 0.0f &&
                         svgDoc->Height() > 0.0f) {
-                        // Natural size times the zoom, the same rule the
-                        // image size bridge measured for.
+                        // The picture uses the width charged by layout, so
+                        // fit-to-document SVGs and normal natural-size SVGs
+                        // follow the same paint geometry and hit-test scale.
                         const float drawX = block.x + metrics_.codePad;
                         const float drawY = block.y + metrics_.codePad -
                                             scrollOffset;
@@ -1193,17 +1194,20 @@ void DocumentRenderer::PaintOverlays(float scrollOffset) {
                         SetSvgDocumentSource(svgSource);
                         svgDoc->SetHiddenIds(svgInteraction_.HiddenIds());
                         svgDoc->SetAnimationTime(svgAnimationTime_);
+                        const float pictureWidth =
+                            std::max(0.0f, block.width - 2.0f * metrics_.codePad);
+                        const float drawScale = pictureWidth / svgDoc->Width();
+                        const float pictureHeight = svgDoc->Height() * drawScale;
                         svgDoc->Draw(*target_, *engine_,
                                      Rect{drawX, drawY,
-                                          svgDoc->Width() * zoom_,
-                                          svgDoc->Height() * zoom_});
+                                          pictureWidth, pictureHeight});
                         // The picture's own links, in the space the draw
                         // used, so a click can be answered from the
                         // frame that is on screen.
                         SvgLinkArea area;
                         area.x = drawX;
                         area.y = drawY;
-                        area.scale = zoom_;
+                        area.scale = drawScale;
                         area.links = svg::CollectLinks(svgSource);
                         if (!area.links.empty()) {
                             svgLinkAreas_.push_back(std::move(area));

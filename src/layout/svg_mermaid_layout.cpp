@@ -5,10 +5,9 @@
 // platform code.
 //
 // SVG, the picture form of a CodeBlock whose info string is "svg". It
-// is a page image, not a code specimen: natural size times the zoom
-// plus the two code pads, drawn with NO card. The charged width may reach past the content column the
-// way a browser scrolls a page image; it rides block.width, the walk's
-// widest right edge. The natural size comes from the LayoutInput image
+// is a page image, not a code specimen: normally natural size times the
+// zoom, but a data-fit-document="width" SVG fits the document column at
+// 100% and still honours zoom. The natural size comes from the LayoutInput image
 // size seam under the url convention "svg:" plus the raw fence text:
 // the caller owns the parse and the cache and answers ImageSize over
 // that string. An unknown size or a failed parse charges the code
@@ -112,10 +111,19 @@ LaidBlock LayoutSvgBlock(const LayoutCtx& ctx, const Node& node,
     block.srcOffset = node.contentOffset;
     block.srcLength = node.contentLength;
 
-    // A standalone .svg is a page image: natural size times the zoom,
-    // the browser's 100 percent, with the code pads as its margin.
-    const float drawnW = size.width * in.zoom;
-    const float drawnH = size.height * in.zoom;
+    // A standalone .svg is normally a page image at its natural size.
+    // Backlog maps opt in with data-fit-document="width": at 100% they use
+    // the available document column instead of forcing horizontal scroll,
+    // while the user's zoom still scales that fitted view.
+    float baseWidth = size.width;
+    if (node.raw.find(U"data-fit-document=\"width\"") != std::u32string::npos ||
+        node.raw.find(U"data-fit-document='width'") != std::u32string::npos) {
+        const float available = in.contentWidth - 2.0f * m.codePad;
+        if (available > 0.0f) baseWidth = std::min(baseWidth, available);
+    }
+    const float drawScale = baseWidth / size.width;
+    const float drawnW = baseWidth * in.zoom;
+    const float drawnH = size.height * drawScale * in.zoom;
     const float blockH = drawnH + 2.0f * m.codePad;
 
     // The picture is one handle free Vector image, carried by the
