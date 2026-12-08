@@ -101,6 +101,14 @@ struct SvgMotionRule {
     std::string beginRefId;
     std::vector<double> fixedBegins;
     std::vector<std::pair<std::string,double>> eventBegins;
+    std::vector<double> keyTimes;
+    std::vector<double> keyPoints;
+    std::string rotate;
+    std::vector<double> fromValues;
+    std::vector<double> toValues;
+    std::vector<double> byValues;
+    bool hasBy = false;
+    std::vector<std::vector<double>> valueLists;
     double durationSeconds = 1.0;
     double endSeconds = 0.0;
     bool repeatIndefinite = false;
@@ -183,11 +191,21 @@ public:
                         double seconds,
                         double* x,
                         double* y) const;
+    bool EvaluateMotion(const std::string& targetId,
+                        double seconds,
+                        double* x,
+                        double* y,
+                        double* angle) const;
     bool HasMotion(std::size_t targetIndex) const;
     bool EvaluateMotion(std::size_t targetIndex,
                         double seconds,
                         double* x,
                         double* y) const;
+    bool EvaluateMotion(std::size_t targetIndex,
+                        double seconds,
+                        double* x,
+                        double* y,
+                        double* angle) const;
 
 private:
     std::vector<SvgSetRule> rules_;

@@ -1,6 +1,7 @@
 #include "gtest_lite.h"
 #include "svgsmil.h"
 
+
 TEST(SvgSmilTiming, TransformReplacementOwnTargetAndAdditiveMode) {
     svg::SvgSmilTimeline replace;
     ASSERT_TRUE(replace.Parse(
@@ -64,6 +65,19 @@ TEST(SvgSmilTiming, MotionResolvesMpathReferences) {
     double x = -1.0;
     double y = -1.0;
     EXPECT_TRUE(timeline.EvaluateMotion("box", 1.0, &x, &y));
+    EXPECT_NEAR(60.0, x, 0.001);
+    EXPECT_NEAR(20.0, y, 0.001);
+}
+
+TEST(SvgSmilTiming, MotionFromToWithoutPath) {
+    svg::SvgSmilTimeline timeline;
+    ASSERT_TRUE(timeline.Parse(
+        "<svg><rect id='box'/><animateMotion href='#box' dur='1s' "
+        "from='10 20' to='110 20'/></svg>"));
+
+    double x = -1.0;
+    double y = -1.0;
+    EXPECT_TRUE(timeline.EvaluateMotion("box", 0.5, &x, &y));
     EXPECT_NEAR(60.0, x, 0.001);
     EXPECT_NEAR(20.0, y, 0.001);
 }
@@ -281,6 +295,35 @@ TEST(SvgSmilTiming, RepeatDurStopsAtBudget) {
     EXPECT_TRUE(timeline.EvaluateLength("r", "x", 2.0, &value));
     EXPECT_NEAR(0.0, value, 0.001);
     EXPECT_FALSE(timeline.EvaluateLength("r", "x", 3.0, &value));
+}
+
+TEST(SvgSmilTiming, MotionKeyPointsMapTimelineToPathProgress) {
+    svg::SvgSmilTimeline timeline;
+    ASSERT_TRUE(timeline.Parse(
+        "<svg><rect id='box'/><animateMotion href='#box' dur='1s' "
+        "keyTimes='0;.25;1' keyPoints='0;.5;1' "
+        "path='M0 0 L100 0'/></svg>"));
+
+    double x = -1.0;
+    double y = -1.0;
+    EXPECT_TRUE(timeline.EvaluateMotion("box", 0.625, &x, &y));
+    EXPECT_NEAR(75.0, x, 0.001);
+    EXPECT_NEAR(0.0, y, 0.001);
+}
+
+TEST(SvgSmilTiming, MotionFixedRotateReportsAngle) {
+    svg::SvgSmilTimeline timeline;
+    ASSERT_TRUE(timeline.Parse(
+        "<svg><rect id='box'/><animateMotion href='#box' dur='1s' rotate='45' "
+        "path='M0 0 L100 0'/></svg>"));
+
+    double x = -1.0;
+    double y = -1.0;
+    double angle = -1.0;
+    EXPECT_TRUE(timeline.EvaluateMotion("box", 0.5, &x, &y, &angle));
+    EXPECT_NEAR(50.0, x, 0.001);
+    EXPECT_NEAR(0.0, y, 0.001);
+    EXPECT_NEAR(45.0, angle, 0.001);
 }
 
 TEST(SvgSmilTiming, OffsetBeginDelaysAnimation) {

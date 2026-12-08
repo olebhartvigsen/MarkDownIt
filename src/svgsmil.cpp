@@ -138,6 +138,23 @@ std::vector<std::string> ParseStringList(const char* text) {
     return values;
 }
 
+std::vector<std::vector<double>> ParseMotionValues(const char* text) {
+    std::vector<std::vector<double>> values;
+    if (!text) return values;
+    std::string source(text);
+    if (source.empty()) return values;
+    std::size_t start = 0;
+    while (start <= source.size()) {
+        std::size_t end = source.find(';', start);
+        if (end == std::string::npos) end = source.size();
+        std::string item = source.substr(start, end-start);
+        values.push_back(ParseNumberTokens(item.c_str()));
+        if (end == source.size()) break;
+        start = end+1;
+    }
+    return values;
+}
+
 SvgAnimatedColor ParseColorValue(const char* text) {
     SvgAnimatedColor result;
     if (!text) return result;
@@ -580,6 +597,14 @@ bool SvgSmilTimeline::Parse(const std::string& xml) {
             rule.targetId = targetId;
             rule.eventId = node.attribute("id").value();
             rule.path = node.attribute("path").value();
+            rule.keyTimes = ParseDoubleList(node.attribute("keyTimes").value());
+            rule.keyPoints = ParseDoubleList(node.attribute("keyPoints").value());
+            rule.rotate = node.attribute("rotate").value();
+            rule.fromValues = ParseNumberTokens(node.attribute("from").value());
+            rule.toValues = ParseNumberTokens(node.attribute("to").value());
+            rule.byValues = ParseNumberTokens(node.attribute("by").value());
+            rule.hasBy = node.attribute("by") != pugi::xml_attribute();
+            rule.valueLists = ParseMotionValues(node.attribute("values").value());
             if (rule.path.empty()) {
                 const pugi::xml_node mpath = node.child("mpath");
                 pugi::xml_attribute href = mpath.attribute("href");
@@ -631,7 +656,8 @@ bool SvgSmilTimeline::Parse(const std::string& xml) {
                 if (end == begin.size()) break;
                 start = end+1;
             }
-            if (!rule.path.empty()) {
+            if (!rule.path.empty() || !rule.fromValues.empty() || !rule.toValues.empty() ||
+                !rule.byValues.empty() || !rule.valueLists.empty()) {
                 if (rule.targetId.empty()) {
                     rule.targetIndex = motionIndex;
                     ++motionIndex;
@@ -965,6 +991,108 @@ bool SvgSmilTimeline::EvaluateLength(const std::string& targetId,
     return false;
 }
 
+double MotionKeyPointProgress(const SvgMotionRule& rule, double progress) {
+    if (rule.keyPoints.empty()) return progress;
+    std::vector<double> keyTimes = rule.keyTimes;
+    if (keyTimes.empty() || keyTimes.size() != rule.keyPoints.size()) {
+        keyTimes.resize(rule.keyPoints.size());
+        for (std::size_t i = 0; i < keyTimes.size(); ++i) {
+            keyTimes[i] = keyTimes.size() > 1
+                ? static_cast<double>(i)/static_cast<double>(keyTimes.size()-1)
+                : 0.0;
+        }
+    }
+    if (keyTimes.size() != rule.keyPoints.size() || keyTimes.size() < 2) {
+        return progress;
+    }
+    for (std::size_t i = 0; i+1 < keyTimes.size(); ++i) {
+        if (progress <= keyTimes[i+1] || i+2 == keyTimes.size()) {
+            const double span = keyTimes[i+1]-keyTimes[i];
+            const double local = span > 0.0
+                ? std::clamp((progress-keyTimes[i])/span, 0.0, 1.0)
+                : 0.0;
+            return rule.keyPoints[i] +
+                (rule.keyPoints[i+1]-rule.keyPoints[i])*local;
+        }
+    }
+    return rule.keyPoints.back();
+}
+
+bool EvaluateMotionRulePoint(const SvgMotionRule& rule, double begin,
+                             double seconds, double* x, double* y) {
+    const double elapsed = seconds-begin;
+    double activeEnd = rule.durationSeconds;
+    if (rule.repeatIndefinite) activeEnd = std::numeric_limits<double>::infinity();
+    else if (rule.repeatCount > 0.0) activeEnd = rule.durationSeconds*rule.repeatCount;
+    if (rule.repeatDur > 0.0) activeEnd = rule.repeatCount > 0.0
+        ? std::min(activeEnd, rule.repeatDur) : rule.repeatDur;
+    if (rule.endSeconds > begin) activeEnd = std::min(activeEnd, rule.endSeconds-begin);
+
+    double progress = elapsed/rule.durationSeconds;
+    if (elapsed >= activeEnd) {
+        if (rule.fill != "freeze") return false;
+        progress = std::fmod(activeEnd, rule.durationSeconds);
+        progress = progress <= 0.0 ? 1.0 : progress/rule.durationSeconds;
+    } else {
+        const bool repeats = rule.repeatIndefinite || rule.repeatCount > 0.0 || rule.repeatDur > 0.0;
+        progress = repeats && elapsed >= rule.durationSeconds
+            ? std::fmod(elapsed, rule.durationSeconds)/rule.durationSeconds
+            : std::clamp(progress, 0.0, 1.0);
+    }
+
+    progress = MotionKeyPointProgress(rule, progress);
+    if (!rule.path.empty()) return PointOnMotionPath(rule.path, progress, x, y);
+
+    if (!rule.valueLists.empty()) {
+        if (rule.valueLists.size() == 1) {
+            *x = rule.valueLists[0].empty() ? 0.0 : rule.valueLists[0][0];
+            *y = rule.valueLists[0].size() < 2 ? 0.0 : rule.valueLists[0][1];
+            return true;
+        }
+        std::vector<double> times = rule.keyTimes;
+        if (times.empty()) {
+            times.resize(rule.valueLists.size());
+            for (std::size_t i = 0; i < times.size(); ++i)
+                times[i] = static_cast<double>(i)/static_cast<double>(times.size()-1);
+        }
+        for (std::size_t i = 0; i+1 < times.size(); ++i) {
+            if (progress <= times[i+1] || i+2 == times.size()) {
+                const double span = times[i+1]-times[i];
+                const double local = span > 0.0
+                    ? std::clamp((progress-times[i])/span, 0.0, 1.0) : 0.0;
+                const auto& a = rule.valueLists[i];
+                const auto& b = rule.valueLists[i+1];
+                const double ax = a.empty() ? 0.0 : a[0];
+                const double bx = b.empty() ? 0.0 : b[0];
+                const double ay = a.size() < 2 ? 0.0 : a[1];
+                const double by = b.size() < 2 ? 0.0 : b[1];
+                *x = ax+(bx-ax)*local;
+                *y = ay+(by-ay)*local;
+                return true;
+            }
+        }
+        const auto& last = rule.valueLists.back();
+        *x = last.empty() ? 0.0 : last[0];
+        *y = last.size() < 2 ? 0.0 : last[1];
+        return true;
+    }
+
+    std::vector<double> from = rule.fromValues;
+    std::vector<double> to = rule.toValues;
+    if (rule.hasBy && to.empty()) {
+        to = from;
+        to.resize(std::max(to.size(), rule.byValues.size()), 0.0);
+        for (std::size_t i = 0; i < rule.byValues.size(); ++i)
+            to[i] = (i < from.size() ? from[i] : 0.0)+rule.byValues[i];
+    }
+    if (from.empty()) from = {0.0, 0.0};
+    if (to.empty()) to = from;
+    *x = from[0]+(to[0]-from[0])*progress;
+    *y = (from.size() > 1 ? from[1] : 0.0)+
+         ((to.size() > 1 ? to[1] : 0.0)-(from.size() > 1 ? from[1] : 0.0))*progress;
+    return true;
+}
+
 bool SvgSmilTimeline::EvaluateMotion(const std::string& targetId,
                                      double seconds,
                                      double* x,
@@ -999,29 +1127,54 @@ bool SvgSmilTimeline::EvaluateMotion(const std::string& targetId,
         }
         if (begin > seconds + 0.000001) return false;
             if (seconds + 0.000001 < begin) return false;
-            double elapsed = seconds-begin;
-            double activeEnd = rule.durationSeconds;
-            if (rule.repeatIndefinite) activeEnd = std::numeric_limits<double>::infinity();
-            else if (rule.repeatCount > 0.0) activeEnd = rule.durationSeconds*rule.repeatCount;
-            if (rule.repeatDur > 0.0) {
-                activeEnd = rule.repeatCount > 0.0
-                    ? std::min(activeEnd, rule.repeatDur)
-                    : rule.repeatDur;
+            return EvaluateMotionRulePoint(rule, begin, seconds, x, y);
+        }
+    }
+    return false;
+}
+
+bool SvgSmilTimeline::EvaluateMotion(const std::string& targetId,
+                                     double seconds,
+                                     double* x,
+                                     double* y,
+                                     double* angle) const {
+    if (!angle || !EvaluateMotion(targetId, seconds, x, y)) return false;
+    for (const SvgMotionRule& rule : motionRules_) {
+        if (!rule.targetId.empty() && rule.targetId == targetId) {
+            if (rule.rotate.empty()) {
+                *angle = 0.0;
+                return true;
             }
-            if (rule.endSeconds > begin) activeEnd = std::min(activeEnd, rule.endSeconds-begin);
-            if (elapsed >= activeEnd) {
-                if (rule.fill == "freeze") {
-                    const double cycle = std::fmod(activeEnd, rule.durationSeconds);
-                    const double progress = cycle <= 0.0 ? 1.0 : cycle/rule.durationSeconds;
-                    return PointOnMotionPath(rule.path,progress,x,y);
+            if (rule.rotate == "auto-reverse") {
+                double beforeX = 0.0;
+                double beforeY = 0.0;
+                double afterX = 0.0;
+                double afterY = 0.0;
+                if (EvaluateMotion(targetId, std::max(0.0, seconds-0.001), &beforeX, &beforeY) &&
+                    EvaluateMotion(targetId, seconds+0.001, &afterX, &afterY)) {
+                    *angle = std::atan2(afterY-beforeY, afterX-beforeX)*180.0/3.14159265358979323846+180.0;
+                } else {
+                    *angle = 180.0;
                 }
-                return false;
+                return true;
             }
-            const double repeats = rule.repeatIndefinite || rule.repeatCount > 0.0 || rule.repeatDur > 0.0;
-            const double progress = repeats && elapsed >= rule.durationSeconds
-                ? std::fmod(elapsed, rule.durationSeconds)/rule.durationSeconds
-                : elapsed/rule.durationSeconds;
-            return PointOnMotionPath(rule.path,progress,x,y);
+            if (rule.rotate == "auto") {
+                double beforeX = 0.0;
+                double beforeY = 0.0;
+                double afterX = 0.0;
+                double afterY = 0.0;
+                if (EvaluateMotion(targetId, std::max(0.0, seconds-0.001), &beforeX, &beforeY) &&
+                    EvaluateMotion(targetId, seconds+0.001, &afterX, &afterY)) {
+                    *angle = std::atan2(afterY-beforeY, afterX-beforeX)*180.0/3.14159265358979323846;
+                } else {
+                    *angle = 0.0;
+                }
+                return true;
+            }
+            char* end = nullptr;
+            const double fixed = std::strtod(rule.rotate.c_str(), &end);
+            *angle = end == rule.rotate.c_str() ? 0.0 : fixed;
+            return true;
         }
     }
     return false;
@@ -1062,31 +1215,30 @@ bool SvgSmilTimeline::EvaluateMotion(std::size_t targetIndex,
         }
 
         if (seconds + 0.000001 < begin) return false;
-        double elapsed = seconds-begin;
-        double activeEnd = rule.durationSeconds;
-        if (rule.repeatIndefinite) activeEnd = std::numeric_limits<double>::infinity();
-        else if (rule.repeatCount > 0.0) activeEnd = rule.durationSeconds*rule.repeatCount;
-        if (rule.repeatDur > 0.0) {
-            activeEnd = rule.repeatCount > 0.0
-                ? std::min(activeEnd, rule.repeatDur)
-                : rule.repeatDur;
-        }
-        if (elapsed >= activeEnd) {
-            if (rule.fill == "freeze") {
-                const double cycle = std::fmod(activeEnd, rule.durationSeconds);
-                const double progress = cycle <= 0.0 ? 1.0 : cycle/rule.durationSeconds;
-                return PointOnMotionPath(rule.path,progress,x,y);
-            }
-            return false;
-        }
-        const bool repeats = rule.repeatIndefinite || rule.repeatCount > 0.0 || rule.repeatDur > 0.0;
-        const double progress = repeats && elapsed >= rule.durationSeconds
-            ? std::fmod(elapsed, rule.durationSeconds)/rule.durationSeconds
-            : elapsed/rule.durationSeconds;
-        return PointOnMotionPath(rule.path,progress,x,y);
+        return EvaluateMotionRulePoint(rule, begin, seconds, x, y);
     }
     return false;
 }
+bool SvgSmilTimeline::EvaluateMotion(std::size_t targetIndex,
+                                     double seconds,
+                                     double* x,
+                                     double* y,
+                                     double* angle) const {
+    if (!angle || !EvaluateMotion(targetIndex, seconds, x, y)) return false;
+    for (const SvgMotionRule& rule : motionRules_) {
+        if (rule.targetIndex == targetIndex) {
+            if (rule.rotate.empty()) *angle = 0.0;
+            else {
+                char* end = nullptr;
+                const double fixed = std::strtod(rule.rotate.c_str(), &end);
+                *angle = end == rule.rotate.c_str() ? 0.0 : fixed;
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
 bool SvgSmilTimeline::HasMotion(std::size_t targetIndex) const {
     for (const SvgMotionRule& rule : motionRules_) {
         if (rule.targetIndex == targetIndex) return true;

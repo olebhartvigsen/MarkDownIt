@@ -1698,10 +1698,11 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
         if (smilHidden) continue;
         double mx = 0.0;
         double my = 0.0;
+        double motionAngle = 0.0;
         bool motionFound = false;
         for (const std::string& animationId : animationIds) {
             if (!animationId.empty() &&
-                smilTimeline_.EvaluateMotion(animationId, animationTime_, &mx, &my)) {
+                smilTimeline_.EvaluateMotion(animationId, animationTime_, &mx, &my, &motionAngle)) {
                 motionFound = true;
                 break;
             }
@@ -1709,12 +1710,22 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
         if (shape.kind == Kind::Ellipse && shape.id.empty()) {
             const std::size_t motionIndex = motionEllipseIndex++;
             if (!motionFound) {
-                motionFound = smilTimeline_.EvaluateMotion(motionIndex, animationTime_, &mx, &my);
+                motionFound = smilTimeline_.EvaluateMotion(motionIndex, animationTime_, &mx, &my, &motionAngle);
             }
         }
         if (motionFound) {
-            shape.placement.e += static_cast<float>(mx);
-            shape.placement.f += static_cast<float>(my);
+            const Placement translate{1.0f, 0.0f, 0.0f, 1.0f,
+                                      static_cast<float>(mx), static_cast<float>(my)};
+            if (std::abs(motionAngle) > 0.0001) {
+                const double radians = motionAngle * 3.14159265358979323846 / 180.0;
+                const float cosine = static_cast<float>(std::cos(radians));
+                const float sine = static_cast<float>(std::sin(radians));
+                const Placement rotate{cosine, sine, -sine, cosine, 0.0f, 0.0f};
+                shape.placement = Multiply(translate,
+                                          Multiply(rotate, shape.placement));
+            } else {
+                shape.placement = Multiply(translate, shape.placement);
+            }
         }
         if (std::find(hiddenIds_.begin(), hiddenIds_.end(), shape.id) !=
             hiddenIds_.end()) {
