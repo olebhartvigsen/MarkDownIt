@@ -12,7 +12,7 @@ The macOS and Windows renderers both use the shared `platform::SvgDoc` scene. Th
 | `animateColor` | Hex colors and basic named colors for fill and stroke interpolation |
 | `set` | Timed and click-triggered changes to string or discrete presentation values, including `visibility` and `display` |
 | `animateTransform` | `translate`, `scale`, `rotate`, `skewX`, `skewY`, matrix interpolation, `by`, repetition, additive composition, and freeze filling |
-| `animateMotion` | Absolute paths, cubic paths, relative line commands, repeated motion, event-linked end offsets, explicit targets, implicit parent targets, `mpath` references, `keyTimes`/`keyPoints` pacing, fixed/automatic rotation, and path-less `from`/`to`/`by`/`values` positioning |
+| `animateMotion` | Absolute paths, cubic paths, relative line commands, repeated motion, event-linked end offsets, explicit targets, implicit parent targets, `mpath` references, `keyTimes`/`keyPoints`, fixed/automatic rotation, `origin="default"`, and path-less `from`/`to`/`by`/`values` |
 
 The scene samples animated geometry for rectangles, circles, ellipses, lines, and text. It also samples stroke width, font size, opacity, fill, stroke, visibility, display, and inherited group transforms.
 
@@ -38,10 +38,9 @@ CSS animations and transitions are separate from SMIL and are not covered by thi
 
 The remaining work is in the interval and motion model, not in platform drawing:
 
-- Generic `begin` and `end` syncbase graphs outside motion
-- `min`, `max`, and `restart` timing controls
-- `origin` for motion
-- SVG path commands other than line, horizontal, vertical, cubic, close, and move
+- Complex syncbase graphs and offset expressions outside the numeric `.begin`/`.end` subset
+- `origin` values other than `default`
+- Timing `restart="whenNotActive"` and `restart="always"` are not distinguished yet
 - Color interpolation for the complete CSS paint grammar
 - Validation and diagnostics for malformed key-time and spline lists
 - Rotated or skewed text requires a text-transform seam that the current renderer does not expose

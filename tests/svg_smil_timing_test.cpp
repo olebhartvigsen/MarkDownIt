@@ -326,6 +326,52 @@ TEST(SvgSmilTiming, MotionFixedRotateReportsAngle) {
     EXPECT_NEAR(45.0, angle, 0.001);
 }
 
+TEST(SvgSmilTiming, SyncbaseBeginStartsAfterReferenceEnd) {
+    svg::SvgSmilTimeline timeline;
+    ASSERT_TRUE(timeline.Parse(
+        "<svg><rect id='a'/><animate id='aend' href='#a' attributeName='x' "
+        "from='0' to='100' dur='1s'/><rect id='b'/><animate href='#b' "
+        "attributeName='x' from='10' to='110' begin='aend.end' dur='1s'/></svg>"));
+
+    double value = -1.0;
+    EXPECT_FALSE(timeline.EvaluateLength("b", "x", 0.5, 0.0, &value));
+    EXPECT_TRUE(timeline.EvaluateLength("b", "x", 1.5, 0.0, &value));
+    EXPECT_NEAR(60.0, value, 0.001);
+}
+
+TEST(SvgSmilTiming, MinExtendsActiveDuration) {
+    svg::SvgSmilTimeline timeline;
+    ASSERT_TRUE(timeline.Parse(
+        "<svg><rect id='r'><animate href='#r' attributeName='x' "
+        "from='0' to='100' dur='1s' min='2s'/></rect></svg>"));
+
+    double value = -1.0;
+    EXPECT_TRUE(timeline.EvaluateLength("r", "x", 1.5, 0.0, &value));
+    EXPECT_NEAR(100.0, value, 0.001);
+}
+
+TEST(SvgSmilTiming, MaxCapsActiveDuration) {
+    svg::SvgSmilTimeline timeline;
+    ASSERT_TRUE(timeline.Parse(
+        "<svg><rect id='r'><animate href='#r' attributeName='x' "
+        "from='0' to='100' dur='5s' max='2s' fill='freeze'/></rect></svg>"));
+
+    double value = -1.0;
+    EXPECT_TRUE(timeline.EvaluateLength("r", "x", 3.0, 0.0, &value));
+    EXPECT_NEAR(40.0, value, 0.001);
+}
+
+TEST(SvgSmilTiming, RestartNeverIgnoresLaterBegin) {
+    svg::SvgSmilTimeline timeline;
+    ASSERT_TRUE(timeline.Parse(
+        "<svg><rect id='r'><animate href='#r' attributeName='x' "
+        "from='0' to='100' begin='0s;1s' dur='2s' restart='never'/></rect></svg>"));
+
+    double value = -1.0;
+    EXPECT_TRUE(timeline.EvaluateLength("r", "x", 1.5, 0.0, &value));
+    EXPECT_NEAR(75.0, value, 0.001);
+}
+
 TEST(SvgSmilTiming, OffsetBeginDelaysAnimation) {
     svg::SvgSmilTimeline timeline;
     ASSERT_TRUE(timeline.Parse(

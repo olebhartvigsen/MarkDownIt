@@ -50,9 +50,15 @@ struct SvgAnimateRule {
     bool hasBy = false;
     double durationSeconds = 1.0;
     double beginSeconds = 0.0;
+    std::string eventId;
+    std::vector<std::pair<std::string,double>> beginRefs;
+    std::vector<double> fixedBegins;
+    double minSeconds = 0.0;
+    double maxSeconds = 0.0;
     double repeatCount = 1.0;
     double repeatDur = 0.0;
     bool repeatIndefinite = false;
+    std::string restart = "always";
     std::string fill;
     std::string calcMode;
     std::vector<double> keyTimes;
@@ -104,6 +110,7 @@ struct SvgMotionRule {
     std::vector<double> keyTimes;
     std::vector<double> keyPoints;
     std::string rotate;
+    std::string origin;
     std::vector<double> fromValues;
     std::vector<double> toValues;
     std::vector<double> byValues;

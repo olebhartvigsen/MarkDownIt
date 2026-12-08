@@ -59,6 +59,46 @@ double ParseClockSeconds(std::string text) {
     return sign * count * factor;
 }
 
+std::vector<double> ParseFixedBegins(const char* text) {
+    std::vector<double> begins;
+    if (!text) return begins;
+    std::string value(text);
+    std::size_t start = 0;
+    while (start <= value.size()) {
+        std::size_t end = value.find(';', start);
+        if (end == std::string::npos) end = value.size();
+        begins.push_back(ParseClockSeconds(value.substr(start, end-start)));
+        if (end == value.size()) break;
+        start = end+1;
+    }
+    return begins;
+}
+
+std::vector<std::pair<std::string,double>> ParseSyncbaseRefs(const char* text) {
+    std::vector<std::pair<std::string,double>> refs;
+    if (!text) return refs;
+    std::string value(text);
+    std::size_t start = 0;
+    while (start <= value.size()) {
+        std::size_t end = value.find(';', start);
+        if (end == std::string::npos) end = value.size();
+        std::string item = value.substr(start, end-start);
+        while (!item.empty() && std::isspace(static_cast<unsigned char>(item.front()))) item.erase(item.begin());
+        while (!item.empty() && std::isspace(static_cast<unsigned char>(item.back()))) item.pop_back();
+        const std::size_t dot = item.rfind('.');
+        if (dot != std::string::npos) {
+            std::string id = item.substr(0,dot);
+            std::string type = item.substr(dot+1);
+            if (type == "begin" || type == "end") {
+                refs.push_back({id, type == "end" ? 1.0 : 0.0});
+            }
+        }
+        if (end == value.size()) break;
+        start = end+1;
+    }
+    return refs;
+}
+
 std::vector<double> ParseNumberTokens(const char* text) {
     std::vector<double> values;
     if (!text) return values;
@@ -206,6 +246,8 @@ double AnimationEnd(const SvgAnimateRule& rule) {
     if (rule.repeatIndefinite) end = std::numeric_limits<double>::infinity();
     if (rule.repeatDur > 0.0) end = std::min(end, rule.repeatDur);
     if (!rule.endText.empty()) end = std::min(end, ParseClockSeconds(rule.endText)-rule.beginSeconds);
+    if (rule.minSeconds > 0.0) end = std::max(end, rule.minSeconds);
+    if (rule.maxSeconds > 0.0) end = std::min(end, rule.maxSeconds);
     return end;
 }
 
@@ -527,7 +569,13 @@ bool SvgSmilTimeline::Parse(const std::string& xml) {
                 rule.from = std::strtod(from.value(), nullptr);
                 rule.to = std::strtod(to.value(), nullptr);
                 rule.by = std::strtod(by.value(), nullptr);
+                rule.eventId = node.attribute("id").value();
                 rule.beginSeconds = ParseClockSeconds(node.attribute("begin").value());
+                rule.beginRefs = ParseSyncbaseRefs(node.attribute("begin").value());
+                rule.fixedBegins = ParseFixedBegins(node.attribute("begin").value());
+                rule.minSeconds = ParseClockSeconds(node.attribute("min").value());
+                rule.maxSeconds = ParseClockSeconds(node.attribute("max").value());
+                rule.restart = node.attribute("restart").value();
                 rule.repeatCount = std::strtod(node.attribute("repeatCount").value(), nullptr);
                 rule.repeatIndefinite = std::string(node.attribute("repeatCount").value()) == "indefinite";
                 rule.repeatDur = ParseClockSeconds(node.attribute("repeatDur").value());
@@ -600,6 +648,7 @@ bool SvgSmilTimeline::Parse(const std::string& xml) {
             rule.keyTimes = ParseDoubleList(node.attribute("keyTimes").value());
             rule.keyPoints = ParseDoubleList(node.attribute("keyPoints").value());
             rule.rotate = node.attribute("rotate").value();
+            rule.origin = node.attribute("origin").value();
             rule.fromValues = ParseNumberTokens(node.attribute("from").value());
             rule.toValues = ParseNumberTokens(node.attribute("to").value());
             rule.byValues = ParseNumberTokens(node.attribute("by").value());
@@ -923,8 +972,23 @@ bool SvgSmilTimeline::EvaluateLength(const std::string& targetId,
             startValue = rule.keyValues.front();
             endValue = rule.keyValues.back();
         }
-        if (seconds + 0.000001 < rule.beginSeconds) continue;
-        double elapsed = seconds - rule.beginSeconds;
+        double beginSeconds = rule.beginSeconds;
+        if (!rule.beginRefs.empty()) {
+            beginSeconds = rule.beginSeconds;
+            for (const auto& ref : rule.beginRefs) {
+                for (const SvgAnimateRule& source : animateRules_) {
+                    if (source.eventId == ref.first) {
+                        const double sourceEnd = source.beginSeconds+AnimationEnd(source);
+                        beginSeconds = ref.second > 0.5 ? sourceEnd : source.beginSeconds;
+                    }
+                }
+            }
+        }
+        if (rule.restart == "never" && !rule.fixedBegins.empty()) {
+            beginSeconds = rule.fixedBegins.front();
+        }
+        if (seconds + 0.000001 < beginSeconds) continue;
+        double elapsed = seconds - beginSeconds;
         double activeEnd = rule.durationSeconds;
         if (rule.repeatIndefinite) activeEnd = std::numeric_limits<double>::infinity();
         else if (rule.repeatCount > 0.0) activeEnd = rule.durationSeconds * rule.repeatCount;
@@ -933,6 +997,8 @@ bool SvgSmilTimeline::EvaluateLength(const std::string& targetId,
                 ? std::min(activeEnd, rule.repeatDur)
                 : rule.repeatDur;
         }
+        if (rule.minSeconds > 0.0) activeEnd = std::max(activeEnd, rule.minSeconds);
+        if (rule.maxSeconds > 0.0) activeEnd = std::min(activeEnd, rule.maxSeconds);
         if (elapsed >= activeEnd) {
             if (rule.fill != "freeze") return false;
             elapsed = activeEnd;
