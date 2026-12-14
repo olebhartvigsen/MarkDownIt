@@ -1372,6 +1372,9 @@ public:
     struct Text {
         std::string text;
         platform::Color colour;
+        platform::FontSpec font;
+        float x = 0.0f;
+        float baseline = 0.0f;
     };
     std::vector<platform::Color> fills;
     std::vector<platform::Color> strokes;
@@ -1395,9 +1398,9 @@ public:
                     float) override {
         strokes.push_back(c);
     }
-    void DrawText(const std::string& text, const platform::FontSpec&, float,
-                  float, const platform::Color& c) override {
-        texts.push_back(Text{text, c});
+    void DrawText(const std::string& text, const platform::FontSpec& font, float x,
+                  float baseline, const platform::Color& c) override {
+        texts.push_back(Text{text, c, font, x, baseline});
     }
     void DrawBitmap(platform::BitmapHandle, const platform::Rect&) override {}
     void FillEllipse(const platform::Rect&, const platform::Color& c) override {
@@ -1622,4 +1625,60 @@ TEST(SvgNightMode, DocumentIsUnchangedByADarkDraw) {
     light.Draw(&onPaper, &engine, 0.0f, 0.0f, 200.0f, 200.0f);
     ASSERT_TRUE(onPaper.texts.size() == 1u);
     EXPECT_TRUE(SvgIsColour(onPaper.texts.front().colour, 0.0f, 0.0f, 0.0f));
+}
+
+TEST(SvgScene, DrawsASequenceNumberMarkerOnAZeroLengthLine) {
+    platform::SvgDoc doc;
+    ASSERT_TRUE(doc.Load(
+        "<svg id='my-svg' width='100' height='100'>"
+        "<defs><marker id='my-svg-sequencenumber' refX='15' refY='15' "
+        "markerWidth='60' markerHeight='40' orient='auto'>"
+        "<circle cx='15' cy='15' r='6'/></marker></defs>"
+        "<line x1='30' y1='40' x2='30' y2='40' stroke-width='0' "
+        "marker-start='url(#my-svg-sequencenumber)'/>"
+        "</svg>"));
+
+    size_t ellipses = 0;
+    for (const platform::SvgDoc::Shape& shape : doc.shapes()) {
+        if (shape.kind == platform::SvgDoc::Kind::Ellipse) ++ellipses;
+    }
+    EXPECT_EQ(ellipses, 1u);
+}
+
+TEST(SvgScene, MermaidDescendantCssStylesSequenceNumbers) {
+    platform::SvgDoc doc;
+    ASSERT_TRUE(doc.Load(
+        "<svg id='my-svg' width='100' height='100'>"
+        "<style>#my-svg .sequenceNumber{fill:white;}"
+        "#my-svg text{font-size:20px!important;font-weight:700!important;}"
+        "</style><text x='50' y='40' class='sequenceNumber'>12</text></svg>"));
+
+    ASSERT_EQ(doc.shapes().size(), 1u);
+    const platform::SvgDoc::Shape& text = doc.shapes().front();
+    EXPECT_NEAR(text.style.fontSize, 20.0f, 0.01f);
+    EXPECT_TRUE(text.style.bold);
+    EXPECT_TRUE(SvgIsColour(text.style.fill, 1.0f, 1.0f, 1.0f));
+}
+
+TEST(SvgScene, AppliesDyAndCentralBaselineToMermaidLabels) {
+    platform::SvgDoc doc;
+    ASSERT_TRUE(doc.Load(
+        "<svg width='200' height='100'>"
+        "<text x='50' y='50' dominant-baseline='central' "
+        "alignment-baseline='central' style='font-size:20px'>"
+        "<tspan x='50' dy='-8'>first</tspan></text>"
+        "<text x='100' y='30' dominant-baseline='middle' "
+        "alignment-baseline='middle' dy='1em' style='font-size:20px'>arrow</text>"
+        "</svg>"));
+
+    ASSERT_EQ(doc.shapes().size(), 2u);
+    EXPECT_NEAR(doc.shapes()[0].points[0].y, 42.0f, 0.01f);
+    EXPECT_NEAR(doc.shapes()[1].points[0].y, 50.0f, 0.01f);
+
+    SvgNightRecorder recorder;
+    SvgNightMetrics engine;
+    doc.Draw(&recorder, &engine, 0.0f, 0.0f, 200.0f, 100.0f);
+    ASSERT_EQ(recorder.texts.size(), 2u);
+    EXPECT_NEAR(recorder.texts[0].baseline, 48.0f, 0.01f);
+    EXPECT_NEAR(recorder.texts[1].baseline, 56.0f, 0.01f);
 }

@@ -1965,7 +1965,13 @@ void EmitMarker(std::string& out, const std::vector<MarkerDef>& defs,
         if (d.id == id) { m = &d; break; }
     }
     if (!m || m->content.empty()) return;
-    if (dx == 0.0f && dy == 0.0f) return;
+    if (dx == 0.0f && dy == 0.0f) {
+        // Mermaid places its sequence-number marker on a zero-length line.
+        // There is no tangent, but the marker still exists; use the SVG
+        // default horizontal direction so its circle is emitted.
+        dx = 1.0f;
+        dy = 0.0f;
+    }
 
     // orient: "auto" follows the path, "auto-start-reverse" turns a start
     // marker around, a bare number is a fixed angle, and the default is 0.
@@ -2113,7 +2119,7 @@ std::string ExpandMarkers(const std::string& xml) {
                        g.edx, g.edy, false, elemTf, strokeW, contextStroke);
         }
         if (!ms.empty()) {
-            EmitMarker(out, defs, MarkerRefId(ms), g.hasStartDir, g.sx, g.sy,
+            EmitMarker(out, defs, MarkerRefId(ms), g.hasStart, g.sx, g.sy,
                        g.sdx, g.sdy, true, elemTf, strokeW, contextStroke);
         }
     }

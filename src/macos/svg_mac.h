@@ -49,6 +49,9 @@ public:
         // diagram is centred on its box, so ignoring this shifted every
         // label right by half its width.
         std::string anchor;
+        // dominant-baseline="central"/"middle" makes y the vertical center;
+        // the draw path converts that authored center to a font baseline.
+        bool central = false;
         // stroke-dasharray, in user units. A diagram marks a planned or
         // missing link with a dashed line, and drawing it solid loses that
         // meaning.

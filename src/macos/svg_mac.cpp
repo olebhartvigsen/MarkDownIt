@@ -41,30 +41,6 @@ std::string FirstFamily(const std::string& list) {
     if (out == "monospace") return "Menlo";
     return out;
 }
-
-// True when a style attribute asks for an italic face. The attribute form is
-// the common one, but exporters also write style="font-style:italic".
-bool StyleSaysItalic(const char* style) {
-    if (!style) return false;
-    const std::string text(style);
-    const size_t p = text.find("font-style");
-    if (p == std::string::npos) return false;
-    const size_t colon = text.find(':', p);
-    if (colon == std::string::npos) return false;
-    const size_t end = text.find(';', colon);
-    std::string value = text.substr(colon + 1,
-                                    end == std::string::npos
-                                        ? std::string::npos
-                                        : end - colon - 1);
-    while (!value.empty() && (value.front() == ' ' || value.front() == '\t')) {
-        value.erase(value.begin());
-    }
-    while (!value.empty() && (value.back() == ' ' || value.back() == '\t')) {
-        value.pop_back();
-    }
-    return value == "italic" || value == "oblique";
-}
-
 // Reads a number out of an attribute, and says whether it was there.
 bool ReadNumber(const pugi::xml_attribute& attribute, float* out) {
     if (!attribute) return false;
@@ -73,6 +49,15 @@ bool ReadNumber(const pugi::xml_attribute& attribute, float* out) {
     char* end = nullptr;
     const double value = std::strtod(text, &end);
     if (end == text) return false;
+    *out = static_cast<float>(value);
+    return true;
+}
+
+bool ReadNumber(const std::string& text, float* out) {
+    if (text.empty()) return false;
+    char* end = nullptr;
+    const double value = std::strtod(text.c_str(), &end);
+    if (end == text.c_str()) return false;
     *out = static_cast<float>(value);
     return true;
 }
@@ -344,7 +329,16 @@ std::string CssValue(const std::string& style, const std::string& property) {
             const size_t first = value.find_first_not_of(" \t\r\n");
             const size_t last = value.find_last_not_of(" \t\r\n");
             if (first == std::string::npos) return std::string();
-            return value.substr(first, last - first + 1);
+            std::string result = value.substr(first, last - first + 1);
+            const size_t important = result.find("!important");
+            if (important != std::string::npos) {
+                result.resize(important);
+                while (!result.empty() &&
+                       std::isspace(static_cast<unsigned char>(result.back()))) {
+                    result.pop_back();
+                }
+            }
+            return result;
         }
         at = style.find(key, at + 1);
     }
@@ -419,7 +413,7 @@ void AddCssRules(const std::string& css, CssSheet* sheet) {
                 start, comma == std::string::npos ? std::string::npos
                                                   : comma - start));
             if (!one.empty() &&
-                one.find_first_of(" >+~[]:#\t") == std::string::npos) {
+                one.find_first_of("+~[]:") == std::string::npos) {
                 sheet->rules.push_back(CssRule{one, body});
             }
             if (comma == std::string::npos) break;
@@ -466,27 +460,122 @@ bool ClassListHas(const std::string& classes, const std::string& wanted) {
     return false;
 }
 
-// Whether a simple selector names this element. `tag.class` needs both.
-bool SelectorMatches(const std::string& selector, const std::string& tag,
-                     const std::string& classes) {
+// Whether one compound selector names this element. Mermaid scopes almost
+// every rule under the root id, so #root .class is part of the useful subset.
+bool SimpleSelectorMatches(const std::string& selector,
+                          const pugi::xml_node& node) {
     if (selector == "*") return true;
-    const size_t dot = selector.find('.');
-    const std::string wanted_tag =
-        dot == std::string::npos ? selector : selector.substr(0, dot);
-    const std::string wanted_class =
-        dot == std::string::npos ? std::string() : selector.substr(dot + 1);
-    if (!wanted_tag.empty() && wanted_tag != tag) return false;
-    if (!wanted_class.empty() && !ClassListHas(classes, wanted_class)) {
-        return false;
+    if (selector.empty()) return false;
+
+    const std::string tag = node.name();
+    const std::string classes = node.attribute("class").value();
+    size_t at = 0;
+    bool matched = false;
+    while (at < selector.size()) {
+        const char prefix = selector[at];
+        if (prefix == '.' || prefix == '#') {
+            ++at;
+            const size_t begin = at;
+            while (at < selector.size() && selector[at] != '.' &&
+                   selector[at] != '#') {
+                ++at;
+            }
+            const std::string wanted = selector.substr(begin, at - begin);
+            if (wanted.empty()) return false;
+            if (prefix == '.' && !ClassListHas(classes, wanted)) return false;
+            if (prefix == '#' &&
+                std::string(node.attribute("id").value()) != wanted) {
+                return false;
+            }
+            matched = true;
+            continue;
+        }
+
+        const size_t begin = at;
+        while (at < selector.size() && selector[at] != '.' &&
+               selector[at] != '#') {
+            ++at;
+        }
+        const std::string wanted = selector.substr(begin, at - begin);
+        if (!wanted.empty() && wanted != "*" && wanted != tag) return false;
+        matched = matched || !wanted.empty();
     }
-    return !wanted_tag.empty() || !wanted_class.empty();
+    return matched;
 }
 
-// A class rule is worth more than an element rule, the way CSS counts it.
+bool SelectorMatches(const std::string& selector,
+                     const pugi::xml_node& node) {
+    std::vector<std::string> compounds;
+    std::vector<bool> child;
+    size_t at = 0;
+    bool nextIsChild = false;
+    while (at < selector.size()) {
+        while (at < selector.size() &&
+               std::isspace(static_cast<unsigned char>(selector[at]))) {
+            ++at;
+            if (!compounds.empty()) nextIsChild = false;
+        }
+        if (at < selector.size() && selector[at] == '>') {
+            nextIsChild = true;
+            ++at;
+            continue;
+        }
+        const size_t begin = at;
+        while (at < selector.size() && selector[at] != '>' &&
+               !std::isspace(static_cast<unsigned char>(selector[at]))) {
+            ++at;
+        }
+        if (begin == at) break;
+        compounds.push_back(selector.substr(begin, at - begin));
+        child.push_back(nextIsChild);
+        nextIsChild = false;
+    }
+    if (compounds.empty() ||
+        !SimpleSelectorMatches(compounds.back(), node)) {
+        return false;
+    }
+
+    pugi::xml_node ancestor = node.parent();
+    for (size_t i = compounds.size() - 1; i > 0; --i) {
+        const size_t wanted = i - 1;
+        if (child[i]) {
+            if (!ancestor || !SimpleSelectorMatches(compounds[wanted], ancestor)) {
+                return false;
+            }
+            ancestor = ancestor.parent();
+            continue;
+        }
+        while (ancestor && !SimpleSelectorMatches(compounds[wanted], ancestor)) {
+            ancestor = ancestor.parent();
+        }
+        if (!ancestor) return false;
+        ancestor = ancestor.parent();
+    }
+    return true;
+}
+
+// Id rules outweigh class rules, which outweigh element rules.
 int SelectorWeight(const std::string& selector) {
     int weight = 0;
-    if (selector.find('.') != std::string::npos) weight += 10;
-    if (selector != "*" && selector[0] != '.') weight += 1;
+    for (char c : selector) {
+        if (c == '#') weight += 100;
+        else if (c == '.') weight += 10;
+    }
+    size_t at = 0;
+    while (at < selector.size()) {
+        while (at < selector.size() &&
+               (std::isspace(static_cast<unsigned char>(selector[at])) ||
+                selector[at] == '>' || selector[at] == '.' || selector[at] == '#')) {
+            ++at;
+        }
+        if (at >= selector.size()) break;
+        ++weight;
+        while (at < selector.size() &&
+               !std::isspace(static_cast<unsigned char>(selector[at])) &&
+               selector[at] != '>' && selector[at] != '.' && selector[at] != '#') {
+            ++at;
+        }
+    }
     return weight;
 }
 
@@ -503,11 +592,9 @@ std::string PropertyValue(const pugi::xml_node& node, const CssSheet* sheet,
     const char* attribute = node.attribute(name).value();
     if (attribute && *attribute) value = attribute;
     if (sheet && !sheet->rules.empty()) {
-        const std::string tag = node.name();
-        const char* classes = node.attribute("class").value();
         int best = -1;
         for (const CssRule& rule : sheet->rules) {
-            if (!SelectorMatches(rule.selector, tag, classes ? classes : "")) {
+            if (!SelectorMatches(rule.selector, node)) {
                 continue;
             }
             const std::string candidate = CssValue(rule.body, name);
@@ -523,6 +610,14 @@ std::string PropertyValue(const pugi::xml_node& node, const CssSheet* sheet,
         CssValue(node.attribute("style").value(), name);
     if (!inline_value.empty()) value = inline_value;
     return value;
+}
+
+float ReadTextOffset(const pugi::xml_node& node, const SvgDoc::Style& style,
+                     const CssSheet* sheet, const char* name) {
+    const std::string value = PropertyValue(node, sheet, name);
+    if (value.empty()) return 0.0f;
+    const float amount = ReadLengthText(value);
+    return value.find("em") != std::string::npos ? amount * style.fontSize : amount;
 }
 
 std::string PropertyValue(const pugi::xml_node& node, const CssSheet* sheet,
@@ -741,32 +836,41 @@ SvgDoc::Style ReadStyle(const pugi::xml_node& node,
     }
 
     float width = 0.0f;
-    if (ReadNumber(node.attribute("stroke-width"), &width) && width > 0.0f) {
+    const std::string strokeWidth = PropertyValue(node, sheet, "stroke-width");
+    if (ReadNumber(strokeWidth, &width) && width > 0.0f) {
         style.strokeWidth = width;
     }
 
     float size = 0.0f;
-    if (ReadNumber(node.attribute("font-size"), &size) && size > 0.0f) {
+    const std::string fontSize = PropertyValue(node, sheet, "font-size");
+    if (ReadNumber(fontSize, &size) && size > 0.0f) {
         style.fontSize = size;
     }
 
-    const char* family = node.attribute("font-family").value();
-    if (family && *family) style.fontFamily = family;
+    const std::string family = PropertyValue(node, sheet, "font-family");
+    if (!family.empty()) style.fontFamily = family;
 
-    const char* weight = node.attribute("font-weight").value();
-    if (weight) {
-        const std::string text(weight);
-        style.bold = text == "bold" || text == "600" || text == "700" ||
-                     text == "800" || text == "900";
+    const std::string weight = PropertyValue(node, sheet, "font-weight");
+    if (!weight.empty()) {
+        style.bold = weight == "bold" || weight == "600" || weight == "700" ||
+                     weight == "800" || weight == "900";
     }
 
-    const char* anchor = node.attribute("text-anchor").value();
-    if (anchor && *anchor) style.anchor = anchor;
+    const std::string anchor = PropertyValue(node, sheet, "text-anchor");
+    if (!anchor.empty()) style.anchor = anchor;
 
-    const char* dash = node.attribute("stroke-dasharray").value();
-    if (dash && *dash) {
+    std::string baseline = PropertyValue(node, sheet, "dominant-baseline");
+    if (baseline.empty()) {
+        baseline = PropertyValue(node, sheet, "alignment-baseline");
+    }
+    if (!baseline.empty()) {
+        style.central = baseline == "central" || baseline == "middle";
+    }
+
+    const std::string dash = PropertyValue(node, sheet, "stroke-dasharray");
+    if (!dash.empty() && dash != "none") {
         style.dash.clear();
-        const char* p = dash;
+        const char* p = dash.c_str();
         while (*p) {
             char* end = nullptr;
             const double value = std::strtod(p, &end);
@@ -784,16 +888,13 @@ SvgDoc::Style ReadStyle(const pugi::xml_node& node,
         }
     }
 
-    const char* fontStyle = node.attribute("font-style").value();
-    if (fontStyle && *fontStyle) {
-        const std::string text(fontStyle);
-        style.italic = text == "italic" || text == "oblique";
-    } else if (StyleSaysItalic(node.attribute("style").value())) {
-        style.italic = true;
+    const std::string fontStyle = PropertyValue(node, sheet, "font-style");
+    if (!fontStyle.empty()) {
+        style.italic = fontStyle == "italic" || fontStyle == "oblique";
     }
 
     float opacity = 0.0f;
-    if (ReadNumber(node.attribute("opacity"), &opacity)) {
+    if (ReadNumber(PropertyValue(node, sheet, "opacity"), &opacity)) {
         style.opacity = opacity;
     }
     return style;
@@ -1250,7 +1351,8 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
         shape.points = ReadPath(node.attribute("d").value(), &shape.closed);
     } else if (name == "text") {
         const float x = ReadLength(node.attribute("x"), 0.0f);
-        const float y = ReadLength(node.attribute("y"), 0.0f);
+        float y = ReadLength(node.attribute("y"), 0.0f);
+        y += ReadTextOffset(node, childStyle, sheet, "dy");
         shape.kind = SvgDoc::Kind::Text;
         shape.points.push_back(Point{x, y});
         std::string content = node.child_value();
@@ -1262,19 +1364,26 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
         shape.text = content;
 
         // One line per positioned <tspan>: that is how a wrapped label is
-        // written, and the browser draws each one where its x and y say.
+        // written, and the browser draws each one where its x, y and dy say.
+        float currentX = x;
+        float currentY = y;
         for (pugi::xml_node child = node.first_child(); child;
              child = child.next_sibling()) {
             if (std::string(child.name()) != "tspan") continue;
+            SvgDoc::Style tspanStyle = ReadStyle(child, childStyle, sheet);
             const bool hasX = !child.attribute("x").empty();
             const bool hasY = !child.attribute("y").empty();
-            if (!hasX && !hasY) continue;
+            const bool hasDy = !PropertyValue(child, sheet, "dy").empty();
+            if (hasX) currentX = ReadLength(child.attribute("x"), x);
+            if (hasY) currentY = ReadLength(child.attribute("y"), y);
+            if (hasDy) currentY += ReadTextOffset(child, tspanStyle, sheet, "dy");
+            if (!hasX && !hasY && !hasDy) continue;
             SvgDoc::Shape line;
             line.kind = SvgDoc::Kind::Text;
-            line.points.push_back(Point{
-                hasX ? ReadLength(child.attribute("x"), x) : x,
-                hasY ? ReadLength(child.attribute("y"), y) : y});
+            line.points.push_back(Point{currentX, currentY});
             line.text = child.child_value();
+            line.style = tspanStyle;
+            line.elementName = "tspan";
             if (line.text.empty()) continue;
             tspanLines.push_back(line);
         }
@@ -1332,7 +1441,7 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
 
     if (!tspanLines.empty()) {
         for (SvgDoc::Shape& line : tspanLines) {
-            line.style = childStyle;
+            if (line.elementName != "tspan") line.style = childStyle;
             line.placement = childPlacement;
             line.parentPlacement = placement;
             line.elementName = name;
@@ -1928,9 +2037,11 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
                 // the width has to be measured with the same engine that
                 // draws it. A browser centres almost every diagram label.
                 float tx = anchor.x;
+                float baseline = anchor.y;
                 if (engine && !shape.text.empty() &&
-                    !shape.style.anchor.empty() &&
-                    shape.style.anchor != "start") {
+                    (shape.style.central ||
+                     (!shape.style.anchor.empty() &&
+                      shape.style.anchor != "start"))) {
                     GlyphRun run;
                     run.text = shape.text;
                     run.font = font;
@@ -1942,9 +2053,13 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
                         } else if (shape.style.anchor == "end") {
                             tx -= lines.front().width;
                         }
+                        if (shape.style.central) {
+                            baseline += lines.front().ascent -
+                                        lines.front().height * 0.5f;
+                        }
                     }
                 }
-                target->DrawText(shape.text, font, tx, anchor.y, color);
+                target->DrawText(shape.text, font, tx, baseline, color);
                 break;
             }
         }
