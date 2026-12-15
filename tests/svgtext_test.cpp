@@ -1627,6 +1627,48 @@ TEST(SvgNightMode, DocumentIsUnchangedByADarkDraw) {
     EXPECT_TRUE(SvgIsColour(onPaper.texts.front().colour, 0.0f, 0.0f, 0.0f));
 }
 
+TEST(SvgScene, KeepsMermaidArrowLabelCloseToItsLine) {
+    platform::SvgDoc doc;
+    ASSERT_TRUE(doc.Load(
+        "<svg width='200' height='100'>"
+        "<line class='messageLine0' x1='20' y1='80' x2='180' y2='80' "
+        "stroke='#333'/>"
+        "<text class='messageText' x='100' y='47' dy='1em' "
+        "text-anchor='middle' dominant-baseline='middle' "
+        "style='font-size:20px;font-weight:700'>OpretSag</text>"
+        "</svg>"));
+
+    SvgNightRecorder recorder;
+    SvgNightMetrics engine;
+    doc.Draw(&recorder, &engine, 0.0f, 0.0f, 200.0f, 100.0f);
+    ASSERT_EQ(recorder.texts.size(), 1u);
+    const float arrowGap = 80.0f - recorder.texts[0].baseline;
+    EXPECT_GE(arrowGap, 0.0f);
+    EXPECT_LE(arrowGap, recorder.texts[0].font.size * 0.4f);
+}
+
+TEST(SvgScene, KeepsMermaidActorLinesVisiblySeparated) {
+    platform::SvgDoc doc;
+    ASSERT_TRUE(doc.Load(
+        "<svg width='200' height='100'>"
+        "<text class='actor actor-box' x='100' y='50' "
+        "dominant-baseline='central' text-anchor='middle' "
+        "style='font-size:20px;font-weight:700'>"
+        "<tspan x='100' dy='-8'>MSK</tspan></text>"
+        "<text class='actor actor-box' x='100' y='50' "
+        "dominant-baseline='central' text-anchor='middle' "
+        "style='font-size:20px;font-weight:700'>"
+        "<tspan x='100' dy='8'>ESDHSagService.cfc</tspan></text>"
+        "</svg>"));
+
+    ASSERT_EQ(doc.shapes().size(), 2u);
+    ASSERT_TRUE(doc.shapes()[0].kind == platform::SvgDoc::Kind::Text);
+    ASSERT_TRUE(doc.shapes()[1].kind == platform::SvgDoc::Kind::Text);
+    const float baselineGap =
+        std::abs(doc.shapes()[1].points[0].y - doc.shapes()[0].points[0].y);
+    EXPECT_GE(baselineGap, doc.shapes()[0].style.fontSize);
+}
+
 TEST(SvgScene, DrawsASequenceNumberMarkerOnAZeroLengthLine) {
     platform::SvgDoc doc;
     ASSERT_TRUE(doc.Load(
@@ -1639,10 +1681,18 @@ TEST(SvgScene, DrawsASequenceNumberMarkerOnAZeroLengthLine) {
         "</svg>"));
 
     size_t ellipses = 0;
+    float radius = 0.0f;
     for (const platform::SvgDoc::Shape& shape : doc.shapes()) {
-        if (shape.kind == platform::SvgDoc::Kind::Ellipse) ++ellipses;
+        if (shape.kind == platform::SvgDoc::Kind::Ellipse) {
+            ++ellipses;
+            const float matrixScale = std::sqrt(
+                shape.placement.a * shape.placement.a +
+                shape.placement.b * shape.placement.b);
+            radius = std::max(radius, shape.radiusX * matrixScale);
+        }
     }
     EXPECT_EQ(ellipses, 1u);
+    EXPECT_GE(radius, 10.0f);
 }
 
 TEST(SvgScene, MermaidDescendantCssStylesSequenceNumbers) {

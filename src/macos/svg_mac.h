@@ -102,6 +102,11 @@ public:
         // interaction. A shape with no id can still receive a parent id.
         std::string id;
         std::string elementName;
+        // Source-only text metadata used by the Mermaid readability pass.
+        // The rendered position may include dy; textBlockY is the authored y.
+        std::string elementClass;
+        float textBlockX = 0.0f;
+        float textBlockY = 0.0f;
         std::vector<std::string> animationIds;
     };
 

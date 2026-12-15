@@ -1983,8 +1983,15 @@ void EmitMarker(std::string& out, const std::vector<MarkerDef>& defs,
         ang = ToFloat(m->orient, 0.0f);
     }
 
-    const float s = m->strokeUnits ? (strokeWidth > 0.0f ? strokeWidth : 1.0f)
-                                   : 1.0f;
+    float s = m->strokeUnits ? (strokeWidth > 0.0f ? strokeWidth : 1.0f)
+                             : 1.0f;
+    if (id.find("sequencenumber") != std::string::npos) {
+        // Mermaid's sequence badge is a 6-unit circle in a 40-unit marker,
+        // but labels are normally rendered at 20px. At marker scale 1 the
+        // digit spills out of the circle. The marker height gives the stable
+        // badge scale without coupling the renderer to this file's font.
+        s *= std::max(1.0f, m->markerH / 20.0f);
+    }
 
     char buf[512];
     if (m->hasViewBox) {

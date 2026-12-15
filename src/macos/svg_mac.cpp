@@ -1384,6 +1384,9 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
             line.text = child.child_value();
             line.style = tspanStyle;
             line.elementName = "tspan";
+            line.elementClass = node.attribute("class").value();
+            line.textBlockX = x;
+            line.textBlockY = y;
             if (line.text.empty()) continue;
             tspanLines.push_back(line);
         }
@@ -1429,6 +1432,9 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
                         Point{x, first + static_cast<float>(i) * leading});
                     line.text = html->lines[i];
                     line.id = node.attribute("id").value();
+                    line.elementClass = node.attribute("class").value();
+                    line.textBlockX = x;
+                    line.textBlockY = first;
                     tspanLines.push_back(line);
                 }
                 shape.text.clear();
@@ -1454,6 +1460,11 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
         shape.parentPlacement = placement;
         shape.id = node.attribute("id").value();
         shape.elementName = name;
+        shape.elementClass = node.attribute("class").value();
+        if (name == "text") {
+            shape.textBlockX = ReadLength(node.attribute("x"), 0.0f);
+            shape.textBlockY = ReadLength(node.attribute("y"), 0.0f);
+        }
         shape.animationIds = childAnimationIds;
         out->push_back(shape);
     }
@@ -1461,6 +1472,59 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
     for (pugi::xml_node child = node.first_child(); child;
          child = child.next_sibling()) {
         ReadShapes(child, childStyle, childPlacement, nullptr, sheet, childAnimationIds, out);
+    }
+}
+
+bool HasClass(const std::string& classes, const std::string& wanted) {
+    return (" " + classes + " ").find(" " + wanted + " ") != std::string::npos;
+}
+
+// Mermaid actor labels are often emitted as separate <text> siblings with
+// fixed dy values from its 16px base export. A later stylesheet can enlarge
+// the face to 20px while those offsets stay 8px apart, making the lines share
+// ink. Re-space lines of one actor block by its measured font size. This is a
+// layout correction for the shared actor block, not a font glyph tweak.
+void KeepActorLinesReadable(std::vector<SvgDoc::Shape>* shapes) {
+    std::unordered_map<std::string, std::vector<size_t>> groups;
+    for (size_t i = 0; i < shapes->size(); ++i) {
+        const SvgDoc::Shape& shape = (*shapes)[i];
+        if (shape.kind != SvgDoc::Kind::Text ||
+            !HasClass(shape.elementClass, "actor-box") ||
+            shape.points.empty()) {
+            continue;
+        }
+        const long long x = std::llround(shape.textBlockX * 1000.0f);
+        const long long y = std::llround(shape.textBlockY * 1000.0f);
+        const long long e = std::llround(shape.placement.e * 1000.0f);
+        const long long f = std::llround(shape.placement.f * 1000.0f);
+        const std::string key = std::to_string(x) + ":" + std::to_string(y) +
+                                ":" + std::to_string(e) + ":" + std::to_string(f);
+        groups[key].push_back(i);
+    }
+
+    for (auto& entry : groups) {
+        std::vector<size_t>& lines = entry.second;
+        if (lines.size() < 2) continue;
+        std::sort(lines.begin(), lines.end(), [&](size_t a, size_t b) {
+            return (*shapes)[a].points[0].y < (*shapes)[b].points[0].y;
+        });
+        float leading = 0.0f;
+        float centre = 0.0f;
+        for (size_t index : lines) {
+            leading = std::max(leading, (*shapes)[index].style.fontSize);
+            centre = (*shapes)[index].textBlockY;
+        }
+        if (!(leading > 0.0f)) continue;
+        if ((*shapes)[lines[1]].points[0].y -
+                (*shapes)[lines[0]].points[0].y >= leading) {
+            continue;
+        }
+        const float first = centre -
+            leading * static_cast<float>(lines.size() - 1) * 0.5f;
+        for (size_t line = 0; line < lines.size(); ++line) {
+            (*shapes)[lines[line]].points[0].y =
+                first + leading * static_cast<float>(line);
+        }
     }
 }
 
@@ -1533,6 +1597,7 @@ bool SvgDoc::Load(const std::string& xml) {
     CssSheet sheet;
     CollectCss(document, &sheet);
     ReadShapes(root, style, placement, nullptr, &sheet, {}, &shapes_);
+    KeepActorLinesReadable(&shapes_);
     return true;
 }
 
