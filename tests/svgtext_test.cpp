@@ -1366,6 +1366,64 @@ public:
     }
 };
 
+class SvgWrapMetrics final : public platform::TextEngine {
+public:
+    float Width(const std::string& text, const platform::FontSpec& font) const {
+        size_t count = 0;
+        for (unsigned char c : text) if ((c & 0xc0) != 0x80) ++count;
+        return static_cast<float>(count) * font.size * 0.5f;
+    }
+
+    std::vector<platform::TextLine> MeasureWrapped(
+        const std::vector<platform::GlyphRun>& runs, float maxWidth,
+        float) override {
+        if (runs.size() != 1u) return {};
+        const platform::GlyphRun base = runs[0];
+        std::vector<std::string> words;
+        size_t start = 0;
+        for (;;) {
+            const size_t end = base.text.find(' ', start);
+            words.push_back(base.text.substr(start, end - start));
+            if (end == std::string::npos) break;
+            start = end + 1;
+        }
+        std::vector<std::string> pieces;
+        std::string current;
+        for (const std::string& word : words) {
+            const std::string next = current.empty() ? word : current + " " + word;
+            if (!current.empty() && Width(next, base.font) > maxWidth) {
+                pieces.push_back(current);
+                current = word;
+            } else {
+                current = next;
+            }
+        }
+        if (!current.empty()) pieces.push_back(current);
+
+        std::vector<platform::TextLine> lines;
+        for (const std::string& piece : pieces) {
+            platform::GlyphRun run = base;
+            run.text = piece;
+            platform::TextLine line;
+            line.runs.push_back(run);
+            line.width = Width(piece, base.font);
+            line.height = base.font.size;
+            line.ascent = base.font.size * 0.8f;
+            lines.push_back(line);
+        }
+        return lines;
+    }
+    uint32_t HitTestOffset(const platform::TextLine&, float, bool*) const override {
+        return 0;
+    }
+    platform::Rect OffsetToRect(const platform::TextLine&, uint32_t) const override {
+        return {};
+    }
+    float LineHeight(const platform::FontSpec& font) const override {
+        return font.size;
+    }
+};
+
 // Records the colours that reach the target, in draw order.
 class SvgNightRecorder final : public platform::RenderTarget {
 public:
@@ -1627,6 +1685,59 @@ TEST(SvgNightMode, DocumentIsUnchangedByADarkDraw) {
     light.Draw(&onPaper, &engine, 0.0f, 0.0f, 200.0f, 200.0f);
     ASSERT_TRUE(onPaper.texts.size() == 1u);
     EXPECT_TRUE(SvgIsColour(onPaper.texts.front().colour, 0.0f, 0.0f, 0.0f));
+}
+
+TEST(SvgScene, UsesOneFontSizeForEveryLineInABox) {
+    platform::SvgDoc doc;
+    ASSERT_TRUE(doc.Load(
+        "<svg width='140' height='100'><g>"
+        "<rect class='note' x='20' y='10' width='100' height='70'/>"
+        "<text class='noteText' x='70' y='28' text-anchor='middle' "
+        "dominant-baseline='middle' style='font-size:20px;font-weight:700'>"
+        "Kort linje</text>"
+        "<text class='noteText' x='70' y='58' text-anchor='middle' "
+        "dominant-baseline='middle' style='font-size:20px;font-weight:700'>"
+        "Dette er en meget lang tekstlinje som skal ombrydes i boksen</text>"
+        "</g></svg>"));
+
+    SvgNightRecorder recorder;
+    SvgWrapMetrics engine;
+    doc.Draw(&recorder, &engine, 0.0f, 0.0f, 140.0f, 100.0f);
+    ASSERT_TRUE(recorder.texts.size() > 2u);
+    const float size = recorder.texts.front().font.size;
+    for (const SvgNightRecorder::Text& text : recorder.texts) {
+        EXPECT_NEAR(text.font.size, size, 0.01f);
+        EXPECT_GE(text.x, 24.0f);
+        EXPECT_LE(text.x + engine.Width(text.text, text.font), 116.0f);
+        EXPECT_GE(text.baseline - text.font.size * 0.8f, 14.0f);
+        EXPECT_LE(text.baseline + text.font.size * 0.2f, 76.0f);
+    }
+}
+
+TEST(SvgScene, UsesOneSizeForMermaidTspanSiblingsInANote) {
+    platform::SvgDoc doc;
+    ASSERT_TRUE(doc.Load(
+        "<svg width='900' height='100' viewBox='0 0 900 100'><g>"
+        "<rect class='note' x='20' y='10' width='860' height='75'/>"
+        "<text class='noteText' x='450' y='17' text-anchor='middle' "
+        "dominant-baseline='middle' dy='1em' "
+        "style='font-size:20px;font-weight:700'><tspan x='450'>"
+        "Intet typefilter, men opslaget bruger AUID_Value. Redaktørens "
+        "M-kontakt identificeres ved ID og NameCode.</tspan></text>"
+        "<text class='noteText' x='450' y='41' text-anchor='middle' "
+        "dominant-baseline='middle' dy='1em' "
+        "style='font-size:20px;font-weight:700'><tspan x='450'>"
+        "Opslaget finder derfor kun T-kontakter, og redaktøren behandles "
+        "som ukendt</tspan></text></g></svg>"));
+
+    SvgNightRecorder recorder;
+    SvgWrapMetrics engine;
+    doc.Draw(&recorder, &engine, 0.0f, 0.0f, 900.0f, 100.0f);
+    ASSERT_GE(recorder.texts.size(), 2u);
+    const float size = recorder.texts.front().font.size;
+    for (const SvgNightRecorder::Text& text : recorder.texts) {
+        EXPECT_NEAR(text.font.size, size, 0.01f);
+    }
 }
 
 TEST(SvgScene, ShrinksMermaidTextToItsBoxWidth) {

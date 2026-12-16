@@ -1811,6 +1811,73 @@ void StrokeDashed(RenderTarget* target, const std::vector<Point>& points,
     }
 }
 
+struct SvgTextPlan {
+    float fontSize = 0.0f;
+    std::vector<TextLine> lines;
+    float firstLineTop = 0.0f;
+};
+
+std::vector<TextLine> MeasureSvgLines(TextEngine* engine,
+                                      const std::string& text,
+                                      const FontSpec& font,
+                                      float maxWidth) {
+    if (!engine || text.empty()) return {};
+    GlyphRun base;
+    base.text = text;
+    base.font = font;
+    std::vector<TextLine> lines = engine->MeasureWrapped({base}, maxWidth, 0.0f);
+    bool fits = !lines.empty();
+    for (const TextLine& line : lines) {
+        if (line.width > maxWidth + 0.01f) fits = false;
+    }
+    if (fits) return lines;
+
+    std::vector<TextLine> wrapped;
+    std::string current;
+    size_t start = 0;
+    for (;;) {
+        const size_t space = text.find(' ', start);
+        const std::string word = text.substr(start, space - start);
+        const std::string next = current.empty() ? word : current + " " + word;
+        GlyphRun nextRun = base;
+        nextRun.text = next;
+        const std::vector<TextLine> nextLines =
+            engine->MeasureWrapped({nextRun}, 1.0e9f, 0.0f);
+        const bool mustBreak = !current.empty() && !nextLines.empty() &&
+                               nextLines.front().width > maxWidth;
+        if (mustBreak) {
+            GlyphRun lineRun = base;
+            lineRun.text = current;
+            const std::vector<TextLine> measured =
+                engine->MeasureWrapped({lineRun}, 1.0e9f, 0.0f);
+            if (!measured.empty()) wrapped.push_back(measured.front());
+            current = word;
+        } else {
+            current = next;
+        }
+        if (space == std::string::npos) break;
+        start = space + 1;
+    }
+    if (!current.empty()) {
+        GlyphRun lineRun = base;
+        lineRun.text = current;
+        const std::vector<TextLine> measured =
+            engine->MeasureWrapped({lineRun}, 1.0e9f, 0.0f);
+        if (!measured.empty()) wrapped.push_back(measured.front());
+    }
+    fits = !wrapped.empty();
+    for (const TextLine& line : wrapped) {
+        if (line.width > maxWidth + 0.01f) fits = false;
+    }
+    return fits ? wrapped : std::vector<TextLine>{};
+}
+
+float SvgLinesHeight(const std::vector<TextLine>& lines) {
+    float height = 0.0f;
+    for (const TextLine& line : lines) height += line.height;
+    return height;
+}
+
 }  // namespace
 
 void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
@@ -1898,8 +1965,115 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
             reflowHeight[background.id] = std::max(1.0f, bottom - background.y);
         }
     }
+    std::vector<SvgTextPlan> textPlans(shapes_.size());
+    if (engine) {
+        std::unordered_map<std::string, std::vector<size_t>> boxedTextGroups;
+        for (size_t i = 0; i < shapes_.size(); ++i) {
+            const Shape& shape = shapes_[i];
+            if (shape.kind != Kind::Text || !shape.hasTextBounds ||
+                shape.maxTextWidth <= 0.0f || shape.text.empty() ||
+                shape.textMaxY - shape.textMinY >= 1.0e8f) {
+                continue;
+            }
+            const std::string key =
+                std::to_string(std::llround(shape.textMinX * 1000.0f)) + ":" +
+                std::to_string(std::llround(shape.textMinY * 1000.0f)) + ":" +
+                std::to_string(std::llround(shape.textMaxX * 1000.0f)) + ":" +
+                std::to_string(std::llround(shape.textMaxY * 1000.0f)) + ":" +
+                std::to_string(std::llround(shape.placement.a * 1000.0f)) + ":" +
+                std::to_string(std::llround(shape.placement.b * 1000.0f)) + ":" +
+                std::to_string(std::llround(shape.placement.c * 1000.0f)) + ":" +
+                std::to_string(std::llround(shape.placement.d * 1000.0f)) + ":" +
+                std::to_string(std::llround(shape.placement.e * 1000.0f)) + ":" +
+                std::to_string(std::llround(shape.placement.f * 1000.0f));
+            boxedTextGroups[key].push_back(i);
+        }
+
+        for (const auto& group : boxedTextGroups) {
+            const std::vector<size_t>& indices = group.second;
+            if (indices.empty()) continue;
+            const float shapeScale = scale * viewScale;
+            float high = 0.0f;
+            float availableHeight = 0.0f;
+            float boxTop = 0.0f;
+            float boxBottom = 0.0f;
+            for (size_t index : indices) {
+                const Shape& shape = shapes_[index];
+                high = std::max(high, shape.style.fontSize * shapeScale *
+                                           MatrixScale(shape.placement));
+                const auto place = [&](const Point& point) {
+                    const float px = shape.placement.a * point.x +
+                                     shape.placement.c * point.y + shape.placement.e;
+                    const float py = shape.placement.b * point.x +
+                                     shape.placement.d * point.y + shape.placement.f;
+                    return Point{offsetX + (px - sourceX) * shapeScale,
+                                 offsetY + (py - sourceY) * shapeScale};
+                };
+                const Point top = place({shape.points[0].x, shape.textMinY});
+                const Point bottom = place({shape.points[0].x, shape.textMaxY});
+                boxTop = std::min(top.y, bottom.y);
+                boxBottom = std::max(top.y, bottom.y);
+                availableHeight = boxBottom - boxTop;
+            }
+
+            auto build = [&](float candidate,
+                             std::vector<std::vector<TextLine>>* outLines) {
+                float totalHeight = 0.0f;
+                outLines->assign(indices.size(), {});
+                for (size_t n = 0; n < indices.size(); ++n) {
+                    const Shape& shape = shapes_[indices[n]];
+                    const float factor = shapeScale * MatrixScale(shape.placement);
+                    const float availableWidth = shape.maxTextWidth * factor;
+                    FontSpec font;
+                    font.family = shape.style.fontFamily.empty()
+                                      ? std::string("Segoe UI")
+                                      : FirstFamily(shape.style.fontFamily);
+                    font.size = candidate;
+                    font.bold = shape.style.bold;
+                    font.italic = shape.style.italic;
+                    (*outLines)[n] = MeasureSvgLines(
+                        engine, shape.text, font, availableWidth);
+                    if ((*outLines)[n].empty()) return false;
+                    totalHeight += SvgLinesHeight((*outLines)[n]);
+                }
+                return totalHeight <= availableHeight + 0.01f;
+            };
+
+            float low = std::max(1.0f, high / 100.0f);
+            std::vector<std::vector<TextLine>> bestLines;
+            float chosen = high;
+            if (!build(high, &bestLines)) {
+                chosen = low;
+                for (int iteration = 0; iteration < 14; ++iteration) {
+                    const float middle = (low + high) * 0.5f;
+                    std::vector<std::vector<TextLine>> candidateLines;
+                    if (build(middle, &candidateLines)) {
+                        low = middle;
+                        chosen = middle;
+                        bestLines = std::move(candidateLines);
+                    } else {
+                        high = middle;
+                    }
+                }
+            }
+            if (bestLines.empty() && !build(chosen, &bestLines)) continue;
+
+            float totalHeight = 0.0f;
+            for (const auto& lines : bestLines) totalHeight += SvgLinesHeight(lines);
+            float lineTop = boxTop + (availableHeight - totalHeight) * 0.5f;
+            for (size_t n = 0; n < indices.size(); ++n) {
+                const size_t index = indices[n];
+                textPlans[index].fontSize = chosen;
+                textPlans[index].lines = std::move(bestLines[n]);
+                textPlans[index].firstLineTop = lineTop;
+                lineTop += SvgLinesHeight(textPlans[index].lines);
+            }
+        }
+    }
+
     std::size_t motionEllipseIndex = 0;
-    for (const Shape& baseShape : shapes_) {
+    for (size_t shapeIndex = 0; shapeIndex < shapes_.size(); ++shapeIndex) {
+        const Shape& baseShape = shapes_[shapeIndex];
         if (baseShape.points.empty()) continue;
         Shape shape = baseShape;
         if (!shape.id.empty()) {
@@ -2260,6 +2434,38 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
                                         : Color{0.0f, 0.0f, 0.0f, 1.0f},
                     appearance_);
                 color.a *= shape.style.opacity;
+                const SvgTextPlan& plan = textPlans[shapeIndex];
+                if (plan.fontSize > 0.0f && !plan.lines.empty()) {
+                    font.size = plan.fontSize;
+                    float lineTop = plan.firstLineTop;
+                    for (const TextLine& line : plan.lines) {
+                        float lineX = anchor.x;
+                        if (shape.style.anchor == "middle") {
+                            lineX -= line.width * 0.5f;
+                        } else if (shape.style.anchor == "end") {
+                            lineX -= line.width;
+                        }
+                        const Point boundsLeft = placeShape(
+                            {shape.textMinX, shape.points[0].y});
+                        const Point boundsRight = placeShape(
+                            {shape.textMaxX, shape.points[0].y});
+                        const float left = std::min(boundsLeft.x, boundsRight.x);
+                        const float right = std::max(boundsLeft.x, boundsRight.x);
+                        if (right >= left) {
+                            lineX = std::max(left,
+                                             std::min(lineX, right - line.width));
+                        }
+                        const float baseline = lineTop + line.ascent;
+                        for (const GlyphRun& run : line.runs) {
+                            FontSpec runFont = run.font;
+                            runFont.size = plan.fontSize;
+                            target->DrawText(run.text, runFont, lineX + run.x,
+                                             baseline, color);
+                        }
+                        lineTop += line.height;
+                    }
+                    break;
+                }
                 // text-anchor places the label relative to its own width, so
                 // the width has to be measured with the same engine that
                 // draws it. A browser centres almost every diagram label.
