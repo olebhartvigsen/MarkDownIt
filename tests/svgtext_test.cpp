@@ -1378,6 +1378,7 @@ public:
     };
     std::vector<platform::Color> fills;
     std::vector<platform::Color> strokes;
+    std::vector<platform::Rect> ellipseFills;
     std::vector<Text> texts;
 
     void FillRect(const platform::Rect&, const platform::Color& c) override {
@@ -1403,8 +1404,9 @@ public:
         texts.push_back(Text{text, c, font, x, baseline});
     }
     void DrawBitmap(platform::BitmapHandle, const platform::Rect&) override {}
-    void FillEllipse(const platform::Rect&, const platform::Color& c) override {
+    void FillEllipse(const platform::Rect& rect, const platform::Color& c) override {
         fills.push_back(c);
+        ellipseFills.push_back(rect);
     }
     void StrokeEllipse(const platform::Rect&, const platform::Color& c,
                        float) override {
@@ -1627,6 +1629,87 @@ TEST(SvgNightMode, DocumentIsUnchangedByADarkDraw) {
     EXPECT_TRUE(SvgIsColour(onPaper.texts.front().colour, 0.0f, 0.0f, 0.0f));
 }
 
+TEST(SvgScene, ShrinksMermaidTextToItsBoxWidth) {
+    platform::SvgDoc doc;
+    ASSERT_TRUE(doc.Load(
+        "<svg width='140' height='100'>"
+        "<g><rect class='actor actor-bottom' x='20' y='10' "
+        "width='100' height='60'/><text class='actor actor-box' "
+        "x='115' y='40' text-anchor='middle' dominant-baseline='middle' "
+        "style='font-size:20px;font-weight:700'>"
+        "ESDHSagAsyncPublicService/version2</text></g></svg>"));
+
+    SvgNightRecorder recorder;
+    SvgNightMetrics engine;
+    doc.Draw(&recorder, &engine, 0.0f, 0.0f, 140.0f, 100.0f);
+    ASSERT_EQ(recorder.texts.size(), 1u);
+    SvgNightMetrics metrics;
+    platform::GlyphRun run;
+    run.text = recorder.texts[0].text;
+    run.font = recorder.texts[0].font;
+    const std::vector<platform::TextLine> lines = metrics.MeasureWrapped(
+        {run}, 1.0e9f, 0.0f);
+    ASSERT_EQ(lines.size(), 1u);
+    EXPECT_GE(recorder.texts[0].x, 20.0f);
+    EXPECT_NEAR(recorder.texts[0].x, 24.0f, 0.1f);
+    EXPECT_LE(recorder.texts[0].x + lines[0].width, 120.0f);
+    EXPECT_LT(recorder.texts[0].font.size, 20.0f);
+}
+
+TEST(SvgScene, KeepsOffCentreMessageTextInsideItsArrow) {
+    platform::SvgDoc doc;
+    ASSERT_TRUE(doc.Load(
+        "<svg width='140' height='100'>"
+        "<text class='messageText' x='115' y='47' dy='1em' "
+        "text-anchor='middle' dominant-baseline='middle' "
+        "style='font-size:20px;font-weight:700'>"
+        "Lang besked der skal forblive på pilen</text>"
+        "<line class='messageLine0' x1='20' y1='80' x2='120' y2='80' "
+        "stroke='#333'/></svg>"));
+
+    SvgNightRecorder recorder;
+    SvgNightMetrics engine;
+    doc.Draw(&recorder, &engine, 0.0f, 0.0f, 140.0f, 100.0f);
+    ASSERT_EQ(recorder.texts.size(), 1u);
+    platform::GlyphRun run;
+    run.text = recorder.texts[0].text;
+    run.font = recorder.texts[0].font;
+    const std::vector<platform::TextLine> lines =
+        engine.MeasureWrapped({run}, 1.0e9f, 0.0f);
+    ASSERT_EQ(lines.size(), 1u);
+    EXPECT_GE(recorder.texts[0].x, 20.0f);
+    EXPECT_LE(recorder.texts[0].x + lines[0].width, 120.0f);
+}
+
+TEST(SvgScene, ShrinksMermaidTextToItsArrowLength) {
+    platform::SvgDoc doc;
+    ASSERT_TRUE(doc.Load(
+        "<svg width='200' height='100'>"
+        "<text class='messageText' x='100' y='47' dy='1em' "
+        "text-anchor='middle' dominant-baseline='middle' "
+        "style='font-size:20px;font-weight:700'>"
+        "OpretSag (PrimaerPartAggregering.AUID, RedaktoerAUID, KildeSystem)</text>"
+        "<line class='messageLine0' x1='20' y1='80' x2='180' y2='80' "
+        "stroke='#333'/></svg>"));
+
+    ASSERT_EQ(doc.shapes().size(), 2u);
+    EXPECT_NEAR(doc.shapes()[0].maxTextWidth, 152.0f, 0.01f);
+
+    SvgNightRecorder recorder;
+    SvgNightMetrics engine;
+    doc.Draw(&recorder, &engine, 0.0f, 0.0f, 200.0f, 100.0f);
+    ASSERT_EQ(recorder.texts.size(), 1u);
+    platform::GlyphRun run;
+    run.text = recorder.texts[0].text;
+    run.font = recorder.texts[0].font;
+    const std::vector<platform::TextLine> lines =
+        engine.MeasureWrapped({run}, 1.0e9f, 0.0f);
+    ASSERT_EQ(lines.size(), 1u);
+    EXPECT_GE(recorder.texts[0].x, 20.0f);
+    EXPECT_LE(recorder.texts[0].x + lines[0].width, 180.0f);
+    EXPECT_LT(recorder.texts[0].font.size, 20.0f);
+}
+
 TEST(SvgScene, KeepsMermaidArrowLabelCloseToItsLine) {
     platform::SvgDoc doc;
     ASSERT_TRUE(doc.Load(
@@ -1667,6 +1750,39 @@ TEST(SvgScene, KeepsMermaidActorLinesVisiblySeparated) {
     const float baselineGap =
         std::abs(doc.shapes()[1].points[0].y - doc.shapes()[0].points[0].y);
     EXPECT_GE(baselineGap, doc.shapes()[0].style.fontSize);
+}
+
+TEST(SvgScene, CentersSequenceNumberInsideItsBadge) {
+    platform::SvgDoc doc;
+    ASSERT_TRUE(doc.Load(
+        "<svg id='my-svg' width='100' height='100'>"
+        "<defs><marker id='my-svg-sequencenumber' refX='15' refY='15' "
+        "markerWidth='60' markerHeight='40' orient='auto'>"
+        "<circle cx='15' cy='15' r='6' fill='#333'/></marker></defs>"
+        "<line x1='30' y1='40' x2='30' y2='40' stroke-width='0' "
+        "marker-start='url(#my-svg-sequencenumber)'/>"
+        "<text x='30' y='44' font-size='20px' font-weight='700' "
+        "text-anchor='middle' class='sequenceNumber'>1</text></svg>"));
+
+    SvgNightRecorder recorder;
+    SvgNightMetrics engine;
+    doc.Draw(&recorder, &engine, 0.0f, 0.0f, 100.0f, 100.0f);
+    ASSERT_EQ(recorder.ellipseFills.size(), 1u);
+    ASSERT_EQ(recorder.texts.size(), 1u);
+    const platform::Rect& badge = recorder.ellipseFills.front();
+    platform::GlyphRun run;
+    run.text = recorder.texts[0].text;
+    run.font = recorder.texts[0].font;
+    const std::vector<platform::TextLine> lines =
+        engine.MeasureWrapped({run}, 1.0e9f, 0.0f);
+    ASSERT_EQ(lines.size(), 1u);
+    const float badgeX = badge.x + badge.width * 0.5f;
+    const float badgeY = badge.y + badge.height * 0.5f;
+    const float textX = recorder.texts[0].x + lines[0].width * 0.5f;
+    const float textY = recorder.texts[0].baseline - lines[0].ascent +
+                        lines[0].height * 0.5f;
+    EXPECT_NEAR(textX, badgeX, 0.1f);
+    EXPECT_NEAR(textY, badgeY, 0.1f);
 }
 
 TEST(SvgScene, DrawsASequenceNumberMarkerOnAZeroLengthLine) {

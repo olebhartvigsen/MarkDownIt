@@ -1217,6 +1217,71 @@ std::vector<Point> ReadPath(const std::string& text, bool* closed) {
     return points;
 }
 
+struct TextLimits {
+    float width = 0.0f;
+    float height = 0.0f;
+    float minX = 0.0f;
+    float maxX = 0.0f;
+    float minY = 0.0f;
+    float maxY = 0.0f;
+};
+
+TextLimits ReadTextLimits(const pugi::xml_node& node) {
+    const std::string classes = node.attribute("class").value();
+    std::string boxClass;
+    std::string textClass;
+    if (ClassListHas(classes, "actor-box")) {
+        boxClass = "actor";
+        textClass = "actor-box";
+    } else if (ClassListHas(classes, "noteText")) {
+        boxClass = "note";
+        textClass = "noteText";
+    } else if (ClassListHas(classes, "labelText")) {
+        boxClass = "labelBox";
+        textClass = "labelText";
+    } else if (ClassListHas(classes, "loopText")) {
+        boxClass = "loopLine";
+        textClass = "loopText";
+    } else {
+        return {};
+    }
+
+    const pugi::xml_node parent = node.parent();
+    for (pugi::xml_node child = parent.first_child(); child;
+         child = child.next_sibling()) {
+        if (std::string(child.name()) != "rect" ||
+            !ClassListHas(child.attribute("class").value(), boxClass)) {
+            continue;
+        }
+        size_t lineCount = 0;
+        for (pugi::xml_node sibling = parent.first_child(); sibling;
+             sibling = sibling.next_sibling()) {
+            if (std::string(sibling.name()) == "text" &&
+                ClassListHas(sibling.attribute("class").value(), textClass)) {
+                ++lineCount;
+            }
+        }
+        const float width = ReadLength(child.attribute("width"), 0.0f);
+        const float height = ReadLength(child.attribute("height"), 0.0f);
+        constexpr float kInnerPadding = 4.0f;
+        TextLimits limits;
+        limits.minX = ReadLength(child.attribute("x"), 0.0f) + kInnerPadding;
+        limits.maxX = limits.minX + std::max(
+            0.0f, width - kInnerPadding * 2.0f);
+        limits.minY = ReadLength(child.attribute("y"), 0.0f) + kInnerPadding;
+        limits.maxY = limits.minY + std::max(
+            0.0f, height - kInnerPadding * 2.0f);
+        limits.width = limits.maxX - limits.minX;
+        if (lineCount > 0) {
+            limits.height = std::max(
+                0.0f, (height - kInnerPadding * 2.0f) /
+                          static_cast<float>(lineCount));
+        }
+        return limits;
+    }
+    return {};
+}
+
 // Reads the shapes out of a node and its children. `sheet` holds the
 // document's stylesheet rules, which give an element a colour it does not
 // carry itself.
@@ -1350,6 +1415,7 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
         shape.kind = SvgDoc::Kind::Polygon;
         shape.points = ReadPath(node.attribute("d").value(), &shape.closed);
     } else if (name == "text") {
+        const TextLimits textLimits = ReadTextLimits(node);
         const float x = ReadLength(node.attribute("x"), 0.0f);
         float y = ReadLength(node.attribute("y"), 0.0f);
         y += ReadTextOffset(node, childStyle, sheet, "dy");
@@ -1387,6 +1453,13 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
             line.elementClass = node.attribute("class").value();
             line.textBlockX = x;
             line.textBlockY = y;
+            line.maxTextWidth = textLimits.width;
+            line.maxTextHeight = textLimits.height;
+            line.hasTextBounds = textLimits.maxX > textLimits.minX;
+            line.textMinX = textLimits.minX;
+            line.textMaxX = textLimits.maxX;
+            line.textMinY = textLimits.minY;
+            line.textMaxY = textLimits.maxY;
             if (line.text.empty()) continue;
             tspanLines.push_back(line);
         }
@@ -1435,6 +1508,13 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
                     line.elementClass = node.attribute("class").value();
                     line.textBlockX = x;
                     line.textBlockY = first;
+                    line.maxTextWidth = textLimits.width;
+                    line.maxTextHeight = textLimits.height;
+                    line.hasTextBounds = textLimits.maxX > textLimits.minX;
+                    line.textMinX = textLimits.minX;
+                    line.textMaxX = textLimits.maxX;
+                    line.textMinY = textLimits.minY;
+                    line.textMaxY = textLimits.maxY;
                     tspanLines.push_back(line);
                 }
                 shape.text.clear();
@@ -1464,6 +1544,14 @@ void ReadShapes(const pugi::xml_node& node, const SvgDoc::Style& style,
         if (name == "text") {
             shape.textBlockX = ReadLength(node.attribute("x"), 0.0f);
             shape.textBlockY = ReadLength(node.attribute("y"), 0.0f);
+            const TextLimits limits = ReadTextLimits(node);
+            shape.maxTextWidth = limits.width;
+            shape.maxTextHeight = limits.height;
+            shape.hasTextBounds = limits.maxX > limits.minX;
+            shape.textMinX = limits.minX;
+            shape.textMaxX = limits.maxX;
+            shape.textMinY = limits.minY;
+            shape.textMaxY = limits.maxY;
         }
         shape.animationIds = childAnimationIds;
         out->push_back(shape);
@@ -1524,6 +1612,78 @@ void KeepActorLinesReadable(std::vector<SvgDoc::Shape>* shapes) {
         for (size_t line = 0; line < lines.size(); ++line) {
             (*shapes)[lines[line]].points[0].y =
                 first + leading * static_cast<float>(line);
+        }
+    }
+}
+
+void KeepMessageLabelsWithinLines(std::vector<SvgDoc::Shape>* shapes) {
+    constexpr float kInnerPadding = 4.0f;
+    for (size_t i = 0; i < shapes->size(); ++i) {
+        SvgDoc::Shape& text = (*shapes)[i];
+        if (text.kind != SvgDoc::Kind::Text ||
+            !HasClass(text.elementClass, "messageText")) {
+            continue;
+        }
+        const size_t limit = std::min(shapes->size(), i + 9u);
+        for (size_t j = i + 1; j < limit; ++j) {
+            const SvgDoc::Shape& line = (*shapes)[j];
+            if (line.kind != SvgDoc::Kind::Line ||
+                (!HasClass(line.elementClass, "messageLine0") &&
+                 !HasClass(line.elementClass, "messageLine1"))) {
+                continue;
+            }
+            if (line.points.size() < 2) break;
+            float length = 0.0f;
+            for (size_t p = 1; p < line.points.size(); ++p) {
+                const float dx = line.points[p].x - line.points[p - 1].x;
+                const float dy = line.points[p].y - line.points[p - 1].y;
+                length += std::sqrt(dx * dx + dy * dy);
+            }
+            text.maxTextWidth = std::max(0.0f, length - kInnerPadding * 2.0f);
+            text.hasTextBounds = true;
+            float minX = line.points[0].x;
+            float maxX = line.points[0].x;
+            for (const Point& point : line.points) {
+                minX = std::min(minX, point.x);
+                maxX = std::max(maxX, point.x);
+            }
+            text.textMinX = minX + kInnerPadding;
+            text.textMaxX = maxX - kInnerPadding;
+            text.textMinY = -1.0e9f;
+            text.textMaxY = 1.0e9f;
+            break;
+        }
+    }
+}
+
+void CentreSequenceNumbers(std::vector<SvgDoc::Shape>* shapes) {
+    for (size_t i = 0; i < shapes->size(); ++i) {
+        SvgDoc::Shape& text = (*shapes)[i];
+        if (text.kind != SvgDoc::Kind::Text ||
+            !HasClass(text.elementClass, "sequenceNumber")) {
+            continue;
+        }
+        const size_t begin = i > 16u ? i - 16u : 0u;
+        for (size_t j = i; j > begin; --j) {
+            const SvgDoc::Shape& line = (*shapes)[j - 1];
+            if (line.kind != SvgDoc::Kind::Line || line.points.size() != 2u) {
+                continue;
+            }
+            const float dx = line.points[1].x - line.points[0].x;
+            const float dy = line.points[1].y - line.points[0].y;
+            if (dx * dx + dy * dy > 0.001f ||
+                std::abs(line.points[0].x - text.textBlockX) > 0.1f) {
+                continue;
+            }
+            if (std::abs(line.points[0].y - text.textBlockY) >
+                text.style.fontSize) {
+                continue;
+            }
+            text.points[0].y = line.points[0].y;
+            text.style.central = true;
+            text.maxTextWidth = 20.0f;
+            text.maxTextHeight = 20.0f;
+            break;
         }
     }
 }
@@ -1598,6 +1758,8 @@ bool SvgDoc::Load(const std::string& xml) {
     CollectCss(document, &sheet);
     ReadShapes(root, style, placement, nullptr, &sheet, {}, &shapes_);
     KeepActorLinesReadable(&shapes_);
+    KeepMessageLabelsWithinLines(&shapes_);
+    CentreSequenceNumbers(&shapes_);
     return true;
 }
 
@@ -2103,24 +2265,71 @@ void SvgDoc::Draw(RenderTarget* target, TextEngine* engine, float x, float y,
                 // draws it. A browser centres almost every diagram label.
                 float tx = anchor.x;
                 float baseline = anchor.y;
-                if (engine && !shape.text.empty() &&
-                    (shape.style.central ||
-                     (!shape.style.anchor.empty() &&
-                      shape.style.anchor != "start"))) {
+                TextLine metrics;
+                bool measured = false;
+                if (engine && !shape.text.empty()) {
                     GlyphRun run;
                     run.text = shape.text;
                     run.font = font;
-                    const std::vector<TextLine> lines =
+                    std::vector<TextLine> lines =
                         engine->MeasureWrapped({run}, 1.0e9f, 0.0f);
                     if (!lines.empty()) {
-                        if (shape.style.anchor == "middle") {
-                            tx -= lines.front().width * 0.5f;
-                        } else if (shape.style.anchor == "end") {
-                            tx -= lines.front().width;
+                        metrics = lines.front();
+                        measured = true;
+                        const float availableWidth =
+                            shape.maxTextWidth > 0.0f
+                                ? shape.maxTextWidth * strokeFactor
+                                : 0.0f;
+                        const float availableHeight =
+                            shape.maxTextHeight > 0.0f
+                                ? shape.maxTextHeight * strokeFactor
+                                : 0.0f;
+                        float fit = 1.0f;
+                        if (availableWidth > 0.0f && metrics.width > availableWidth) {
+                            fit = std::min(fit, availableWidth / metrics.width);
                         }
-                        if (shape.style.central) {
-                            baseline += lines.front().ascent -
-                                        lines.front().height * 0.5f;
+                        if (availableHeight > 0.0f && metrics.height > availableHeight) {
+                            fit = std::min(fit, availableHeight / metrics.height);
+                        }
+                        if (fit < 1.0f) {
+                            font.size = std::max(1.0f, font.size * fit);
+                            run.font = font;
+                            lines = engine->MeasureWrapped({run}, 1.0e9f, 0.0f);
+                            if (!lines.empty()) metrics = lines.front();
+                        }
+                    }
+                }
+                if (measured) {
+                    if (shape.style.anchor == "middle") {
+                        tx -= metrics.width * 0.5f;
+                    } else if (shape.style.anchor == "end") {
+                        tx -= metrics.width;
+                    }
+                    if (shape.style.central) {
+                        baseline += metrics.ascent - metrics.height * 0.5f;
+                    }
+                    if (shape.hasTextBounds) {
+                        const Point boundsLeft = placeShape(
+                            {shape.textMinX, shape.points[0].y});
+                        const Point boundsRight = placeShape(
+                            {shape.textMaxX, shape.points[0].y});
+                        const float left = std::min(boundsLeft.x, boundsRight.x);
+                        const float right = std::max(boundsLeft.x, boundsRight.x);
+                        if (right >= left) {
+                            tx = std::max(left,
+                                          std::min(tx, right - metrics.width));
+                        }
+                        if (shape.textMaxY - shape.textMinY < 1.0e8f) {
+                            const Point boundsTop = placeShape(
+                                {shape.points[0].x, shape.textMinY});
+                            const Point boundsBottom = placeShape(
+                                {shape.points[0].x, shape.textMaxY});
+                            const float top = std::min(boundsTop.y, boundsBottom.y);
+                            const float bottom = std::max(boundsTop.y, boundsBottom.y);
+                            baseline = std::max(
+                                top + metrics.ascent,
+                                std::min(baseline,
+                                         bottom - metrics.height + metrics.ascent));
                         }
                     }
                 }

@@ -107,6 +107,16 @@ public:
         std::string elementClass;
         float textBlockX = 0.0f;
         float textBlockY = 0.0f;
+        // Authored inner limits for labels. The draw pass converts these into
+        // viewport units before shrinking the font to fit the owning box or
+        // the message line.
+        float maxTextWidth = 0.0f;
+        float maxTextHeight = 0.0f;
+        bool hasTextBounds = false;
+        float textMinX = 0.0f;
+        float textMaxX = 0.0f;
+        float textMinY = 0.0f;
+        float textMaxY = 0.0f;
         std::vector<std::string> animationIds;
     };
 
