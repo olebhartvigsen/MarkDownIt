@@ -58,6 +58,24 @@ bool SystemPrefersDark() {
     return value == 0;
 }
 
+bool OpenExternalUrl(const std::string& url) {
+    std::string lower;
+    lower.reserve(url.size());
+    for (const char ch : url) {
+        if (static_cast<unsigned char>(ch) < 0x20) return false;
+        lower.push_back(ch >= 'A' && ch <= 'Z' ?
+                        static_cast<char>(ch - 'A' + 'a') : ch);
+    }
+    const bool safeScheme = lower.rfind("https://", 0) == 0 ||
+                            lower.rfind("http://", 0) == 0 ||
+                            lower.rfind("mailto:", 0) == 0;
+    if (!safeScheme) return false;
+    const std::wstring wide = textenc::Utf8ToWide(url);
+    return reinterpret_cast<INT_PTR>(ShellExecuteW(
+        nullptr, L"open", wide.c_str(), nullptr, nullptr,
+        SW_SHOWNORMAL)) > 32;
+}
+
 }  // namespace platform
 
 namespace {
@@ -7209,10 +7227,7 @@ void AppWindow::Perform(unsigned effects, settingsui::SettingId id) {
         Repaint();
     }
     if (effects & settingsui::kOpenUrl) {
-        const std::string text = settingsui::Url(id);
-        const std::wstring wide = textenc::Utf8ToWide(text);
-        ShellExecuteW(hwnd_, L"open", wide.c_str(), nullptr, nullptr,
-                      SW_SHOWNORMAL);
+        (void)platform::OpenExternalUrl(settingsui::Url(id));
     }
     if (g_pRibbonFramework) InvalidateCommandStates();
 }
