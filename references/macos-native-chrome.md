@@ -152,15 +152,19 @@ for the match steps, and standard push buttons for Replace and
 Replace All. Its behaviour is unchanged; find-replace.md remains the
 spec for that.
 
-## The Settings window keeps the pane's size out
+## The Settings window uses a sidebar and shared rows
 
-The Settings window is a standard titled window with a small form: a
-section header and the outline switch. It has no document width row,
-and the View menu has no Wider Content command, because the pane
-always fits the window with the margin the padding leaves. The width
-modes are a Windows idea and stay there; on the mac the mode is
-pinned to the full width at launch, and a width value in an old
-settings file is not consulted.
+The Settings window is a modeless, resizable macOS window with a fixed-width
+sidebar and one content pane. General, Appearance, Documents, Privacy and About
+come from `settingsui::Categories()` and the rows come from `settingsui::Rows()`.
+
+The view uses AppKit controls (`NSSwitch`, `NSPopUpButton`, `NSButton` and
+`NSTextField`) with a card for the selected category. It follows the app's
+effective appearance and updates when the window becomes key. A change applies
+at once and writes through the same host path as the menu commands.
+
+The content width remains a Windows choice. On macOS the document pane keeps
+following the window, so the shared model omits that row for the Mac port.
 
 ## The zoom level names itself while it changes
 

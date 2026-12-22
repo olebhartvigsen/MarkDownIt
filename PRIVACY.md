@@ -34,15 +34,11 @@ person.
 
 ## Turning it off
 
-The switch lives on the surface each platform already has for view options:
+The switch is in **Settings > Privacy** on both Windows and macOS. It is labeled
+**Send anonymous usage statistics**.
 
-- **Windows:** the **Usage statistics** toggle in the **View** group of the
-  ribbon.
-- **macOS:** **Usage Statistics** in the **View** menu, and the **Send
-  anonymous usage statistics** checkbox in the settings window.
-
-Turning either one off stops all sending immediately and permanently for that
-machine. Nothing is queued and nothing is retried.
+Turning it off stops all sending immediately and permanently for that machine.
+Nothing is queued and nothing is retried.
 
 The preference is stored with the rest of the app's settings: the registry on
 Windows, `~/Library/Application Support/MarkDownIt/settings.json` on macOS.

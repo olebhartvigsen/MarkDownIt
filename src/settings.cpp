@@ -1,4 +1,6 @@
 #include "settings.h"
+#include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 
@@ -20,6 +22,26 @@ bool EqualPathCaseInsensitive(const std::wstring& a, const std::wstring& b) {
 }
 
 }  // namespace
+
+void NormalizeSettings(AppSettings& settings) {
+    if (settings.contentWidthMode < 0 || settings.contentWidthMode > 3) {
+        settings.contentWidthMode = 0;
+    }
+    if (settings.themeMode < static_cast<int>(theme::ThemeMode::System) ||
+        settings.themeMode > static_cast<int>(theme::ThemeMode::Dark)) {
+        settings.themeMode = static_cast<int>(theme::kDefaultThemeMode);
+    }
+    settings.zoomFactor = std::isfinite(settings.zoomFactor)
+                              ? zoom::Clamp(settings.zoomFactor)
+                              : zoom::kDefaultZoom;
+    settings.printScale = std::isfinite(settings.printScale)
+                              ? std::clamp(settings.printScale, 0.5f, 2.0f)
+                              : 1.0f;
+    settings.outlineWidthDip =
+        std::isfinite(settings.outlineWidthDip)
+            ? std::clamp(settings.outlineWidthDip, 140.0f, 420.0f)
+            : 200.0f;
+}
 
 void AddRecentFile(AppSettings& s, const std::wstring& path) {
     // Remove existing entry for the same path (dedupe). The comparison

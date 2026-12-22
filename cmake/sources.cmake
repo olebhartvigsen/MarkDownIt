@@ -74,6 +74,7 @@ set(MARKDOWNIT_CORE_SOURCES
     src/svginteraction.cpp
     src/svgsmil.cpp
     src/settings.cpp
+    src/settingsmodel.cpp
 )
 
 # The document renderer: the frame of one laid out document, in the shared
@@ -155,6 +156,7 @@ set(MARKDOWNIT_OFFICE_SOURCES
 # usage: windows-app windows-tests
 set(MARKDOWNIT_WINDOWS_APP_SOURCES
     src/settings_win.cpp
+    src/settings_window_win.cpp
     src/clipboard_win.cpp
     src/windows/text_engine_win.cpp
     src/windows/render_target_win.cpp

@@ -53,6 +53,8 @@
 #include "filewatch_mac.h"
 #include "zoom_hud_mac.h"
 #include "table_picker_mac.h"
+#include "telemetry_mac.h"
+#include "settingsmodel.h"
 
 namespace platform {
 
@@ -88,7 +90,7 @@ bool OpenExternalUrl(const std::string& url) {
 // strip are wired to.
 @interface MdAppDelegate
     : NSObject <NSApplicationDelegate, NSWindowDelegate,
-                NSMenuDelegate, MacSettingsHost> {
+                NSMenuDelegate> {
     std::unique_ptr<platform::App> app_;
     // Owned by app_; this is a non-owning observer.
     platform::ContentView* content_;
@@ -159,6 +161,7 @@ bool OpenExternalUrl(const std::string& url) {
     // The find bar's height, which follows its visibility.
     NSLayoutConstraint* findBarHeightConstraint_;
     // The Settings window, made the first time the menu asks for it.
+    std::unique_ptr<settingsui::SettingsHost> settingsHost_;
     MacSettingsWindow* settingsWindow_;
     // Set while the lines-on state holds the stored line-number setting
     // on, so the walk puts the default back before the next state draws.
@@ -262,7 +265,6 @@ bool OpenExternalUrl(const std::string& url) {
 - (void)setZoom:(float)factor quietly:(BOOL)quiet;
 - (void)toggleSourceView:(id)sender;
 - (void)toggleOutline:(id)sender;
-- (void)toggleLineNumbers:(id)sender;
 - (void)toggleWrap:(id)sender;
 - (void)toggleTheme:(id)sender;
 - (void)applyThemeMode;
@@ -304,7 +306,25 @@ bool OpenExternalUrl(const std::string& url) {
 - (void)toggleLink:(id)sender;
 - (void)toggleMark:(id)sender;
 - (void)clearFormat:(id)sender;
+- (AppSettings&)settingsForHost;
+- (std::string)settingsVersion;
+- (void)performSettingsEffects:(unsigned)effects
+                     settingId:(settingsui::SettingId)setting;
 @end
+
+class MacSettingsHostAdapter final : public settingsui::SettingsHost {
+public:
+    explicit MacSettingsHostAdapter(MdAppDelegate* app) : app_(app) {}
+
+    AppSettings& Settings() override { return [app_ settingsForHost]; }
+    std::string Version() const override { return [app_ settingsVersion]; }
+    void Perform(unsigned effects, settingsui::SettingId id) override {
+        [app_ performSettingsEffects:effects settingId:id];
+    }
+
+private:
+    __unsafe_unretained MdAppDelegate* app_;
+};
 
 // The OCR seam for the PDF import: the shared importer asks about a
 // page with no text, and Vision answers (Danish included; the
@@ -326,6 +346,7 @@ static std::string OcrPdfPage(void* data, const std::string& path,
         app_ = std::make_unique<platform::App>();
         app_->SetContentView(std::make_unique<platform::ContentView>(app_.get()));
         content_ = app_->contentView();
+        settingsHost_ = std::make_unique<MacSettingsHostAdapter>(self);
         zoom_ = zoom::kDefaultZoom;
         sourceView_ = false;
         wrap_ = true;
@@ -2908,12 +2929,10 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 }
 - (void)clearOpenRecentMenu:(id)sender {
     (void)sender;
-    settings_.settings().recentFiles.clear();
-    settings_.Save();
-    // The welcome screen shows the same list, so it reads again.
-    if (app_->WelcomeMode()) {
-        [self showWelcomeScreen];
-    }
+    const unsigned effects = settingsui::Apply(
+        settings_.settings(), settingsui::SettingId::ClearRecent, 0);
+    [self performSettingsEffects:effects
+                       settingId:settingsui::SettingId::ClearRecent];
 }
 - (void)showHelp:(id)sender {
     (void)sender;
@@ -3032,11 +3051,6 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     [self OnToggleOutline];
     [self toolbarSync];
 }
-- (void)toggleLineNumbers:(id)sender {
-    (void)sender;
-    [self OnToggleLineNumbers];
-    [self toolbarSync];
-}
 - (void)toggleWrap:(id)sender {
     (void)sender;
     [self OnToggleWrap];
@@ -3049,11 +3063,12 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 - (void)toggleTheme:(id)sender {
     (void)sender;
     const bool dark = platform::AppAppearance() == theme::Appearance::Dark;
-    settings_.settings().themeMode = static_cast<int>(
-        dark ? theme::ThemeMode::Light : theme::ThemeMode::Dark);
-    settings_.Save();
-    [self applyThemeMode];
-    [self toolbarSync];
+    const unsigned effects = settingsui::Apply(
+        settings_.settings(), settingsui::SettingId::Theme,
+        static_cast<int>(dark ? theme::ThemeMode::Light
+                              : theme::ThemeMode::Dark));
+    [self performSettingsEffects:effects
+                       settingId:settingsui::SettingId::Theme];
 }
 
 // Pushes the stored mode into AppKit. Nil is the only value that hands
@@ -3972,7 +3987,10 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 }
 
 - (void)OnZoomReset {
-    [self setZoom:zoom::kDefaultZoom];
+    const unsigned effects = settingsui::Apply(
+        settings_.settings(), settingsui::SettingId::Zoom, 0);
+    [self performSettingsEffects:effects
+                       settingId:settingsui::SettingId::Zoom];
 }
 
 - (void)OnToggleSourceView {
@@ -4150,7 +4168,8 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     // The settings are a standard window now, with the system's own
     // controls. The JSON file stays the place they live.
     if (!settingsWindow_) {
-        settingsWindow_ = [[MacSettingsWindow alloc] initWithHost:self];
+        settingsWindow_ = [[MacSettingsWindow alloc]
+            initWithHost:settingsHost_.get()];
     }
     [settingsWindow_ showSettings];
 }
@@ -4189,41 +4208,54 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     [view_ setNeedsDisplay:YES];
 }
 
-// The outline switch reads the pane and goes through the same command
-// the View menu takes.
-- (BOOL)settingsOutlineVisible {
-    return outlineVisible_;
-}
-
+// The outline switch reads the preference even when the current document has
+// no headings, so the settings window can change what the next document shows.
 - (void)applyOutlineVisible:(BOOL)visible {
-    if (visible == outlinePreferred_) return;
-    [self OnToggleOutline];
+    if ((visible != NO) == outlinePreferred_) return;
+    const unsigned effects = settingsui::Apply(
+        settings_.settings(), settingsui::SettingId::Outline,
+        visible == YES ? 1 : 0);
+    [self performSettingsEffects:effects
+                       settingId:settingsui::SettingId::Outline];
 }
 
-// The analytics switch: a stored setting, and the file is written the
-// moment it changes so a crash cannot lose the choice.
-- (BOOL)settingsAnalyticsEnabled {
-    return settings_.settings().analyticsEnabled ? YES : NO;
+- (AppSettings&)settingsForHost {
+    return settings_.settings();
 }
 
-- (void)applyAnalyticsEnabled:(BOOL)enabled {
-    settings_.settings().analyticsEnabled = enabled != NO;
-    settings_.Save();
+- (std::string)settingsVersion {
+    return platform::MacAppVersion();
 }
 
-// The line-number switch for the rendered document. It is the same
-// stored field the View menu item flips, and the settings file is
-// written the moment it changes.
-- (BOOL)settingsDocumentLineNumbers {
-    return settings_.settings().documentLineNumbers ? YES : NO;
-}
-
-- (void)applyDocumentLineNumbers:(BOOL)enabled {
-    settings_.settings().documentLineNumbers = enabled != NO;
-    settings_.Save();
-    if (content_) {
+- (void)performSettingsEffects:(unsigned)effects
+                     settingId:(settingsui::SettingId)setting {
+    if (effects & settingsui::kSave) settings_.Save();
+    if (effects & settingsui::kTheme) {
+        [self applyThemeMode];
+        [self toolbarSync];
+    }
+    if (effects & settingsui::kOutline) {
+        outlinePreferred_ = settings_.settings().outlineVisible;
+        [self applyOutlineState];
+        [self toolbarSync];
+    }
+    if (effects & settingsui::kLineNumbers && content_) {
         content_->SetDocumentLineNumbers(
             settings_.settings().documentLineNumbers);
+        [view_ setNeedsDisplay:YES];
+        [self toolbarSync];
+    }
+    if (effects & settingsui::kZoom) {
+        [self setZoom:settings_.settings().zoomFactor quietly:YES];
+    }
+    if (effects & settingsui::kDefaultReader) [self OnSetAsDefaultReader];
+    if (effects & settingsui::kClearRecent) {
+        settings_.ClearRecentFiles();
+        settings_.Save();
+        if (app_->WelcomeMode()) [self showWelcomeScreen];
+    }
+    if (effects & settingsui::kOpenUrl) {
+        (void)platform::OpenExternalUrl(settingsui::Url(setting));
     }
 }
 
@@ -4460,28 +4492,16 @@ static const commands::CommandSpec* ToolbarCommand(NSString* identifier) {
 // whether the pane can follow it.
 - (void)OnToggleOutline {
     if (!outlineHasHeadings_) return;
-    outlinePreferred_ = !outlinePreferred_;
-    settings_.settings().outlineVisible = outlinePreferred_;
-    settings_.Save();
-    [self applyOutlineState];
+    const unsigned effects = settingsui::Apply(
+        settings_.settings(), settingsui::SettingId::Outline,
+        outlinePreferred_ ? 0 : 1);
+    [self performSettingsEffects:effects
+                       settingId:settingsui::SettingId::Outline];
 }
 
 // Usage statistics has no View item since 2026-11-30. The owner keeps the
 // choice in the settings window only: its checkbox reads and writes the
 // same stored field, so the setting did not change, only the surface.
-
-// The line numbers in the rendered document, the same stored field the
-// settings window checkbox edits. The source view has no setting and
-// keeps its numbers either way.
-- (void)OnToggleLineNumbers {
-    settings_.settings().documentLineNumbers =
-        !settings_.settings().documentLineNumbers;
-    settings_.Save();
-    if (content_) {
-        content_->SetDocumentLineNumbers(
-            settings_.settings().documentLineNumbers);
-    }
-}
 
 - (void)OnToggleMark {
     app_->ToggleMarkSelection();

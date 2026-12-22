@@ -268,6 +268,7 @@ void MacSettings::Load() {
     std::ifstream file(path_, std::ios::binary);
     if (!file) {
         // A missing settings file is not an error. The defaults stand.
+        NormalizeSettings(settings_);
         return;
     }
 
@@ -304,9 +305,6 @@ void MacSettings::Load() {
 
     if (FindJsonNumber(text, "themeMode", &number)) {
         settings_.themeMode = static_cast<int>(number);
-        if (settings_.themeMode < 0 || settings_.themeMode > 2) {
-            settings_.themeMode = static_cast<int>(theme::kDefaultThemeMode);
-        }
     }
     if (FindJsonNumber(text, "zoomFactor", &number)) {
         settings_.zoomFactor = static_cast<float>(number);
@@ -314,8 +312,6 @@ void MacSettings::Load() {
 
     if (FindJsonNumber(text, "printScale", &number)) {
         settings_.printScale = static_cast<float>(number);
-        if (settings_.printScale < 0.5f) settings_.printScale = 0.5f;
-        if (settings_.printScale > 2.0f) settings_.printScale = 2.0f;
     }
 
     if (FindJsonNumber(text, "outlineWidthDip", &number)) {
@@ -345,6 +341,7 @@ void MacSettings::Load() {
         recentFiles_.push_back(path);
         if (recentFiles_.size() >= kMaxRecentEntries) break;
     }
+    NormalizeSettings(settings_);
 }
 
 bool MacSettings::Save() const {
@@ -426,6 +423,10 @@ void MacSettings::AddRecentFile(const std::string& path) {
     if (recentFiles_.size() > kMaxRecentEntries) {
         recentFiles_.resize(kMaxRecentEntries);
     }
+}
+
+void MacSettings::ClearRecentFiles() {
+    recentFiles_.clear();
 }
 
 void MacSettings::RemoveRecentFile(const std::string& path) {

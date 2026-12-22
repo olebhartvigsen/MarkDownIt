@@ -23,6 +23,7 @@
 #include "autoformat.h"
 #include "inputfilter.h"
 #include "settings.h"
+#include "settingsmodel.h"
 #include "thememode.h"
 #include "theme_model.h"
 #include "welcome_screen.h"
@@ -39,7 +40,7 @@
 // answer from there, so the Windows ribbon and the mac strip read
 // one query and cannot drift apart.
 
-class AppWindow {
+class AppWindow : public settingsui::SettingsHost {
 public:
     AppWindow();
     ~AppWindow();
@@ -69,6 +70,7 @@ public:
     float ViewHeightDip();
 
     void ToggleOutline();
+    void SetOutlinePreference(bool visible);
     void SyncOutlinePane();
 
     // The anonymous usage statistics switch. Windows has no settings
@@ -76,10 +78,8 @@ public:
     // setting, writes it and repaints the button.
     bool AnalyticsEnabled() const { return settings_.analyticsEnabled; }
 
-    // Line numbers in the normal document view. Off by default; the
-    // toggle flips the shared setting, writes it and repaints the ribbon
-    // button. The source view ignores it and always numbers its lines.
-    void ToggleLineNumbers();
+    // The line-number setting is edited in Settings. The source view always
+    // keeps its own numbers.
     bool DocumentLineNumbers() const { return settings_.documentLineNumbers; }
 
     // The appearance. System follows the OS and is the default; Light and
@@ -108,6 +108,10 @@ public:
     void UpdateOutlineActiveFromView();
     std::vector<OutlineItem> OutlineItems() const { return outline_items_; }
     void ShowAbout();
+    void ShowSettings();
+    AppSettings& Settings() override { return settings_; }
+    std::string Version() const override;
+    void Perform(unsigned effects, settingsui::SettingId id) override;
     bool Save();
     bool SaveAs();
     // File > Print: the classic Windows panel and printer DC over the
@@ -166,12 +170,8 @@ public:
     bool HasSelection() const { return !sel_.Empty(); }
     bool SelectionHasMarker() const;
 
-    // Settings (Fil menu)
-    bool IsMdRegistered() const;
-    void ToggleMdAssociation();
-    int  GetContentWidthMode() const;
+    // Settings dialog controls.
     void SetContentWidthMode(int mode);
-    void InvalidateSettingsButtons();
 
     void ShowContextMenu(int x, int y);
     void SelectAll();

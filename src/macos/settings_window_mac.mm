@@ -1,120 +1,405 @@
-// The Settings window, built from the standard controls: a titled
-// window with a small form of rows, the way the system's own settings
-// windows are laid out. Every row goes through the same commands the
-// menu items take.
-
 #import "settings_window_mac.h"
 
-#include "strings_mac.h"
+#include <algorithm>
 
-@implementation MacSettingsWindow {
-    id<MacSettingsHost> host_;
-    NSButton* outlineCheckbox_;
-    NSButton* analyticsCheckbox_;
-    NSButton* lineNumbersCheckbox_;
+#include "strings_mac.h"
+#include "theme.h"
+
+namespace {
+
+NSString* SettingString(const char* text) {
+    return [NSString stringWithUTF8String:text ? text : ""];
 }
 
-- (instancetype)initWithHost:(id<MacSettingsHost>)host {
-    // A settings window does not resize, so the style mask carries
-    // only the title and the close button.
+NSString* CategorySymbol(settingsui::Category category) {
+    switch (category) {
+    case settingsui::Category::General: return @"gearshape";
+    case settingsui::Category::Appearance: return @"paintpalette";
+    case settingsui::Category::Documents: return @"doc.text";
+    case settingsui::Category::Privacy: return @"hand.raised";
+    case settingsui::Category::About: return @"info.circle";
+    }
+    return @"gearshape";
+}
+
+}  // namespace
+
+@implementation MacSettingsWindow {
+    settingsui::SettingsHost* host_;
+    NSSplitView* splitView_;
+    NSTableView* sidebar_;
+    NSScrollView* contentScroll_;
+    settingsui::Category selectedCategory_;
+    NSMutableDictionary<NSNumber*, NSControl*>* controls_;
+}
+
+- (instancetype)initWithHost:(settingsui::SettingsHost*)host {
     NSWindow* window = [[NSWindow alloc]
-        initWithContentRect:NSMakeRect(0, 0, 380, 160)
+        initWithContentRect:NSMakeRect(0.0, 0.0,
+                                      kSettingsMetrics.windowWidth,
+                                      kSettingsMetrics.windowHeight)
                   styleMask:(NSWindowStyleMaskTitled |
-                             NSWindowStyleMaskClosable)
+                             NSWindowStyleMaskClosable |
+                             NSWindowStyleMaskResizable)
                     backing:NSBackingStoreBuffered
                       defer:NO];
     self = [super initWithWindow:window];
-    if (!self) {
-        return nil;
-    }
+    if (!self) return nil;
+
     host_ = host;
+    selectedCategory_ = settingsui::Category::General;
+    controls_ = [[NSMutableDictionary alloc] init];
     [window setTitle:macstrings::kSettingsWindowTitle];
     [window setReleasedWhenClosed:NO];
+    [window setMinSize:NSMakeSize(kSettingsMetrics.windowWidth,
+                                  kSettingsMetrics.windowHeight)];
+    [window setDelegate:self];
 
-    // The rows: a section header, the outline switch, the line-number
-    // switch and the analytics switch. The document width row is gone
-    // on purpose: the pane always fits the window with the margin the
-    // padding leaves, so there is nothing to set.
-    NSTextField* section =
-        [NSTextField labelWithString:macstrings::kSettingsViewSection];
-    [section setFont:[NSFont systemFontOfSize:0
-                                       weight:NSFontWeightSemibold]];
+    splitView_ = [[NSSplitView alloc] initWithFrame:[[window contentView] bounds]];
+    [splitView_ setVertical:YES];
+    [splitView_ setDividerStyle:NSSplitViewDividerStyleThin];
+    [splitView_ setDelegate:self];
+    [splitView_ setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
 
-    outlineCheckbox_ = [NSButton checkboxWithTitle:macstrings::kSettingsOutlineLabel
-                                            target:self
-                                            action:@selector(outlineChanged:)];
+    NSScrollView* sidebarScroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
+    [sidebarScroll setBorderType:NSNoBorder];
+    [sidebarScroll setHasVerticalScroller:YES];
+    [sidebarScroll setAutohidesScrollers:YES];
 
-    lineNumbersCheckbox_ =
-        [NSButton checkboxWithTitle:macstrings::kSettingsLineNumbersLabel
-                             target:self
-                             action:@selector(lineNumbersChanged:)];
+    sidebar_ = [[NSTableView alloc] initWithFrame:NSZeroRect];
+    NSTableColumn* column = [[NSTableColumn alloc]
+        initWithIdentifier:@"SettingsCategory"];
+    [sidebar_ addTableColumn:column];
+    [sidebar_ setHeaderView:nil];
+    [sidebar_ setRowHeight:32.0];
+    [sidebar_ setIntercellSpacing:NSMakeSize(0.0, 4.0)];
+    [sidebar_ setDataSource:self];
+    [sidebar_ setDelegate:self];
+    [sidebar_ setSelectionHighlightStyle:
+                  NSTableViewSelectionHighlightStyleRegular];
+    [sidebar_ setUsesAutomaticRowHeights:NO];
+    [sidebar_ setColumnAutoresizingStyle:
+                  NSTableViewUniformColumnAutoresizingStyle];
+    [sidebarScroll setDocumentView:sidebar_];
 
-    analyticsCheckbox_ =
-        [NSButton checkboxWithTitle:macstrings::kSettingsAnalyticsLabel
-                             target:self
-                             action:@selector(analyticsChanged:)];
+    contentScroll_ = [[NSScrollView alloc] initWithFrame:NSZeroRect];
+    [contentScroll_ setBorderType:NSNoBorder];
+    [contentScroll_ setHasVerticalScroller:YES];
+    [contentScroll_ setAutohidesScrollers:YES];
+    [contentScroll_ setDrawsBackground:NO];
 
-    NSStackView* stack =
-        [NSStackView stackViewWithViews:@[ section, outlineCheckbox_,
-                                           lineNumbersCheckbox_,
-                                           analyticsCheckbox_ ]];
-    [stack setOrientation:NSUserInterfaceLayoutOrientationVertical];
-    [stack setAlignment:NSLayoutAttributeLeading];
-    [stack setSpacing:12.0];
-    [stack setEdgeInsets:NSEdgeInsetsMake(20.0, 20.0, 20.0, 20.0)];
-    [window setContentView:stack];
-
-    // The window takes the size the rows ask for, with the system's
-    // spacing.
-    NSSize fit = [stack fittingSize];
-    if (fit.width < 240.0 || fit.height < 100.0) {
-        fit = NSMakeSize(380.0, 160.0);
-    }
-    [window setContentSize:fit];
+    [splitView_ addSubview:sidebarScroll];
+    [splitView_ addSubview:contentScroll_];
+    [window setContentView:splitView_];
+    [splitView_ setPosition:kSettingsMetrics.sidebarWidth
+         ofDividerAtIndex:0];
+    [self rebuildContent];
+    [sidebar_ reloadData];
+    [sidebar_ selectRowIndexes:[NSIndexSet indexSetWithIndex:0]
+          byExtendingSelection:NO];
     return self;
 }
 
 - (void)showSettings {
-    // Read the app's state every time the window comes up, so another
-    // part of the app (the View menu, the ribbon) can never leave the
-    // controls stale.
-    [outlineCheckbox_
-        setState:[host_ settingsOutlineVisible] ? NSControlStateValueOn
-                                                : NSControlStateValueOff];
-    [lineNumbersCheckbox_
-        setState:[host_ settingsDocumentLineNumbers] ? NSControlStateValueOn
-                                                     : NSControlStateValueOff];
-    [analyticsCheckbox_
-        setState:[host_ settingsAnalyticsEnabled] ? NSControlStateValueOn
-                                                  : NSControlStateValueOff];
-    if (![[self window] isVisible]) {
-        [[self window] center];
-    }
+    [self selectCategory:selectedCategory_];
+    if (![[self window] isVisible]) [[self window] center];
     [self showWindow:nil];
     [[self window] makeKeyAndOrderFront:nil];
 }
 
-// The outline row: the checkbox state is the pane's visibility.
-- (void)outlineChanged:(id)sender {
-    (void)sender;
-    [host_ applyOutlineVisible:[outlineCheckbox_ state] ==
-                               NSControlStateValueOn];
+- (void)windowDidBecomeKey:(NSNotification*)notification {
+    (void)notification;
+    [self rebuildContent];
 }
 
-// The line-number row: the checkbox state is the stored choice, and the
-// app writes the settings file when it changes.
-- (void)lineNumbersChanged:(id)sender {
-    (void)sender;
-    [host_ applyDocumentLineNumbers:[lineNumbersCheckbox_ state] ==
-                                    NSControlStateValueOn];
+- (NSInteger)numberOfRowsInTableView:(NSTableView*)tableView {
+    (void)tableView;
+    return static_cast<NSInteger>(settingsui::Categories().size());
 }
 
-// The analytics row: the checkbox state is the stored choice, and the
-// app writes the settings file when it changes.
-- (void)analyticsChanged:(id)sender {
-    (void)sender;
-    [host_ applyAnalyticsEnabled:[analyticsCheckbox_ state] ==
-                                 NSControlStateValueOn];
+- (NSView*)tableView:(NSTableView*)tableView
+   viewForTableColumn:(NSTableColumn*)tableColumn
+                  row:(NSInteger)row {
+    (void)tableView;
+    (void)tableColumn;
+    const auto categories = settingsui::Categories();
+    if (row < 0 || static_cast<size_t>(row) >= categories.size()) return nil;
+    const settingsui::Category category = categories[static_cast<size_t>(row)];
+
+    NSTableCellView* cell = [[NSTableCellView alloc] init];
+    NSStackView* stack = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    [stack setOrientation:NSUserInterfaceLayoutOrientationHorizontal];
+    [stack setAlignment:NSLayoutAttributeCenterY];
+    [stack setSpacing:8.0];
+    [stack setEdgeInsets:NSEdgeInsetsMake(0.0, 12.0, 0.0, 12.0)];
+
+    NSImageView* icon = [[NSImageView alloc] initWithFrame:NSZeroRect];
+    [icon setImage:[NSImage imageWithSystemSymbolName:
+                                CategorySymbol(category)
+                              accessibilityDescription:nil]];
+    [[icon image] setSize:NSMakeSize(16.0, 16.0)];
+
+    NSTextField* label = [NSTextField labelWithString:
+                            SettingString(settingsui::Title(category))];
+    [label setFont:[NSFont systemFontOfSize:13.0
+                                      weight:NSFontWeightMedium]];
+    [stack addArrangedSubview:icon];
+    [stack addArrangedSubview:label];
+    [cell setTextField:label];
+    [cell addSubview:stack];
+    [stack setFrame:[cell bounds]];
+    [stack setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+    return cell;
+}
+
+- (void)tableViewSelectionDidChange:(NSNotification*)notification {
+    (void)notification;
+    const auto categories = settingsui::Categories();
+    const NSInteger row = [sidebar_ selectedRow];
+    if (row < 0 || static_cast<size_t>(row) >= categories.size()) return;
+    [self selectCategory:categories[static_cast<size_t>(row)]];
+}
+
+- (CGFloat)splitView:(NSSplitView*)splitView
+constrainMinCoordinate:(CGFloat)proposedMinimumPosition
+         ofSubviewAt:(NSInteger)dividerIndex {
+    (void)splitView;
+    (void)dividerIndex;
+    (void)proposedMinimumPosition;
+    return kSettingsMetrics.sidebarWidth;
+}
+
+- (CGFloat)splitView:(NSSplitView*)splitView
+constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
+         ofSubviewAt:(NSInteger)dividerIndex {
+    (void)splitView;
+    (void)dividerIndex;
+    (void)proposedMaximumPosition;
+    return kSettingsMetrics.sidebarWidth;
+}
+
+- (void)selectCategory:(settingsui::Category)category {
+    selectedCategory_ = category;
+    const auto categories = settingsui::Categories();
+    for (size_t i = 0; i < categories.size(); ++i) {
+        if (categories[i] == category) {
+            [sidebar_ selectRowIndexes:[NSIndexSet indexSetWithIndex:i]
+                   byExtendingSelection:NO];
+            break;
+        }
+    }
+    [self rebuildContent];
+}
+
+- (void)selectCategoryForTesting:(settingsui::Category)category {
+    [self selectCategory:category];
+}
+
+- (NSControl*)controlForSetting:(settingsui::SettingId)setting {
+    return [controls_ objectForKey:@(static_cast<NSInteger>(setting))];
+}
+
+- (NSUInteger)controlCountForTesting {
+    return [controls_ count];
+}
+
+- (void)rebuildContent {
+    if (!host_) return;
+    [controls_ removeAllObjects];
+
+    NSStackView* page = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    [page setOrientation:NSUserInterfaceLayoutOrientationVertical];
+    [page setAlignment:NSLayoutAttributeCenterX];
+    [page setSpacing:kSettingsMetrics.padding];
+    [page setEdgeInsets:NSEdgeInsetsMake(kSettingsMetrics.padding,
+                                        kSettingsMetrics.padding,
+                                        kSettingsMetrics.padding,
+                                        kSettingsMetrics.padding)];
+
+    if (selectedCategory_ == settingsui::Category::About) {
+        NSImageView* icon = [NSImageView imageViewWithImage:
+            [NSImage imageNamed:NSImageNameApplicationIcon]];
+        [icon setImageScaling:NSImageScaleProportionallyUpOrDown];
+        [icon addConstraint:[NSLayoutConstraint constraintWithItem:icon
+                                                         attribute:NSLayoutAttributeWidth
+                                                         relatedBy:NSLayoutRelationEqual
+                                                            toItem:nil
+                                                         attribute:NSLayoutAttributeNotAnAttribute
+                                                        multiplier:1.0
+                                                          constant:64.0]];
+        [icon addConstraint:[NSLayoutConstraint constraintWithItem:icon
+                                                         attribute:NSLayoutAttributeHeight
+                                                         relatedBy:NSLayoutRelationEqual
+                                                            toItem:nil
+                                                         attribute:NSLayoutAttributeNotAnAttribute
+                                                        multiplier:1.0
+                                                          constant:64.0]];
+        [page addArrangedSubview:icon];
+    }
+
+    NSTextField* title = [NSTextField labelWithString:
+        SettingString(settingsui::Title(selectedCategory_))];
+    [title setFont:[NSFont systemFontOfSize:22.0
+                                      weight:NSFontWeightSemibold]];
+    [page addArrangedSubview:title];
+
+    const std::vector<settingsui::Row> rows =
+        settingsui::Rows(settingsui::Port::Mac, selectedCategory_);
+    NSBox* card = [[NSBox alloc] initWithFrame:NSZeroRect];
+    [card setBoxType:NSBoxCustom];
+    [card setBorderType:NSLineBorder];
+    [card setCornerRadius:kSettingsMetrics.cardRadius];
+    [card setContentViewMargins:NSMakeSize(0.0, 0.0)];
+    [card setTitlePosition:NSNoTitle];
+    [card setFillColor:[NSColor controlBackgroundColor]];
+
+    NSStackView* cardStack = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    [cardStack setOrientation:NSUserInterfaceLayoutOrientationVertical];
+    [cardStack setAlignment:NSLayoutAttributeWidth];
+    [cardStack setSpacing:0.0];
+    for (size_t i = 0; i < rows.size(); ++i) {
+        if (i > 0) {
+            NSBox* divider = [[NSBox alloc] initWithFrame:NSZeroRect];
+            [divider setBoxType:NSBoxSeparator];
+            [cardStack addArrangedSubview:divider];
+        }
+        [cardStack addArrangedSubview:[self viewForRow:rows[i]]];
+    }
+    [card setContentView:cardStack];
+    [page addArrangedSubview:card];
+    [page addConstraint:[NSLayoutConstraint constraintWithItem:card
+                                                     attribute:NSLayoutAttributeWidth
+                                                     relatedBy:NSLayoutRelationEqual
+                                                        toItem:page
+                                                     attribute:NSLayoutAttributeWidth
+                                                    multiplier:0.9
+                                                      constant:0.0]];
+    const NSSize fit = [page fittingSize];
+    const CGFloat width = std::max<CGFloat>(
+        fit.width, NSWidth([contentScroll_ contentView].bounds));
+    [page setFrameSize:NSMakeSize(width, fit.height)];
+    [contentScroll_ setDocumentView:page];
+}
+
+- (NSView*)viewForRow:(const settingsui::Row&)row {
+    NSStackView* line = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    [line setOrientation:NSUserInterfaceLayoutOrientationHorizontal];
+    [line setAlignment:NSLayoutAttributeCenterY];
+    [line setSpacing:16.0];
+    [line setEdgeInsets:NSEdgeInsetsMake(12.0, 16.0, 12.0, 16.0)];
+
+    NSStackView* text = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    [text setOrientation:NSUserInterfaceLayoutOrientationVertical];
+    [text setAlignment:NSLayoutAttributeLeading];
+    [text setSpacing:3.0];
+    NSTextField* label = [NSTextField labelWithString:SettingString(row.label)];
+    [label setFont:[NSFont systemFontOfSize:13.0
+                                      weight:NSFontWeightMedium]];
+    [text addArrangedSubview:label];
+    if (row.help[0] && row.kind != settingsui::Kind::Info) {
+        NSTextField* help = [NSTextField labelWithString:SettingString(row.help)];
+        [help setTextColor:[NSColor secondaryLabelColor]];
+        [help setFont:[NSFont systemFontOfSize:11.0]];
+        [help setMaximumNumberOfLines:3];
+        [text addArrangedSubview:help];
+    }
+
+    NSControl* control = nil;
+    switch (row.kind) {
+    case settingsui::Kind::Switch: {
+        NSSwitch* button = [[NSSwitch alloc] initWithFrame:NSZeroRect];
+        [button setTarget:self];
+        [button setAction:@selector(settingChanged:)];
+        control = button;
+        break;
+    }
+    case settingsui::Kind::Choice: {
+        NSPopUpButton* popup = [[NSPopUpButton alloc]
+            initWithFrame:NSZeroRect pullsDown:NO];
+        for (const char* choice : settingsui::Choices(row.id)) {
+            [popup addItemWithTitle:SettingString(choice)];
+        }
+        [popup setTarget:self];
+        [popup setAction:@selector(settingChanged:)];
+        control = popup;
+        break;
+    }
+    case settingsui::Kind::Button: {
+        NSButton* button = [NSButton buttonWithTitle:SettingString(row.button)
+                                               target:self
+                                               action:@selector(settingButton:)];
+        [button setBezelStyle:NSBezelStyleRounded];
+        control = button;
+        break;
+    }
+    case settingsui::Kind::Info: {
+        NSString* value = row.id == settingsui::SettingId::Version
+            ? [NSString stringWithFormat:@"Version %@",
+                SettingString(host_->Version().c_str())]
+            : SettingString(row.help);
+        NSTextField* info = [NSTextField labelWithString:value];
+        [info setTextColor:[NSColor secondaryLabelColor]];
+        control = info;
+        break;
+    }
+    }
+
+    if (control) {
+        [control setTag:static_cast<NSInteger>(row.id)];
+        [controls_ setObject:control
+                     forKey:@(static_cast<NSInteger>(row.id))];
+        [self syncControl:control forSetting:row.id];
+    }
+    [line addArrangedSubview:text];
+    if (control) [line addArrangedSubview:control];
+    [line addConstraint:[NSLayoutConstraint constraintWithItem:line
+                                                     attribute:NSLayoutAttributeHeight
+                                                     relatedBy:NSLayoutRelationGreaterThanOrEqual
+                                                        toItem:nil
+                                                     attribute:NSLayoutAttributeNotAnAttribute
+                                                    multiplier:1.0
+                                                      constant:kSettingsMetrics.rowHeight]];
+    return line;
+}
+
+- (void)syncControl:(NSControl*)control
+         forSetting:(settingsui::SettingId)setting {
+    if (!host_) return;
+    const int value = settingsui::Value(host_->Settings(), setting);
+    if ([control isKindOfClass:[NSSwitch class]]) {
+        [(NSSwitch*)control setState:value != 0 ? NSControlStateValueOn
+                                                : NSControlStateValueOff];
+    } else if ([control isKindOfClass:[NSPopUpButton class]]) {
+        [(NSPopUpButton*)control selectItemAtIndex:value];
+    }
+    if (setting == settingsui::SettingId::Zoom &&
+        [control isKindOfClass:[NSButton class]]) {
+        [control setToolTip:[NSString stringWithFormat:@"Current zoom: %d%%",
+                                                      value]];
+    }
+}
+
+- (void)settingChanged:(id)sender {
+    [self applySettingFrom:sender];
+}
+
+- (void)settingButton:(id)sender {
+    [self applySettingFrom:sender];
+}
+
+- (void)applySettingFrom:(NSControl*)sender {
+    if (!host_) return;
+    const auto setting = static_cast<settingsui::SettingId>([sender tag]);
+    int value = 0;
+    if ([sender isKindOfClass:[NSSwitch class]]) {
+        value = [(NSSwitch*)sender state] == NSControlStateValueOn ? 1 : 0;
+    } else if ([sender isKindOfClass:[NSPopUpButton class]]) {
+        value = static_cast<int>([(NSPopUpButton*)sender indexOfSelectedItem]);
+    }
+    const unsigned effects =
+        settingsui::Apply(host_->Settings(), setting, value);
+    host_->Perform(effects, setting);
+    [self rebuildContent];
 }
 
 @end

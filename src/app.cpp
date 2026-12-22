@@ -30,6 +30,7 @@
 #include "print_winrt.h"
 #include "layout/print_pages.h"
 #include "print_pdf.h"
+#include "settings_window_win.h"
 
 namespace platform {
 
@@ -566,20 +567,7 @@ bool AppWindow::Init(HINSTANCE hInst, int nCmdShow, const std::wstring& cmdLine)
         // mac app does before its first document.
         renderer_.SetEditing(editing_);
 
-        // The saved width must also be visible in the File menu. The
-        // framework drops a Label invalidation for a command whose
-        // view does not exist yet, and the File menu realizes its
-        // items lazily at the first open, so this timer alone does
-        // not carry the checkmark on the very first popup (live
-        // trace: startup timer 6 fired, yet the first popup build
-        // issued no Label query). The primary first-open marking is
-        // the Enabled-query push in ribbon.cpp's UpdateProperty; this
-        // timer stays as the deferred invalidation for the realized
-        // case, which a width change also uses. Harmless when
-        // dropped.
-        if (hwnd_) {
-            SetTimer(hwnd_, 6, 350, nullptr);
-        }
+        // The renderer uses the saved width from the first frame.
     }
 
     return true;
@@ -935,6 +923,9 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
                 break;
             case commands::CommandId::Outline:
                 ToggleOutline();
+                break;
+            case commands::CommandId::Settings:
+                ShowSettings();
                 break;
             case commands::CommandId::ZoomIn:
                 ZoomIn();
@@ -6700,7 +6691,8 @@ void AppWindow::ZoomOut() {
 }
 
 void AppWindow::ResetZoom() {
-    ApplyZoom(renderer_.kDefaultZoom, CenterYDip(rt_), CenterXDip(rt_));
+    Perform(settingsui::Apply(settings_, settingsui::SettingId::Zoom, 0),
+            settingsui::SettingId::Zoom);
     InvalidateCommandStates();
 }
 
@@ -6730,8 +6722,11 @@ float AppWindow::ViewHeightDip() {
 // System is a settings choice rather than a toggle stop, which is also
 // what stops the button from lying about the third state.
 void AppWindow::ToggleThemeMode() {
-    SetThemeMode(appearance_ == theme::Appearance::Dark ? theme::ThemeMode::Light
-                                                       : theme::ThemeMode::Dark);
+    const auto mode = appearance_ == theme::Appearance::Dark
+        ? theme::ThemeMode::Light : theme::ThemeMode::Dark;
+    Perform(settingsui::Apply(settings_, settingsui::SettingId::Theme,
+                              static_cast<int>(mode)),
+            settingsui::SettingId::Theme);
 }
 
 void AppWindow::SetThemeMode(theme::ThemeMode mode) {
@@ -6821,23 +6816,22 @@ void AppWindow::OnSystemThemeChanged() {
 
 void AppWindow::ToggleOutline() {
     if (!outline_.IsCreated()) return;
-    // With no headings the pane is held hidden, so the setting decides.
-    const bool show = outline_items_.empty() ? !settings_.outlineVisible
-                                             : !outline_.IsVisible();
-    // Persist the pane state with the toggle (the pane re-opens as it
-    // was left).
-    settings_.outlineVisible = show;
+    Perform(settingsui::Apply(settings_, settingsui::SettingId::Outline,
+                              settings_.outlineVisible ? 0 : 1),
+            settingsui::SettingId::Outline);
+}
+
+void AppWindow::SetOutlinePreference(bool visible) {
+    settings_.outlineVisible = visible;
+    const bool show = visible && !outline_items_.empty();
+    if (!outline_.IsCreated()) return;
     if (show) {
-        // Refresh on open: the list may be stale from before the last
-        // reparse if the pane was hidden (SetItems is skipped while
-        // hidden to avoid churn on long documents).
         outline_.SetItems(outline_items_);
         UpdateOutlineActive();
     }
     ShowWindow(outline_.Handle(), show ? SW_SHOW : SW_HIDE);
     ResizeContentWindow();
     UpdateScrollInfo();
-    SaveSettings(settings_);
     if (g_pRibbonFramework)
         g_pRibbonFramework->InvalidateUICommand(IDC_CMD_OUTLINE,
             UI_INVALIDATIONS_PROPERTY, &UI_PKEY_BooleanValue);
@@ -6847,28 +6841,7 @@ bool AppWindow::IsOutlineVisible() const {
     return outline_.IsCreated() && outline_.IsVisible();
 }
 
-// Usage statistics has no ribbon toggle since 2026-11-30: the owner keeps
-// the setting in the settings surface only. Windows has no settings window
-// of its own, so the REG value (AnalyticsEnabled) is read at launch and
-// written only by a settings surface that does not exist here yet; the mac
-// settings window carries the checkbox. The stored field is unchanged, and
-// there is no command row left.
-
-// Line numbers in the rendered document, the same stored field the mac
-// checkbox writes (DocumentLineNumbers in the registry). It is off by
-// default, so the ribbon reflects the setting and nothing else; the
-// source view keeps its numbers either way.
-void AppWindow::ToggleLineNumbers() {
-    settings_.documentLineNumbers = !settings_.documentLineNumbers;
-    SaveSettings(settings_);
-    renderer_.SetDocumentLineNumbers(settings_.documentLineNumbers);
-    UpdateScrollInfo();
-    Repaint();
-    if (g_pRibbonFramework)
-        g_pRibbonFramework->InvalidateUICommand(IDC_CMD_LINE_NUMBERS,
-            UI_INVALIDATIONS_PROPERTY, &UI_PKEY_BooleanValue);
-}
-
+// The line-number preference is edited in Settings and applied by Perform.
 void AppWindow::NavigateToHeading(uint32_t offset) {
     // The OpenLink anchor precedent (walk + BlockForOffset +
     // StartSpring), composed into the outline jump. Both modes scroll
@@ -7199,71 +7172,63 @@ void AppWindow::ShowAbout() {
         L"About MarkDownIt", MB_OK | MB_ICONINFORMATION);
 }
 
+void AppWindow::ShowSettings() {
+    if (hwnd_content_) PostMessageW(hwnd_content_, WM_USER + 3, 0, 0);
+}
+
+std::string AppWindow::Version() const {
+    return platform::WindowsAppVersion();
+}
+
+void AppWindow::Perform(unsigned effects, settingsui::SettingId id) {
+    if (effects & settingsui::kSave) SaveSettings(settings_);
+    if (effects & settingsui::kTheme) {
+        SetThemeMode(theme::ThemeModeFromInt(settings_.themeMode));
+    }
+    if (effects & settingsui::kContentWidth) {
+        SetContentWidthMode(settings_.contentWidthMode);
+    }
+    if (effects & settingsui::kOutline) {
+        SetOutlinePreference(settings_.outlineVisible);
+    }
+    if (effects & settingsui::kLineNumbers) {
+        renderer_.SetDocumentLineNumbers(settings_.documentLineNumbers);
+        UpdateScrollInfo();
+        Repaint();
+    }
+    if (effects & settingsui::kZoom) {
+        ApplyZoom(renderer_.kDefaultZoom, CenterYDip(rt_), CenterXDip(rt_));
+    }
+    if (effects & settingsui::kFileAssoc) {
+        if (hwnd_content_) PostMessage(hwnd_content_, WM_USER + 2, 0, 0);
+    }
+    if (effects & settingsui::kClearRecent) {
+        settings_.recentFiles.clear();
+        SaveSettings(settings_);
+        welcome_.SetRecentFiles(settings_.recentFiles);
+        Repaint();
+    }
+    if (effects & settingsui::kOpenUrl) {
+        const std::string text = settingsui::Url(id);
+        const std::wstring wide = textenc::Utf8ToWide(text);
+        ShellExecuteW(hwnd_, L"open", wide.c_str(), nullptr, nullptr,
+                      SW_SHOWNORMAL);
+    }
+    if (g_pRibbonFramework) InvalidateCommandStates();
+}
+
 //
 // Settings (Fil menu)
 //
 
-bool AppWindow::IsMdRegistered() const {
-    return settings_.fileAssoc;
-}
-
-void AppWindow::ToggleMdAssociation() {
-    settings_.fileAssoc = !settings_.fileAssoc;
-    // Defer all side effects (registry writes, SHChangeNotify,
-    // InvalidateUICommand) via PostMessage to avoid re-entrant calls
-    // inside the Ribbon's Execute callback, which causes a CTD.
-    if (hwnd_) {
-        SetTimer(hwnd_, 6, 350, nullptr);
-    }
-    if (hwnd_content_) {
-        PostMessage(hwnd_content_, WM_USER + 2, 0, 0);
-    }
-}
-
-int AppWindow::GetContentWidthMode() const {
-    return settings_.contentWidthMode;
-}
-
 void AppWindow::SetContentWidthMode(int mode) {
-    diag::Trace("SetContentWidthMode enter");
     if (mode < 0 || mode > 3) mode = 0;
     settings_.contentWidthMode = mode;
     renderer_.SetContentWidthMode(mode);
     SaveSettings(settings_);
-    // Defer ALL side effects (InvalidateUICommand, repaint) via PostMessage
-    // to avoid re-entrant calls inside the Ribbon Execute callback.
     layout_cache_.Clear();
     renderer_.ClearSvgCache();
-    diag::Trace("SetContentWidthMode caches cleared");
-    // Defer the invalidation past the closing popup. (The Fil-click CTD was
-    // later root-caused to UpdateProperty returning SysAllocString'd
-    // VT_LPWSTR labels that PropVariantClear frees with CoTaskMemFree,
-    // corrupting the heap; ribbon.cpp now allocates labels with a
-    // CoTaskMemAlloc copy (SetCmdLabel). The 350 ms timer remains as a
-    // cheap guarantee
-    // that invalidation never runs while a popup is animating closed.)
-    // Timer id 6 (free: 1/3/5 are taken on hwnd_).
-    if (hwnd_) {
-        SetTimer(hwnd_, 6, 350, nullptr);
-    }
-    if (hwnd_content_) {
-        PostMessage(hwnd_content_, WM_USER + 1, 0, 0);
-    }
-    diag::Trace("SetContentWidthMode posted");
-}
-
-void AppWindow::InvalidateSettingsButtons() {
-    if (!g_pRibbonFramework) return;
-    g_pRibbonFramework->InvalidateUICommand(IDC_CMD_ASSOC_MD,
-        UI_INVALIDATIONS_PROPERTY, &UI_PKEY_Label);
-    static const UINT widthCmds[] = {
-        IDC_CMD_WIDTH_STD, IDC_CMD_WIDTH_960,
-        IDC_CMD_WIDTH_1600, IDC_CMD_WIDTH_FULL
-    };
-    for (auto cmd : widthCmds) {
-        g_pRibbonFramework->InvalidateUICommand(cmd,
-            UI_INVALIDATIONS_PROPERTY, &UI_PKEY_Label);
-    }
+    if (hwnd_content_) PostMessage(hwnd_content_, WM_USER + 1, 0, 0);
 }
 
 //
@@ -7331,14 +7296,6 @@ LRESULT AppWindow::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 // Debounced window placement save after resize.
                 KillTimer(hwnd_, 5);
                 SaveWinPlacement(hwnd_);
-            } else if (wp == 6) {
-                // Deferred Ribbon button invalidation: the ApplicationMenu
-                // popup has fully closed by now, so invalidating the label
-                // properties cannot corrupt the framework anymore (CTD fix).
-                KillTimer(hwnd_, 6);
-                diag::Trace("timer6 InvalidateSettingsButtons begin");
-                InvalidateSettingsButtons();
-                diag::Trace("timer6 InvalidateSettingsButtons done");
             }
             return 0;
         case FileWatcher::WM_USER_RELOAD: OnFileChangedOnDisk(); return 0;
@@ -7597,8 +7554,12 @@ LRESULT AppWindow::ContentWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 UnregisterMdAssociation();
             }
             SaveSettings(settings_);
-            // Invalidations now run on timer 6 once the Ribbon popup is
-            // fully closed; direct invalidation here corrupts the framework.
+            // Invalidations run after the ribbon popup has closed.
+            return 0;
+        }
+        case WM_USER + 3: {  // Open after the Ribbon closes.
+            SettingsWindowWin::Show(
+                hwnd_, this, appearance_ == theme::Appearance::Dark);
             return 0;
         }
         default: return DefWindowProcW(hwnd, msg, wp, lp);

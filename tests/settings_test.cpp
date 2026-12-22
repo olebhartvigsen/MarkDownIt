@@ -53,6 +53,24 @@ TEST(Settings, AStoredOffBeatsTheDefault) {
 // the setting lives in the settings surface only. The checkbox reads and
 // writes `AppSettings::analyticsEnabled`, whose default is on (the owner's
 // opt-in), and a stored off still beats that default.
+TEST(Settings, NormalizeRepairsValuesFromAnyStore) {
+    AppSettings settings;
+    settings.contentWidthMode = 9;
+    settings.themeMode = -1;
+    settings.zoomFactor = 99.0f;
+    settings.printScale = -4.0f;
+    settings.outlineWidthDip = 4.0f;
+
+    NormalizeSettings(settings);
+
+    EXPECT_TRUE(settings.contentWidthMode == 0);
+    EXPECT_TRUE(settings.themeMode ==
+                static_cast<int>(theme::kDefaultThemeMode));
+    EXPECT_TRUE(settings.zoomFactor == zoom::kMaxZoom);
+    EXPECT_TRUE(settings.printScale == 0.5f);
+    EXPECT_TRUE(settings.outlineWidthDip == 140.0f);
+}
+
 TEST(Settings, TheAnalyticsChoiceIsStoredAndDefaultsOn) {
     const AppSettings settings;
     EXPECT_TRUE(settings.analyticsEnabled);

@@ -300,11 +300,6 @@ const Requirements& RequirementsOf(CommandId id) {
         return kWritable;
     case CommandId::SourceView:
     case CommandId::Wrap:
-    case CommandId::WidthMenu:
-    case CommandId::WidthStandard:
-    case CommandId::Width960:
-    case CommandId::Width1600:
-    case CommandId::WidthFull:
     case CommandId::ZoomReset:
         return kDoc;
     case CommandId::Outline:
@@ -316,9 +311,7 @@ const Requirements& RequirementsOf(CommandId id) {
     case CommandId::ViewRecent:
     case CommandId::TabBar:
         // These are available on every surface: an empty page on the
-        // welcome screen is exactly where a glare hurts most, and the
-        // line-number switch is a preference that never needs a document.
-    case CommandId::LineNumbers:
+        // welcome screen is exactly where a glare hurts most.
     case CommandId::Theme:
         return kAlways;
 
@@ -396,8 +389,6 @@ Mark Checked(CommandId id, const Context& ctx) {
         return ctx.outlineVisible ? Mark::On : Mark::Off;
     case CommandId::Theme:
         return ctx.darkMode ? Mark::On : Mark::Off;
-    case CommandId::LineNumbers:
-        return ctx.lineNumbers ? Mark::On : Mark::Off;
     case CommandId::CsvHeaderRow:
         return ctx.csvHeader ? Mark::On : Mark::Off;
     default:

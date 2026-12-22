@@ -1,0 +1,57 @@
+#import <AppKit/AppKit.h>
+
+#include "settings_window_mac.h"
+
+#include "gtest_lite.h"
+
+namespace {
+
+class FakeSettingsHost final : public settingsui::SettingsHost {
+public:
+    AppSettings& Settings() override { return settings; }
+    std::string Version() const override { return "9.8.7"; }
+    void Perform(unsigned value, settingsui::SettingId setting) override {
+        effects = value;
+        lastSetting = setting;
+    }
+
+    AppSettings settings;
+    unsigned effects = 0;
+    settingsui::SettingId lastSetting = settingsui::SettingId::Version;
+};
+
+}  // namespace
+
+TEST(SettingsWindowMac, EveryModelRowHasANativeControl) {
+    FakeSettingsHost host;
+    MacSettingsWindow* window =
+        [[MacSettingsWindow alloc] initWithHost:&host];
+    ASSERT_TRUE(window != nil);
+
+    for (const settingsui::Category category : settingsui::Categories()) {
+        [window selectCategoryForTesting:category];
+        const auto rows = settingsui::Rows(settingsui::Port::Mac, category);
+        EXPECT_TRUE([window controlCountForTesting] == rows.size());
+        for (const settingsui::Row& row : rows) {
+            EXPECT_TRUE([window controlForSetting:row.id] != nil);
+        }
+    }
+}
+
+TEST(SettingsWindowMac, AnalyticsSwitchWritesTheSharedSetting) {
+    FakeSettingsHost host;
+    host.settings.analyticsEnabled = true;
+    MacSettingsWindow* window =
+        [[MacSettingsWindow alloc] initWithHost:&host];
+    [window selectCategoryForTesting:settingsui::Category::Privacy];
+    NSControl* control =
+        [window controlForSetting:settingsui::SettingId::Analytics];
+    ASSERT_TRUE(control != nil);
+
+    [(NSSwitch*)control setState:NSControlStateValueOff];
+    [control sendAction:[control action] to:[control target]];
+
+    EXPECT_FALSE(host.settings.analyticsEnabled);
+    EXPECT_TRUE(host.effects == settingsui::kSave);
+    EXPECT_TRUE(host.lastSetting == settingsui::SettingId::Analytics);
+}

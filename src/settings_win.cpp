@@ -7,7 +7,6 @@
 
 #include "settings.h"
 
-#include <cmath>
 #include <cstring>
 
 #include <windows.h>
@@ -59,8 +58,6 @@ AppSettings LoadSettings() {
         type == REG_DWORD) {
         s.contentWidthMode = static_cast<int>(val);
     }
-    if (s.contentWidthMode < 0 || s.contentWidthMode > 3)
-        s.contentWidthMode = 0;
 
     // The appearance mode. A missing value is System, the reference
     // guide's default, and an unknown value falls back to it.
@@ -70,7 +67,6 @@ AppSettings LoadSettings() {
         type == REG_DWORD) {
         s.themeMode = static_cast<int>(val);
     }
-    if (s.themeMode < 0 || s.themeMode > 2) s.themeMode = 0;
 
     // Zoom factor: stored as a REG_DWORD holding the float bit pattern.
     // Missing or corrupt values fall back to the default (100%).
@@ -80,9 +76,7 @@ AppSettings LoadSettings() {
         type == REG_DWORD) {
         float zf = 0.0f;
         memcpy(&zf, &val, sizeof(zf));
-        if (std::isfinite(zf)) {
-            s.zoomFactor = zoom::Clamp(zf);
-        }
+        s.zoomFactor = zf;
     }
 
     val = 0; sz = sizeof(val); type = 0;
@@ -91,11 +85,7 @@ AppSettings LoadSettings() {
         type == REG_DWORD) {
         float ps = 0.0f;
         memcpy(&ps, &val, sizeof(ps));
-        if (std::isfinite(ps)) {
-            if (ps < 0.5f) ps = 0.5f;
-            if (ps > 2.0f) ps = 2.0f;
-            s.printScale = ps;
-        }
+        s.printScale = ps;
     }
 
     val = 0; sz = sizeof(val); type = 0;
@@ -110,11 +100,7 @@ AppSettings LoadSettings() {
         type == REG_DWORD) {
         float w = 0.0f;
         memcpy(&w, &val, sizeof(w));
-        if (std::isfinite(w)) {
-            if (w < 140.0f) w = 140.0f;
-            if (w > 420.0f) w = 420.0f;
-            s.outlineWidthDip = w;
-        }
+        s.outlineWidthDip = w;
     }
 
     RegCloseKey(hKey);
@@ -160,6 +146,7 @@ AppSettings LoadSettings() {
         RegCloseKey(hRecent);
     }
 
+    NormalizeSettings(s);
     return s;
 }
 

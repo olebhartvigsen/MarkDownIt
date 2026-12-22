@@ -362,6 +362,7 @@ if(BUILD_TESTS AND APPLE)
         tests/find_table_test.cpp
         tests/linegutter_test.cpp
         tests/settings_test.cpp
+        tests/settings_model_test.cpp
         tests/json_test.cpp
         tests/jsonedit_test.cpp
         tests/json_view_test.cpp
@@ -461,6 +462,8 @@ if(BUILD_TESTS AND APPLE)
     # measure path runs in CI and not only on real hardware.
     target_compile_options(MarkDownIt.tests PRIVATE -Wall -Wextra -Wpedantic)
     target_sources(MarkDownIt.tests PRIVATE
+        tests/settings_mac_test.cpp
+        tests/settings_window_mac_test.mm
         tests/text_engine_mac_test.cpp
         tests/svg_native_mac_test.mm
         tests/svg_interaction_mac_test.mm
@@ -471,6 +474,8 @@ if(BUILD_TESTS AND APPLE)
         src/macos/text_engine_mac.cpp
         src/macos/fonts_mac.mm
         src/macos/crash_trace_mac.cpp
+        src/macos/settings_mac.cpp
+        src/macos/settings_window_mac.mm
         # The renderer's layout arithmetic, driven by its test with a
         # fixed text engine, so the typography runs in CI and not only
         # on real hardware. The renderer links the pieces it draws with.
@@ -536,6 +541,8 @@ elseif(BUILD_TESTS)
         tests/find_table_test.cpp
         tests/linegutter_test.cpp
         tests/settings_test.cpp
+        tests/settings_model_test.cpp
+        tests/settings_window_win_test.cpp
         tests/json_test.cpp
         tests/jsonedit_test.cpp
         tests/json_view_test.cpp

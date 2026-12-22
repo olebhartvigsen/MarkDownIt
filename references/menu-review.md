@@ -59,11 +59,7 @@ The enablement shorthand:
 | Export Word (.docx) / Export as Word… | ExportWord | File menu > Office | File > Office > Export as Word… | doc | inconsistent wording, see F9 |
 | Export PDF / Export as PDF… | ExportPdf | File menu > Office | File > Office > Export as PDF… | doc | inconsistent wording, see F10 |
 | Open in JSON Editor Online… | OpenInJsonEditor | File menu > Office | File > Open in JSON Editor Online… | doc, and the document is .json | identical |
-| Document Width / Reading Width (submenu) | WidthMenu | File menu > Document Width | none | doc (the four entries) | Windows-only, justified (ledger: the width cap row); wording disagrees with the table, see F6 |
-| Standard | WidthStandard | File menu > Document Width | none | doc | Windows-only, justified (ledger: cmdWidthStandard) |
-| 960 px | Width960 | File menu > Document Width | none | doc | Windows-only, justified (ledger: cmdWidth960) |
-| 1600 px | Width1600 | File menu > Document Width | none | doc | Windows-only, justified (ledger: cmdWidth1600) |
-| Full width / Full Width | WidthFull | File menu > Document Width | none | doc | Windows-only, justified; the capitalisation disagrees with the table, see F7 |
+| Content width | none | Settings > Appearance | none | always | Windows-only setting; the mac pane follows its window |
 
 ## Edit and find
 
@@ -93,13 +89,9 @@ The enablement shorthand:
 | Outline | Outline | Home tab > View (toggle) | View > Outline | doc, and the document has headings | identical |
 | Edit / Edit Mode | EditToggle | Edit tab > Editing (toggle) | View > Edit Mode | doc, and the file kind has a second mode (not CSV) | inconsistent wording, see F2 |
 | View Source / Source View | SourceView | Edit tab > Editing (toggle) | View > Source View | doc | inconsistent wording, see F3 |
-| Line numbers / Line Numbers | LineNumbers | Home tab > View (toggle) | View > Line Numbers, plus the settings window checkbox | always | inconsistent capitalisation, see F15 |
+| Line numbers | none | Settings > Documents | Settings > Documents | always | one settings control on both ports |
 
-The View item for usage statistics is gone from both surfaces since
-2026-11-30. The owner kept the setting in the settings surface only: the
-mac settings window checkbox. Windows has no settings window, so the REG
-value remains but no in-app control changes it there. F14 below records
-the wording finding that the removal made moot.
+The usage statistics choice also lives in **Settings > Privacy** on both ports.
 | Theme / Dark Mode | Theme | Home tab > View (toggle) | View > Dark Mode | always | inconsistent wording, see F5 |
 | Show Tab Bar | TabBar | none | View > Show Tab Bar | always | mac-only, justified (ledger: toggleTabBar) |
 | Enter Full Screen | none (AppKit) | none | View > Enter Full Screen | always | mac-only, justified: AppKit's own item |
@@ -216,11 +208,8 @@ listed after them, so they are not mistaken for leftovers.
 5. F5 Theme (ribbon) against Dark Mode (mac and the table). The ribbon
    tooltip already says Dark Mode, so the caption disagrees with its
    own tooltip. Proposal: the ribbon says Dark Mode.
-6. F6 Document Width (ribbon submenu) against Reading Width (the
-   command table). No mac item exists. Proposal: the ribbon says
-   Reading Width.
-7. F7 Full width (ribbon and the runtime label in `src/ribbon.cpp`)
-   against Full Width (the table). Proposal: title case in both.
+6. F6 is closed: document width moved to Settings > Appearance.
+7. F7 is closed with the old File-menu commands.
 8. F8 Import Word (.docx) (ribbon) against Import from Word… (mac and
    the table). Proposal: the ribbon says Import from Word.
 9. F9 Export Word (.docx) against Export as Word…. Proposal: the
@@ -239,7 +228,7 @@ listed after them, so they are not mistaken for leftovers.
     (mac menu). Proposal: sentence case on both, Usage statistics. The
     item was removed from both surfaces on 2026-11-30, so the wording
     finding is moot; the setting lives in the settings surface only.
-15. F15 Line numbers against Line Numbers. Proposal: Line numbers.
+15. F15 is closed: line numbers moved to Settings > Documents.
 
 ### Shortcuts, unified (2)
 

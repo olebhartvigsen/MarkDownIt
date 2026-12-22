@@ -104,6 +104,19 @@ inline std::string ThemeFamilyUtf8(const ThemeFontName& name) {
 #define THEME_CODE_FONT "Cascadia Mono"
 #endif
 
+struct SettingsMetrics {
+    float windowWidth;
+    float windowHeight;
+    float sidebarWidth;
+    float rowHeight;
+    float cardRadius;
+    float padding;
+};
+
+inline constexpr SettingsMetrics kSettingsMetrics = {
+    720.0f, 480.0f, 180.0f, 44.0f, 10.0f, 20.0f,
+};
+
 struct LayoutMetrics {
     // Side gutter and top padding.
     float padX;

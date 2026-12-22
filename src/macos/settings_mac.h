@@ -45,6 +45,9 @@ public:
     // and never has the same file twice.
     void AddRecentFile(const std::string& path);
 
+    // Removes all recent files from the list used by the welcome screen.
+    void ClearRecentFiles();
+
     // Removes a file from the recent list.
     void RemoveRecentFile(const std::string& path);
 

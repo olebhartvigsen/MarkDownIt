@@ -180,6 +180,18 @@
         <Image Source="icons/about_16.png" MinDPI="96"/>
       </Command.SmallImages>
     </Command>
+    <Command Name="cmdSettings" Symbol="IDC_CMD_SETTINGS" Id="10610">
+      <Command.LabelTitle>
+        <String>Settings</String>
+      </Command.LabelTitle>
+      <Command.LargeImages>
+        <Image Source="icons/settings_32.png" MinDPI="96"/>
+        <Image Source="icons/settings_64.png" MinDPI="192"/>
+      </Command.LargeImages>
+      <Command.SmallImages>
+        <Image Source="icons/settings_16.png" MinDPI="96"/>
+      </Command.SmallImages>
+    </Command>
     <Command Name="cmdWrap" Symbol="IDC_CMD_WRAP" Id="10200">
       <Command.LabelTitle>
         <String>Wrap Text</String>
@@ -208,24 +220,6 @@
       </Command.LargeImages>
       <Command.SmallImages>
         <Image Source="icons/outline_16.png" MinDPI="96"/>
-      </Command.SmallImages>
-    </Command>
-    <Command Name="cmdLineNumbers" Symbol="IDC_CMD_LINE_NUMBERS" Id="10609">
-      <Command.LabelTitle>
-        <String>Line numbers</String>
-      </Command.LabelTitle>
-      <Command.TooltipTitle>
-        <String>Show line numbers in the document</String>
-      </Command.TooltipTitle>
-      <Command.TooltipDescription>
-        <String>Number every source line left of the text in the normal document view. Off by default; the source view always shows its numbers.</String>
-      </Command.TooltipDescription>
-      <Command.LargeImages>
-        <Image Source="icons/numbering_32.png" MinDPI="96"/>
-        <Image Source="icons/numbering_64.png" MinDPI="192"/>
-      </Command.LargeImages>
-      <Command.SmallImages>
-        <Image Source="icons/numbering_16.png" MinDPI="96"/>
       </Command.SmallImages>
     </Command>
     <Command Name="cmdTheme" Symbol="IDC_CMD_THEME" Id="10607">
@@ -735,42 +729,6 @@
         <Image Source="icons/edit_16.png" MinDPI="96"/>
       </Command.SmallImages>
     </Command>
-    <Command Name="cmdAssocMd" Symbol="IDC_CMD_ASSOC_MD" Id="10600">
-      <Command.LabelTitle>
-        <String>Associate .md files</String>
-      </Command.LabelTitle>
-      <Command.TooltipTitle>
-        <String>File Association</String>
-      </Command.TooltipTitle>
-      <Command.TooltipDescription>
-        <String>Register .md and .markdown extensions to open in MarkDownIt</String>
-      </Command.TooltipDescription>
-    </Command>
-    <Command Name="cmdWidthStandard" Symbol="IDC_CMD_WIDTH_STD" Id="10601">
-      <Command.LabelTitle>
-        <String>Standard</String>
-      </Command.LabelTitle>
-    </Command>
-    <Command Name="cmdWidth960" Symbol="IDC_CMD_WIDTH_960" Id="10602">
-      <Command.LabelTitle>
-        <String>960 px</String>
-      </Command.LabelTitle>
-    </Command>
-    <Command Name="cmdWidth1600" Symbol="IDC_CMD_WIDTH_1600" Id="10603">
-      <Command.LabelTitle>
-        <String>1600 px</String>
-      </Command.LabelTitle>
-    </Command>
-    <Command Name="cmdWidthFull" Symbol="IDC_CMD_WIDTH_FULL" Id="10604">
-      <Command.LabelTitle>
-        <String>Full Width</String>
-      </Command.LabelTitle>
-    </Command>
-    <Command Name="cmdWidthMenu" Symbol="IDC_CMD_WIDTH_MENU" Id="10605">
-      <Command.LabelTitle>
-        <String>Reading Width</String>
-      </Command.LabelTitle>
-    </Command>
     <Command Name="cmdUndo" Symbol="IDC_CMD_UNDO" Id="10700">
       <Command.LabelTitle>
         <String>Undo</String>
@@ -968,13 +926,7 @@
           </MenuGroup>
           <MenuGroup Class="StandardItems">
             <Button CommandName="cmdAbout" />
-            <Button CommandName="cmdAssocMd" />
-          </MenuGroup>
-          <MenuGroup CommandName="cmdWidthMenu" Class="StandardItems">
-            <Button CommandName="cmdWidthStandard" />
-            <Button CommandName="cmdWidth960" />
-            <Button CommandName="cmdWidth1600" />
-            <Button CommandName="cmdWidthFull" />
+            <Button CommandName="cmdSettings" />
           </MenuGroup>
         </ApplicationMenu>
       </Ribbon.ApplicationMenu>
@@ -996,13 +948,12 @@
             <Button CommandName="cmdUndo" />
             <Button CommandName="cmdRedo" />
           </Group>
-          <Group CommandName="cmdGroupView" SizeDefinition="SevenButtons">
+          <Group CommandName="cmdGroupView" SizeDefinition="SixButtons">
             <Button CommandName="cmdZoomIn" />
             <Button CommandName="cmdZoomOut" />
             <ToggleButton CommandName="cmdEditToggle" />
             <ToggleButton CommandName="cmdWrap" />
             <ToggleButton CommandName="cmdOutline" />
-            <ToggleButton CommandName="cmdLineNumbers" />
             <ToggleButton CommandName="cmdTheme" />
           </Group>
           <Group CommandName="cmdGroupFind" SizeDefinition="OneButton">

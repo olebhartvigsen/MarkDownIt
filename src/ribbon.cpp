@@ -402,25 +402,6 @@ STDMETHODIMP CRibbonCommandHandler::QueryInterface(REFIID iid, void** ppv)
     return S_OK;
 }
 
-// Allocate a VT_LPWSTR value with CoTaskMemAlloc. The Ribbon framework frees
-// UI_PKEY_Label strings through PropVariantClear, which calls CoTaskMemFree;
-// SysAllocString-backed memory freed that way is an allocator mismatch with a
-// 4-byte OLEAUT header offset and corrupts the heap (0xC0000374 in ntdll,
-// WER 2026-09-14 09:25:05). The SDK's UIInitPropertyToString helper is not
-// present in modern Windows SDK headers, so the allocation is done here.
-static HRESULT SetCmdLabel(const wchar_t* label, PROPVARIANT* out)
-{
-    if (!out || !label) return E_POINTER;
-    size_t len = wcslen(label);
-    PWSTR copy = static_cast<PWSTR>(
-        CoTaskMemAlloc((len + 1) * sizeof(wchar_t)));
-    if (!copy) return E_OUTOFMEMORY;
-    wmemcpy(copy, label, len + 1);
-    out->vt = VT_LPWSTR;
-    out->pwszVal = copy;
-    return S_OK;
-}
-
 STDMETHODIMP CRibbonCommandHandler::UpdateProperty(
     UINT nCmdID, REFPROPERTYKEY key,
     const PROPVARIANT* ppropvarCurrentValue,
@@ -452,119 +433,10 @@ STDMETHODIMP CRibbonCommandHandler::UpdateProperty(
         }
     }
 
-    // Settings buttons (Fil menu): dynamic labels reflect current state.
-    // cmdAssocMd shows "Associate .md files" or "Unassociate .md files".
-    // Width entries carry a checkmark prefix on the active width, the
-    // native menu idiom for a chosen item: UICC's content model for a
-    // MenuGroup allows no toggle or checkbox controls, so the mark
-    // rides on the label text.
-    if (ppropvarNewValue && IsEqualPropertyKey(key, UI_PKEY_Label))
-    {
-        diag::TraceFmt("UpdateProperty label branch cmd=%u", nCmdID);
-        if (nCmdID == IDC_CMD_ASSOC_MD)
-        {
-            diag::TraceFmt("UpdateProperty assoc label, IsMdRegistered begin");
-            bool on = (m_pApp && m_pApp->IsMdRegistered());
-            diag::TraceFmt("UpdateProperty assoc label done on=%d", (int)on);
-            const wchar_t* lbl = on
-                ? L"Unassociate .md files"
-                : L"Associate .md files";
-            diag::TraceFmt("assoc label SetCmdLabel begin");
-            HRESULT hrAssoc = SetCmdLabel(lbl, ppropvarNewValue);
-            diag::TraceFmt("assoc label alloc done hr=0x%08X",
-                           (unsigned)hrAssoc);
-            return hrAssoc;
-        }
-        static const UINT widthCmds[4] = {
-            IDC_CMD_WIDTH_STD, IDC_CMD_WIDTH_960,
-            IDC_CMD_WIDTH_1600, IDC_CMD_WIDTH_FULL
-        };
-        static const wchar_t* const widthLabels4[4] = {
-            L"Standard", L"960 px", L"1600 px", L"Full Width"
-        };
-        for (int i = 0; i < 4; ++i) {
-            if (nCmdID == widthCmds[i]) {
-                int mode = m_pApp ? m_pApp->GetContentWidthMode() : 0;
-                // buf lives in the loop body: lbl must not outlive it.
-                // The earlier version built buf inside "if (mode == i)",
-                // so lbl pointed into a dead scope by the time the
-                // trace calls and SetCmdLabel ran, and the mark the
-                // user was supposed to see never survived the trip.
-                wchar_t buf[40];
-                buf[0] = (wchar_t)0x2713;  // check mark
-                buf[1] = L' ';
-                wcsncpy_s(buf + 2, 38, widthLabels4[i], _TRUNCATE);
-                const wchar_t* lbl =
-                    (mode == i) ? buf : widthLabels4[i];
-                diag::TraceFmt("UpdateProperty width label i=%d mode=%d",
-                               i, mode);
-                HRESULT hrWidth = SetCmdLabel(lbl, ppropvarNewValue);
-                diag::TraceFmt("UpdateProperty width label done i=%d hr=0x%08X",
-                               i, (unsigned)hrWidth);
-                return hrWidth;
-            }
-        }
-    }
-
     // Enable/disable format buttons based on edit mode.
     if (ppropvarNewValue && IsEqualPropertyKey(key, UI_PKEY_Enabled))
     {
         diag::TraceFmt("UpdateProperty enabled branch cmd=%u", nCmdID);
-
-        // The File menu realizes its item views lazily at the first
-        // open, so the startup Label invalidation (timer 6 in
-        // InvalidateSettingsButtons) is dropped: no view exists to
-        // mark dirty yet. This Enabled query is the witness that THIS
-        // command's view exists right now, while the popup builds.
-        // Seize the moment: set the marked label as the command's
-        // current value, then invalidate the property (after the set,
-        // a set onto a pending invalidation fails) so the label pass
-        // of the same build re-asks it too. Whichever route the
-        // framework honors, the checkmark rides on the active width
-        // from the first menu open. A failed set is retried on the
-        // next open through the pushedWidthMode tracking.
-        {
-            static const UINT wCmds[4] = {
-                IDC_CMD_WIDTH_STD, IDC_CMD_WIDTH_960,
-                IDC_CMD_WIDTH_1600, IDC_CMD_WIDTH_FULL
-            };
-            static const wchar_t* const wLbls[4] = {
-                L"Standard", L"960 px", L"1600 px", L"Full Width"
-            };
-            static int pushedWidthMode[4] = { -2, -2, -2, -2 };
-            const int mode = m_pApp ? m_pApp->GetContentWidthMode() : 0;
-            for (int i = 0; i < 4; ++i) {
-                if (nCmdID == wCmds[i] && pushedWidthMode[i] != mode) {
-                    wchar_t buf[40];
-                    buf[0] = (wchar_t)0x2713;  // check mark
-                    buf[1] = L' ';
-                    wcsncpy_s(buf + 2, 38, wLbls[i], _TRUNCATE);
-                    const wchar_t* lbl = (mode == i) ? buf : wLbls[i];
-                    const size_t len = wcslen(lbl);
-                    wchar_t* copy = static_cast<wchar_t*>(
-                        CoTaskMemAlloc((len + 1) * sizeof(wchar_t)));
-                    if (copy) {
-                        wcscpy_s(copy, len + 1, lbl);
-                        PROPVARIANT var;
-                        PropVariantInit(&var);
-                        var.vt = VT_LPWSTR;
-                        var.pwszVal = copy;
-                        HRESULT hrSet = g_pRibbonFramework
-                            ? g_pRibbonFramework->SetUICommandProperty(
-                                  wCmds[i], UI_PKEY_Label, var)
-                            : E_FAIL;
-                        if (g_pRibbonFramework) {
-                            g_pRibbonFramework->InvalidateUICommand(
-                                wCmds[i], UI_INVALIDATIONS_PROPERTY,
-                                &UI_PKEY_Label);
-                        }
-                        PropVariantClear(&var);
-                        if (SUCCEEDED(hrSet)) pushedWidthMode[i] = mode;
-                    }
-                    break;
-                }
-            }
-        }
 
         // A dropdown is not a command: the Table Tools button is live
         // while any command inside it can act, which is the same answer
@@ -673,7 +545,6 @@ STDMETHODIMP CRibbonCommandHandler::Execute(
     case IDC_CMD_OPEN_JSON_EDITOR: m_pApp->OpenInJsonEditor(); break;
     case IDC_CMD_WRAP:    m_pApp->ToggleWrap();        break;
     case IDC_CMD_OUTLINE: m_pApp->ToggleOutline();     break;
-    case IDC_CMD_LINE_NUMBERS: m_pApp->ToggleLineNumbers(); break;
     case IDC_CMD_MARK:
         diag::Trace("MARKEXEC execute");
         m_pApp->ToggleMarkSelection();
@@ -681,6 +552,7 @@ STDMETHODIMP CRibbonCommandHandler::Execute(
     case IDC_CMD_ZOOMIN:  m_pApp->ZoomIn();            break;
     case IDC_CMD_ZOOMOUT: m_pApp->ZoomOut();           break;
     case IDC_CMD_ABOUT:   m_pApp->ShowAbout();         break;
+    case IDC_CMD_SETTINGS: m_pApp->ShowSettings();     break;
     case IDC_CMD_BOLD:    m_pApp->ToggleBold();        break;
     case IDC_CMD_ITALIC: m_pApp->ToggleItalic();      break;
     case IDC_CMD_STRIKE:  m_pApp->ToggleStrike();      break;
@@ -724,12 +596,7 @@ STDMETHODIMP CRibbonCommandHandler::Execute(
     case IDC_CMD_REDO:    m_pApp->RedoAction();       break;
     case IDC_CMD_FIND:    m_pApp->ShowFindReplace(false); break;
     case IDC_CMD_REPLACE: m_pApp->ShowFindReplace(true);  break;
-    case IDC_CMD_ASSOC_MD:    m_pApp->ToggleMdAssociation();         break;
     case IDC_CMD_THEME:   m_pApp->ToggleThemeMode();   break;
-    case IDC_CMD_WIDTH_STD:   diag::Trace("Execute width std");   m_pApp->SetContentWidthMode(0);        break;
-    case IDC_CMD_WIDTH_960:   diag::Trace("Execute width 960");   m_pApp->SetContentWidthMode(1);        break;
-    case IDC_CMD_WIDTH_1600:  diag::Trace("Execute width 1600");  m_pApp->SetContentWidthMode(2);        break;
-    case IDC_CMD_WIDTH_FULL:  diag::Trace("Execute width full");  m_pApp->SetContentWidthMode(3);        break;
     }
     diag::Trace("Execute return");
     return S_OK;

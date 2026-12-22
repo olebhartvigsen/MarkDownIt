@@ -215,7 +215,7 @@ ribbon command needs a row here or a row in the next section.
 | cmdAlignCenter | alignCenter |
 | cmdAlignLeft | alignLeft |
 | cmdAlignRight | alignRight |
-| cmdAssocMd | setAsDefaultReader |
+| cmdSettings | openSettings |
 | cmdBold | toggleBold |
 | cmdBullets | toggleBullets |
 | cmdClearFormat | clearFormat |
@@ -233,7 +233,6 @@ ribbon command needs a row here or a row in the next section.
 | cmdInsertTable | insertTable |
 | cmdItalic | toggleItalic |
 | cmdLink | toggleLink |
-| cmdLineNumbers | toggleLineNumbers |
 | cmdMark | toggleMark |
 | cmdNew | newDocument |
 | cmdNumbering | toggleNumbering |
@@ -260,28 +259,13 @@ ribbon command needs a row here or a row in the next section.
 | cmdZoomIn | zoomIn |
 | cmdZoomOut | zoomOut |
 
-`cmdLineNumbers` is the preference command the mac carries twice: Windows
-has no settings dialog, so it is a ribbon toggle in the View group there,
-while macOS has both the View-menu item and the checkbox in the settings
-window. Both mac surfaces edit the same stored field, so they cannot
-disagree, and the two ports store it as one shared field.
-
-Usage statistics left the command table on 2026-11-30. The owner removed
-the View item from both surfaces and kept the choice in the settings
-surface; the mac settings window checkbox reads and writes the same stored
-field (`analyticsEnabled`, the `AnalyticsEnabled` REG value and the JSON
-bool). Windows has no settings window, so the value is read at launch and
-there is no in-app surface to change it there; this is a gap the owner's
-instruction assumed away, recorded here rather than invented.
+Usage statistics is edited in **Settings > Privacy** on both ports. The same
+stored field (`analyticsEnabled`) drives sending on each machine.
 
 ## Commands without a mac counterpart
 
 | Ribbon command | Reason |
 |---|---|
-| cmdWidthStandard | The mac renderer follows the pane width on purpose, see the width cap row above. The width modes live in `src/document_renderer.cpp` but no mac command runs them. |
-| cmdWidth960 | Same as cmdWidthStandard. |
-| cmdWidth1600 | Same as cmdWidthStandard. |
-| cmdWidthFull | Same as cmdWidthStandard. |
 
 ## Mac commands without a ribbon counterpart
 
@@ -290,7 +274,7 @@ listed here with its reason, so the set stays deliberate.
 
 | mac selector | Reason |
 |---|---|
-| openSettings | The Windows app keeps the settings dialog under the File menu (`app.cpp`); the mac carries it in the application menu per platform convention. |
+| setAsDefaultReader | macOS uses Launch Services from the Settings > General action and the application menu item; Windows uses its settings switch. |
 | closeDocument | The Windows frame closes through the title bar; the mac menu needs the item per the platform menu convention. |
 | copy | Keyboard and context menu carry it on Windows; the mac menu convention lists it. |
 | cut | Same as copy. |
@@ -355,6 +339,9 @@ row whose pattern matches nothing on its platform is stale and fails.
 | ClearInlineFormatting.* | macos | The clear formatting tests run on macOS only today, although the Windows side carries the command. Move the file into the shared suite in plan Batch 4. |
 | InlineMarkerRuns.* | macos | Same as ClearInlineFormatting. |
 | TextEngineMac.* | macos | The Core Text engine behind the seam. |
+| SettingsMac.* | macos | The JSON-backed recent-file list is macOS only. |
+| SettingsWindowMac.* | macos | AppKit owns the native two-pane window and its controls. |
+| SettingsWindowWin.* | windows | Win32 owns the modal two-pane window and its controls. |
 | SeamConformance.DWriteEngineFollowsTheSeam | windows | The DirectWrite enrollment in the shared conformance grid, the twin of the Core Text row below. |
 | SeamConformance.DWriteEngineDrawsALaidOutBlock | windows | The laid out block grid over the DirectWrite engine and the Direct2D target, the twin of the Core Text row below. |
 | SeamConformance.CoreTextEngineFollowsTheSeam | macos | The Core Text enrollment in the shared conformance grid. The grid itself runs on both runners through the fake engine; the DirectWrite engine has its own row above. |

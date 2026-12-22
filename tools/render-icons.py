@@ -16,7 +16,7 @@ ICON_DIR = os.path.join(
     "src/icons")
 GLYPHS = [
     "find", "replace", "new", "history", "print", "theme",
-    "table", "table-add-row", "table-add-row-above", "table-remove-row",
+    "settings",    "table", "table-add-row", "table-add-row-above", "table-remove-row",
     "table-add-column", "table-add-column-left", "table-remove-column",
     "table-remove",
 ]

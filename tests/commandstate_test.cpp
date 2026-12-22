@@ -933,22 +933,8 @@ TEST(CommandState, FromDocumentReadsJsonFileKind) {
     EXPECT_FALSE(Enabled(commands::CommandId::Save, jctx));
 }
 
-// The line-number switch is a preference, like the statistics switch: it
-// can act on every surface, including the welcome screen, because the
-// setting is not a property of a document. The source view keeps its own
-// numbers either way.
-TEST(CommandState, TheLineNumberSwitchIsAlwaysAvailable) {
-    commands::Context welcome;
-    EXPECT_TRUE(welcome.welcome);
-    EXPECT_TRUE(Enabled(commands::CommandId::LineNumbers, welcome));
-
-    commands::Context reading = Reading();
-    EXPECT_TRUE(Enabled(commands::CommandId::LineNumbers, reading));
-
-    commands::Context editing = Editing();
-    EXPECT_TRUE(Enabled(commands::CommandId::LineNumbers, editing));
-}
-
+// A preference command with no menu item: this test is no longer part of the
+// command state. SettingsModel covers the stored line-number preference.
 // The marks a toggle-shaped command shows. Before this test the mac menu
 // set checkmarks for a handful of items and the Windows ribbon had no
 // branch for Dark Mode at all, so three switches could be on with no
@@ -968,7 +954,6 @@ TEST(CommandState, EveryToggleShowsTheStateItIsIn) {
     EXPECT_TRUE(Checked(CommandId::SourceView, ctx) == Mark::Off);
     EXPECT_TRUE(Checked(CommandId::Outline, ctx) == Mark::Off);
     EXPECT_TRUE(Checked(CommandId::Theme, ctx) == Mark::Off);
-    EXPECT_TRUE(Checked(CommandId::LineNumbers, ctx) == Mark::Off);
 
     // Each field moves its own mark and no other.
     ctx.editing = true;
@@ -983,7 +968,6 @@ TEST(CommandState, EveryToggleShowsTheStateItIsIn) {
     ctx.darkMode = true;
     EXPECT_TRUE(Checked(CommandId::Theme, ctx) == Mark::On);
     ctx.lineNumbers = true;
-    EXPECT_TRUE(Checked(CommandId::LineNumbers, ctx) == Mark::On);
 
     // The document marks are the caret's format state, not a window fact,
     // so this table answers None for them and the shell asks the
@@ -994,7 +978,6 @@ TEST(CommandState, EveryToggleShowsTheStateItIsIn) {
     // Actions that act and forget carry no mark.
     EXPECT_TRUE(Checked(CommandId::Find, ctx) == Mark::None);
     EXPECT_TRUE(Checked(CommandId::Save, ctx) == Mark::None);
-    EXPECT_TRUE(Checked(CommandId::WidthStandard, ctx) == Mark::None);
 }
 
 // A mark is what the window is, not what the command can do: the reader

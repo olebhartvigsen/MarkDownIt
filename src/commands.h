@@ -46,12 +46,7 @@ enum class CommandId : uint8_t {
     Bullets, Numbering, Quote, Indent, Outdent,
     // View.
     EditToggle, SourceView, Wrap, Outline,
-    // Line numbers in the normal document view. A preference: both
-    // surfaces show it, and the source view keeps its numbers whatever it
-    // says.
-    LineNumbers,
-    ZoomIn, ZoomOut, ZoomReset, ViewRecent, Share, TabBar, WidthMenu, Theme,
-    WidthStandard, Width960, Width1600, WidthFull,
+    ZoomIn, ZoomOut, ZoomReset, ViewRecent, Share, TabBar, Theme,
     // Find.
     Find, FindNext, FindPrevious, Replace, Mark,
     // Table.
@@ -224,17 +219,6 @@ inline constexpr CommandSpec kCommands[] = {
      NoWin, NoMac},
     {CommandId::Outline, "Outline", "cmdOutline", 10606, "toggleOutline:", false,
      CtrlShift(0x4F /* O */), Key("O")},
-    // Usage statistics has no command row since 2026-11-30. The owner
-    // removed the View item from both surfaces and kept the setting as the
-    // checkbox in the mac settings window; Windows reads and writes the
-    // same REG value but has no settings surface of its own. The stored
-    // field did not change.
-    // Line numbers in the rendered document, a View group toggle on
-    // Windows and a View menu item plus a settings window checkbox on
-    // the mac. No key: a preference that changes nothing until the
-    // reader asks for it.
-    {CommandId::LineNumbers, "Line numbers", "cmdLineNumbers", 10609,
-     "toggleLineNumbers:", false, NoWin, NoMac},
     // The appearance toggle. A toggle has two states, so it moves between
     // Light and Dark; System is a settings choice, not a third stop. On
     // Windows the ribbon button carries it, on macOS the View menu item.
@@ -257,16 +241,6 @@ inline constexpr CommandSpec kCommands[] = {
     {CommandId::Share, "Share", nullptr, 0, "shareDocument:", false,
      NoWin, NoMac},
     {CommandId::TabBar, "Show Tab Bar", nullptr, 0, "toggleTabBar:", false,
-     NoWin, NoMac},
-    {CommandId::WidthMenu, "Reading Width", "cmdWidthMenu", 10605, nullptr, false,
-     NoWin, NoMac},
-    {CommandId::WidthStandard, "Standard", "cmdWidthStandard", 10601, nullptr,
-     false, NoWin, NoMac},
-    {CommandId::Width960, "960 px", "cmdWidth960", 10602, nullptr, false,
-     NoWin, NoMac},
-    {CommandId::Width1600, "1600 px", "cmdWidth1600", 10603, nullptr, false,
-     NoWin, NoMac},
-    {CommandId::WidthFull, "Full Width", "cmdWidthFull", 10604, nullptr, false,
      NoWin, NoMac},
 
     // Find. Both ports take their keys from these rows: Ctrl+F and
@@ -353,10 +327,10 @@ inline constexpr CommandSpec kCommands[] = {
     // App menu.
     {CommandId::About, "About", "cmdAbout", 10102, "orderFrontStandardAboutPanel:",
      false, NoWin, NoMac},
-    {CommandId::AssocMd, "Set as Default Reader", "cmdAssocMd", 10600,
+    {CommandId::AssocMd, "Set as Default Reader", nullptr, 0,
      "setAsDefaultReader:", false, NoWin, NoMac},
-    {CommandId::Settings, "Settings", nullptr, 0, "openSettings:", false,
-     NoWin, Key(",")},
+    {CommandId::Settings, "Settings", "cmdSettings", 10610, "openSettings:", false,
+     Ctrl(0xBC /* VK_OEM_COMMA */), Key(",")},
     {CommandId::Help, "Help", nullptr, 0, "showHelp:", false, NoWin, NoMac},
 };
 

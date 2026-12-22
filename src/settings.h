@@ -99,6 +99,9 @@ struct AppSettings {
 // The maximum number of recent files kept.
 inline constexpr size_t kMaxRecentFiles = 12;
 
+// Repairs values read from a settings store to the ranges the app supports.
+void NormalizeSettings(AppSettings& settings);
+
 // Add a file to the recent list (moves to front, dedupes, trims to 12).
 // Reads up to 300 bytes of the file for the preview text.
 void AddRecentFile(AppSettings& s, const std::wstring& path);

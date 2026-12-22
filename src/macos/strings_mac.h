@@ -27,9 +27,5 @@ static NSString* const kNoRecentSearches = @"No recent searches";
 
 // The Settings window.
 static NSString* const kSettingsWindowTitle = @"MarkDownIt Settings";
-static NSString* const kSettingsViewSection = @"View";
-static NSString* const kSettingsOutlineLabel = @"Show the outline pane";
-static NSString* const kSettingsLineNumbersLabel = @"Show line numbers in the document";
-static NSString* const kSettingsAnalyticsLabel = @"Send anonymous usage statistics";
 
 }  // namespace platformstrings
