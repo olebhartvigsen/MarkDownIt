@@ -774,6 +774,45 @@ void ReadHtmlLabel(const pugi::xml_node& node, HtmlLabel* label) {
     if (!lines.empty()) label->lines = lines;
 }
 
+// Mermaid's sequence export assigns 700 to every text class as part of its
+// theme. Treat that generated label weight as regular so the source's own bold
+// spans can remain the exception. Keep sequenceNumber bold: it is the badge's
+// deliberate emphasis rather than ordinary diagram copy.
+bool IsMermaidSequenceLabel(const pugi::xml_node& node) {
+    pugi::xml_node root = node;
+    for (pugi::xml_node parent = root.parent();
+         parent && std::string(parent.name()) != "";
+         parent = root.parent()) {
+        root = parent;
+    }
+    if (std::string(root.attribute("aria-roledescription").value()) !=
+        "sequence") {
+        return false;
+    }
+
+    const std::string name = node.name();
+    pugi::xml_node label = node;
+    if (name == "tspan") {
+        if (!node.attribute("font-weight").empty() ||
+            !CssValue(node.attribute("style").value(), "font-weight").empty()) {
+            return false;
+        }
+        label = node.parent();
+    }
+    if (std::string(label.name()) != "text") return false;
+    const std::string classes = " " +
+        std::string(label.attribute("class").value()) + " ";
+    const char* regular[] = {"actor", "actor-box", "messageText", "noteText",
+                             "labelText", "loopText", "sectionTitle"};
+    for (const char* className : regular) {
+        if (classes.find(std::string(" ") + className + " ") !=
+            std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Reads the style of a shape, which the group may have set.
 //
 // The colours come through PropertyValue, so a fill written as an
@@ -852,8 +891,11 @@ SvgDoc::Style ReadStyle(const pugi::xml_node& node,
 
     const std::string weight = PropertyValue(node, sheet, "font-weight");
     if (!weight.empty()) {
-        style.bold = weight == "bold" || weight == "600" || weight == "700" ||
-                     weight == "800" || weight == "900";
+        const bool bold = weight == "bold" || weight == "600" ||
+                          weight == "700" || weight == "800" ||
+                          weight == "900";
+        style.bold = bold && !(weight == "700" &&
+                               IsMermaidSequenceLabel(node));
     }
 
     const std::string anchor = PropertyValue(node, sheet, "text-anchor");

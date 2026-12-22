@@ -1821,6 +1821,35 @@ TEST(SvgScene, ShrinksMermaidTextToItsArrowLength) {
     EXPECT_LT(recorder.texts[0].font.size, 20.0f);
 }
 
+TEST(SvgScene, UsesNormalWeightForMermaidSequenceLabels) {
+    platform::SvgDoc doc;
+    ASSERT_TRUE(doc.Load(
+        "<svg id='my-svg' width='300' height='100' "
+        "viewBox='0 0 300 100' aria-roledescription='sequence'>"
+        "<style>#my-svg tspan,#my-svg .messageText,#my-svg .noteText{"
+        "font-weight:700!important;font-size:20px!important;}</style>"
+        "<text class='messageText' x='150' y='30' "
+        "style='font-size:20px;font-weight:700'>"
+        "<tspan x='150'>Almindelig piltekst</tspan></text>"
+        "<text class='noteText' x='150' y='70' "
+        "style='font-size:20px;font-weight:700'>"
+        "<tspan x='150'>Almindelig note</tspan></text>"
+        "<text class='sequenceNumber' x='20' y='20' "
+        "font-weight='700'>1</text>"
+        "<text class='messageText' x='150' y='90' "
+        "style='font-size:20px;font-weight:700'>"
+        "<tspan x='150' font-weight='700'>Eksplicit fed</tspan></text></svg>"));
+
+    SvgNightRecorder recorder;
+    SvgNightMetrics engine;
+    doc.Draw(&recorder, &engine, 0.0f, 0.0f, 300.0f, 100.0f);
+    ASSERT_EQ(recorder.texts.size(), 4u);
+    EXPECT_FALSE(recorder.texts[0].font.bold);
+    EXPECT_FALSE(recorder.texts[1].font.bold);
+    EXPECT_TRUE(recorder.texts[2].font.bold);
+    EXPECT_TRUE(recorder.texts[3].font.bold);
+}
+
 TEST(SvgScene, KeepsMermaidArrowLabelCloseToItsLine) {
     platform::SvgDoc doc;
     ASSERT_TRUE(doc.Load(
