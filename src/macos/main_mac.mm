@@ -862,8 +862,11 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     NSRect paneOnScreen;
     CGFloat scale;
     if ([states[index] hasPrefix:@"settings-"] && settingsWindow_) {
-        paneOnScreen = [[settingsWindow_ window] frame];
-        scale = [[settingsWindow_ window] backingScaleFactor];
+        NSWindow* settings = [settingsWindow_ window];
+        NSView* client = [settings contentView];
+        NSRect clientInWindow = [client convertRect:[client bounds] toView:nil];
+        paneOnScreen = [settings convertRectToScreen:clientInWindow];
+        scale = [settings backingScaleFactor];
     } else {
         NSRect paneInWindow = [scrollView_ convertRect:[scrollView_ bounds]
                                                 toView:nil];

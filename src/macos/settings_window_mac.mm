@@ -27,6 +27,7 @@ NSString* CategorySymbol(settingsui::Category category) {
 @implementation MacSettingsWindow {
     settingsui::SettingsHost* host_;
     NSSplitView* splitView_;
+    NSScrollView* sidebarScroll_;
     NSTableView* sidebar_;
     NSScrollView* contentScroll_;
     settingsui::Category selectedCategory_;
@@ -61,14 +62,21 @@ NSString* CategorySymbol(settingsui::Category category) {
     [splitView_ setDelegate:self];
     [splitView_ setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
 
-    NSScrollView* sidebarScroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
-    [sidebarScroll setBorderType:NSNoBorder];
-    [sidebarScroll setHasVerticalScroller:YES];
-    [sidebarScroll setAutohidesScrollers:YES];
+    sidebarScroll_ = [[NSScrollView alloc] initWithFrame:
+        NSMakeRect(0.0, 0.0, kSettingsMetrics.sidebarWidth,
+                   kSettingsMetrics.windowHeight)];
+    [sidebarScroll_ setBorderType:NSNoBorder];
+    [sidebarScroll_ setHasVerticalScroller:YES];
+    [sidebarScroll_ setAutohidesScrollers:YES];
 
-    sidebar_ = [[NSTableView alloc] initWithFrame:NSZeroRect];
+    sidebar_ = [[NSTableView alloc] initWithFrame:
+        NSMakeRect(0.0, 0.0, kSettingsMetrics.sidebarWidth,
+                   kSettingsMetrics.windowHeight)];
     NSTableColumn* column = [[NSTableColumn alloc]
         initWithIdentifier:@"SettingsCategory"];
+    [column setWidth:kSettingsMetrics.sidebarWidth];
+    [column setMinWidth:kSettingsMetrics.sidebarWidth];
+    [column setMaxWidth:kSettingsMetrics.sidebarWidth];
     [sidebar_ addTableColumn:column];
     [sidebar_ setHeaderView:nil];
     [sidebar_ setRowHeight:32.0];
@@ -80,21 +88,25 @@ NSString* CategorySymbol(settingsui::Category category) {
     [sidebar_ setUsesAutomaticRowHeights:NO];
     [sidebar_ setColumnAutoresizingStyle:
                   NSTableViewUniformColumnAutoresizingStyle];
-    [sidebarScroll setDocumentView:sidebar_];
+    [sidebarScroll_ setDocumentView:sidebar_];
 
-    contentScroll_ = [[NSScrollView alloc] initWithFrame:NSZeroRect];
+    contentScroll_ = [[NSScrollView alloc] initWithFrame:
+        NSMakeRect(kSettingsMetrics.sidebarWidth, 0.0,
+                   kSettingsMetrics.windowWidth - kSettingsMetrics.sidebarWidth,
+                   kSettingsMetrics.windowHeight)];
     [contentScroll_ setBorderType:NSNoBorder];
     [contentScroll_ setHasVerticalScroller:YES];
     [contentScroll_ setAutohidesScrollers:YES];
     [contentScroll_ setDrawsBackground:NO];
 
-    [splitView_ addSubview:sidebarScroll];
+    [splitView_ addSubview:sidebarScroll_];
     [splitView_ addSubview:contentScroll_];
     [window setContentView:splitView_];
     [splitView_ setPosition:kSettingsMetrics.sidebarWidth
          ofDividerAtIndex:0];
-    [self rebuildContent];
+    [splitView_ adjustSubviews];
     [sidebar_ reloadData];
+    [self rebuildContent];
     [sidebar_ selectRowIndexes:[NSIndexSet indexSetWithIndex:0]
           byExtendingSelection:NO];
     return self;
@@ -103,8 +115,12 @@ NSString* CategorySymbol(settingsui::Category category) {
 - (void)showSettings {
     [self selectCategory:selectedCategory_];
     if (![[self window] isVisible]) [[self window] center];
+    [[self window] layoutIfNeeded];
+    [splitView_ adjustSubviews];
+    [self rebuildContent];
     [self showWindow:nil];
     [[self window] makeKeyAndOrderFront:nil];
+    [[self window] displayIfNeeded];
 }
 
 - (void)windowDidBecomeKey:(NSNotification*)notification {
@@ -126,8 +142,10 @@ NSString* CategorySymbol(settingsui::Category category) {
     if (row < 0 || static_cast<size_t>(row) >= categories.size()) return nil;
     const settingsui::Category category = categories[static_cast<size_t>(row)];
 
-    NSTableCellView* cell = [[NSTableCellView alloc] init];
-    NSStackView* stack = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    NSTableCellView* cell = [[NSTableCellView alloc] initWithFrame:
+        NSMakeRect(0.0, 0.0, kSettingsMetrics.sidebarWidth,
+                   [sidebar_ rowHeight])];
+    NSStackView* stack = [[NSStackView alloc] initWithFrame:[cell bounds]];
     [stack setOrientation:NSUserInterfaceLayoutOrientationHorizontal];
     [stack setAlignment:NSLayoutAttributeCenterY];
     [stack setSpacing:8.0];
@@ -203,11 +221,31 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
     return [controls_ count];
 }
 
+- (NSUInteger)visibleSidebarRowCountForTesting {
+    [sidebar_ reloadData];
+    [sidebar_ layoutSubtreeIfNeeded];
+    NSUInteger visible = 0;
+    for (NSInteger row = 0; row < [sidebar_ numberOfRows]; ++row) {
+        NSView* view = [sidebar_ viewAtColumn:0 row:row makeIfNecessary:YES];
+        if (view && NSWidth([view frame]) > 1.0 &&
+            NSHeight([view frame]) > 1.0) {
+            ++visible;
+        }
+    }
+    return visible;
+}
+
 - (void)rebuildContent {
     if (!host_) return;
     [controls_ removeAllObjects];
 
-    NSStackView* page = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    const CGFloat availableWidth = std::max<CGFloat>(
+        kSettingsMetrics.windowWidth - kSettingsMetrics.sidebarWidth,
+        NSWidth([[contentScroll_ contentView] bounds]));
+    const CGFloat availableHeight = std::max<CGFloat>(
+        1.0, NSHeight([[contentScroll_ contentView] bounds]));
+    NSStackView* page = [[NSStackView alloc] initWithFrame:
+        NSMakeRect(0.0, 0.0, availableWidth, availableHeight)];
     [page setOrientation:NSUserInterfaceLayoutOrientationVertical];
     [page setAlignment:NSLayoutAttributeCenterX];
     [page setSpacing:kSettingsMetrics.padding];
@@ -245,7 +283,9 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
 
     const std::vector<settingsui::Row> rows =
         settingsui::Rows(settingsui::Port::Mac, selectedCategory_);
-    NSBox* card = [[NSBox alloc] initWithFrame:NSZeroRect];
+    NSBox* card = [[NSBox alloc] initWithFrame:
+        NSMakeRect(0.0, 0.0, availableWidth * 0.9,
+                   std::max(kSettingsMetrics.rowHeight, 1.0f))];
     [card setBoxType:NSBoxCustom];
     [card setBorderType:NSLineBorder];
     [card setCornerRadius:kSettingsMetrics.cardRadius];
@@ -253,7 +293,9 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
     [card setTitlePosition:NSNoTitle];
     [card setFillColor:[NSColor controlBackgroundColor]];
 
-    NSStackView* cardStack = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    NSStackView* cardStack = [[NSStackView alloc] initWithFrame:
+        NSMakeRect(0.0, 0.0, availableWidth * 0.9,
+                   kSettingsMetrics.rowHeight * std::max<size_t>(rows.size(), 1))];
     [cardStack setOrientation:NSUserInterfaceLayoutOrientationVertical];
     [cardStack setAlignment:NSLayoutAttributeWidth];
     [cardStack setSpacing:0.0];
@@ -265,6 +307,12 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
         }
         [cardStack addArrangedSubview:[self viewForRow:rows[i]]];
     }
+    [cardStack layoutSubtreeIfNeeded];
+    const NSSize cardFit = [cardStack fittingSize];
+    [cardStack setFrameSize:NSMakeSize(
+        std::max<CGFloat>(availableWidth * 0.9, cardFit.width),
+        std::max<CGFloat>(kSettingsMetrics.rowHeight, cardFit.height))];
+    [card setFrameSize:[cardStack frame].size];
     [card setContentView:cardStack];
     [page addArrangedSubview:card];
     [page addConstraint:[NSLayoutConstraint constraintWithItem:card
@@ -274,21 +322,31 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
                                                      attribute:NSLayoutAttributeWidth
                                                     multiplier:0.9
                                                       constant:0.0]];
+    [page layoutSubtreeIfNeeded];
     const NSSize fit = [page fittingSize];
-    const CGFloat width = std::max<CGFloat>(
-        fit.width, NSWidth([contentScroll_ contentView].bounds));
-    [page setFrameSize:NSMakeSize(width, fit.height)];
+    const CGFloat width = std::max(availableWidth, fit.width);
+    const CGFloat height = std::max(availableHeight, fit.height);
+    [page setFrameSize:NSMakeSize(width, height)];
     [contentScroll_ setDocumentView:page];
 }
 
 - (NSView*)viewForRow:(const settingsui::Row&)row {
-    NSStackView* line = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    NSStackView* line = [[NSStackView alloc] initWithFrame:
+        NSMakeRect(0.0, 0.0,
+                   kSettingsMetrics.windowWidth -
+                       kSettingsMetrics.sidebarWidth -
+                       2.0 * kSettingsMetrics.padding,
+                   kSettingsMetrics.rowHeight)];
     [line setOrientation:NSUserInterfaceLayoutOrientationHorizontal];
     [line setAlignment:NSLayoutAttributeCenterY];
     [line setSpacing:16.0];
     [line setEdgeInsets:NSEdgeInsetsMake(12.0, 16.0, 12.0, 16.0)];
 
-    NSStackView* text = [[NSStackView alloc] initWithFrame:NSZeroRect];
+    NSStackView* text = [[NSStackView alloc] initWithFrame:
+        NSMakeRect(0.0, 0.0,
+                   (kSettingsMetrics.windowWidth -
+                    kSettingsMetrics.sidebarWidth) * 0.55,
+                   kSettingsMetrics.rowHeight)];
     [text setOrientation:NSUserInterfaceLayoutOrientationVertical];
     [text setAlignment:NSLayoutAttributeLeading];
     [text setSpacing:3.0];

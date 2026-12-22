@@ -138,14 +138,20 @@ def parse_rects(path):
     return out
 
 
-def load_pane(png_path, rect):
+def load_pane(png_path, rect, trim_right=TRIM_RIGHT):
     img = Image.open(png_path).convert("L")
     x, y, w, h = rect
     x = max(0, min(x, img.width - 1))
     y = max(0, min(y, img.height - 1))
     w = min(w, img.width - x)
     h = min(h, img.height - y)
-    return img.crop((x, y, x + max(1, w - TRIM_RIGHT), y + h))
+    return img.crop((x, y, x + max(1, w - trim_right), y + h))
+
+
+def load_state_pane(png_path, rect, state):
+    """Crop document scrollbars, but keep the full native settings client."""
+    trim = 0 if state in SETTINGS_STATES else TRIM_RIGHT
+    return load_pane(png_path, rect, trim)
 
 
 def band_starts(pane):
@@ -499,8 +505,8 @@ def main():
             continue
         if not os.path.exists(m_png) or not os.path.exists(w_png):
             continue
-        mac_pane = load_pane(m_png, mac_rects[state])
-        win_pane = load_pane(w_png, win_rects[state])
+        mac_pane = load_state_pane(m_png, mac_rects[state], state)
+        win_pane = load_state_pane(w_png, win_rects[state], state)
         if state in DIAGRAM_STATES:
             fails, warns = compare_diagram_state(mac_pane, win_pane, state)
         elif state in SETTINGS_STATES:

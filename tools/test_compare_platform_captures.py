@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 import contextlib
 import io
+import os
+import tempfile
 import unittest
 
 from PIL import Image, ImageDraw
 
-from compare_platform_captures import compare_settings_state
+from compare_platform_captures import (TRIM_RIGHT, compare_settings_state,
+                                       load_state_pane)
 
 
 def settings_frame(blank_sidebar=False):
@@ -27,6 +30,16 @@ class CompareSettingsCaptures(unittest.TestCase):
                                                     "settings-general")
         self.assertEqual(fails, [])
         self.assertEqual(warns, [])
+
+    def test_settings_crop_keeps_full_client_boundary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "settings.png")
+            settings_frame().save(path)
+            settings = load_state_pane(
+                path, (0, 0, 400, 200), "settings-general")
+            document = load_state_pane(path, (0, 0, 400, 200), "doc")
+        self.assertEqual(settings.size, (400, 200))
+        self.assertEqual(document.size, (400 - TRIM_RIGHT, 200))
 
     def test_blank_sidebar_fails(self):
         with contextlib.redirect_stdout(io.StringIO()):

@@ -4840,11 +4840,11 @@ void AppWindow::QAAdvance() {
     RECT rc = {0, 0, 0, 0};
     POINT origin = {0, 0};
     if (settingsState && qa_settings_window_) {
-        RECT windowRect = {};
-        GetWindowRect(qa_settings_window_, &windowRect);
-        origin = {windowRect.left, windowRect.top};
-        rc = {0, 0, windowRect.right - windowRect.left,
-              windowRect.bottom - windowRect.top};
+        RECT client = {};
+        GetClientRect(qa_settings_window_, &client);
+        origin = {client.left, client.top};
+        ClientToScreen(qa_settings_window_, &origin);
+        rc = client;
     } else if (hwnd_content_) {
         GetClientRect(hwnd_content_, &rc);
         ClientToScreen(hwnd_content_, &origin);

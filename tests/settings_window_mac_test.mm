@@ -27,13 +27,25 @@ TEST(SettingsWindowMac, EveryModelRowHasANativeControl) {
     MacSettingsWindow* window =
         [[MacSettingsWindow alloc] initWithHost:&host];
     ASSERT_TRUE(window != nil);
+    EXPECT_TRUE([window visibleSidebarRowCountForTesting] ==
+                settingsui::Categories().size());
 
     for (const settingsui::Category category : settingsui::Categories()) {
         [window selectCategoryForTesting:category];
         const auto rows = settingsui::Rows(settingsui::Port::Mac, category);
         EXPECT_TRUE([window controlCountForTesting] == rows.size());
         for (const settingsui::Row& row : rows) {
-            EXPECT_TRUE([window controlForSetting:row.id] != nil);
+            NSControl* control = [window controlForSetting:row.id];
+            EXPECT_TRUE(control != nil);
+            EXPECT_TRUE(NSWidth([control frame]) > 0.0);
+            EXPECT_TRUE(NSHeight([control frame]) > 0.0);
+            NSView* ancestor = control;
+            while (ancestor && ancestor != [[window window] contentView]) {
+                EXPECT_TRUE(NSWidth([ancestor frame]) > 0.0);
+                EXPECT_TRUE(NSHeight([ancestor frame]) > 0.0);
+                ancestor = [ancestor superview];
+            }
+            EXPECT_TRUE(ancestor == [[window window] contentView]);
         }
     }
 }

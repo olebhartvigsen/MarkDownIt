@@ -17,5 +17,6 @@
 - (void)selectCategoryForTesting:(settingsui::Category)category;
 - (NSControl*)controlForSetting:(settingsui::SettingId)setting;
 - (NSUInteger)controlCountForTesting;
+- (NSUInteger)visibleSidebarRowCountForTesting;
 
 @end
