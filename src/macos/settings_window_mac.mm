@@ -32,6 +32,9 @@ NSString* CategorySymbol(settingsui::Category category) {
     NSScrollView* contentScroll_;
     settingsui::Category selectedCategory_;
     NSMutableDictionary<NSNumber*, NSControl*>* controls_;
+    NSView* categoryHeader_;
+    NSTextField* categoryTitle_;
+    NSBox* settingsCard_;
 }
 
 - (instancetype)initWithHost:(settingsui::SettingsHost*)host {
@@ -235,6 +238,28 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
     return visible;
 }
 
+- (BOOL)controlsAreRightAlignedForTesting {
+    [settingsCard_ layoutSubtreeIfNeeded];
+    for (NSControl* control in [controls_ allValues]) {
+        NSView* row = [control superview];
+        if (!row) return NO;
+        const CGFloat inset = NSWidth([row bounds]) - NSMaxX([control frame]);
+        if (inset > 18.0) return NO;
+    }
+    return YES;
+}
+
+- (BOOL)categoryTitleIsLeftAlignedForTesting {
+    if (!categoryTitle_ || !categoryHeader_ || !settingsCard_) return NO;
+    [categoryHeader_ layoutSubtreeIfNeeded];
+    [settingsCard_ layoutSubtreeIfNeeded];
+    const NSRect title = [categoryTitle_ convertRect:[categoryTitle_ bounds]
+                                             toView:[categoryHeader_ superview]];
+    const NSRect card = [settingsCard_ convertRect:[settingsCard_ bounds]
+                                            toView:[categoryHeader_ superview]];
+    return std::abs(NSMinX(title) - NSMinX(card)) <= 1.0;
+}
+
 - (void)rebuildContent {
     if (!host_) return;
     [controls_ removeAllObjects];
@@ -275,17 +300,34 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
         [page addArrangedSubview:icon];
     }
 
-    NSTextField* title = [NSTextField labelWithString:
+    categoryTitle_ = [NSTextField labelWithString:
         SettingString(settingsui::Title(selectedCategory_))];
-    [title setFont:[NSFont systemFontOfSize:22.0
-                                      weight:NSFontWeightSemibold]];
-    [page addArrangedSubview:title];
+    [categoryTitle_ setFont:[NSFont systemFontOfSize:22.0
+                                                weight:NSFontWeightSemibold]];
+    [categoryTitle_ sizeToFit];
+
+    categoryHeader_ = [[NSView alloc] initWithFrame:
+        NSMakeRect(0.0, 0.0, availableWidth * 0.9,
+                   std::max<CGFloat>(NSHeight([categoryTitle_ frame]), 28.0))];
+    [categoryHeader_ addSubview:categoryTitle_];
+    [categoryTitle_ setFrameOrigin:NSMakePoint(
+        0.0, (NSHeight([categoryHeader_ bounds]) -
+              NSHeight([categoryTitle_ frame])) / 2.0)];
+    [page addArrangedSubview:categoryHeader_];
+    [page addConstraint:[NSLayoutConstraint constraintWithItem:categoryHeader_
+                                                     attribute:NSLayoutAttributeWidth
+                                                     relatedBy:NSLayoutRelationEqual
+                                                        toItem:page
+                                                     attribute:NSLayoutAttributeWidth
+                                                    multiplier:0.9
+                                                      constant:0.0]];
 
     const std::vector<settingsui::Row> rows =
         settingsui::Rows(settingsui::Port::Mac, selectedCategory_);
     NSBox* card = [[NSBox alloc] initWithFrame:
         NSMakeRect(0.0, 0.0, availableWidth * 0.9,
                    std::max(kSettingsMetrics.rowHeight, 1.0f))];
+    settingsCard_ = card;
     [card setBoxType:NSBoxCustom];
     [card setBorderType:NSLineBorder];
     [card setCornerRadius:kSettingsMetrics.cardRadius];
@@ -339,6 +381,7 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
                    kSettingsMetrics.rowHeight)];
     [line setOrientation:NSUserInterfaceLayoutOrientationHorizontal];
     [line setAlignment:NSLayoutAttributeCenterY];
+    [line setDistribution:NSStackViewDistributionFill];
     [line setSpacing:16.0];
     [line setEdgeInsets:NSEdgeInsetsMake(12.0, 16.0, 12.0, 16.0)];
 
@@ -409,7 +452,17 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
         [self syncControl:control forSetting:row.id];
     }
     [line addArrangedSubview:text];
-    if (control) [line addArrangedSubview:control];
+    if (control) {
+        NSView* spacer = [[NSView alloc] initWithFrame:NSZeroRect];
+        [spacer setContentHuggingPriority:NSLayoutPriorityFittingSizeCompression
+                             forOrientation:NSLayoutConstraintOrientationHorizontal];
+        [control setContentCompressionResistancePriority:
+                     NSLayoutPriorityRequired
+                                             forOrientation:
+                     NSLayoutConstraintOrientationHorizontal];
+        [line addArrangedSubview:spacer];
+        [line addArrangedSubview:control];
+    }
     [line addConstraint:[NSLayoutConstraint constraintWithItem:line
                                                      attribute:NSLayoutAttributeHeight
                                                      relatedBy:NSLayoutRelationGreaterThanOrEqual

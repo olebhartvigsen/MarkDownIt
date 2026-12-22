@@ -47,6 +47,8 @@ TEST(SettingsWindowMac, EveryModelRowHasANativeControl) {
             }
             EXPECT_TRUE(ancestor == [[window window] contentView]);
         }
+        EXPECT_TRUE([window controlsAreRightAlignedForTesting]);
+        EXPECT_TRUE([window categoryTitleIsLeftAlignedForTesting]);
     }
 }
 

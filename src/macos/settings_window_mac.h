@@ -18,5 +18,7 @@
 - (NSControl*)controlForSetting:(settingsui::SettingId)setting;
 - (NSUInteger)controlCountForTesting;
 - (NSUInteger)visibleSidebarRowCountForTesting;
+- (BOOL)controlsAreRightAlignedForTesting;
+- (BOOL)categoryTitleIsLeftAlignedForTesting;
 
 @end
