@@ -1,6 +1,6 @@
 #import <AppKit/AppKit.h>
 
-#include "settings_window_mac.h"
+#include "macos/settings_window_mac.h"
 
 #include "gtest_lite.h"
 

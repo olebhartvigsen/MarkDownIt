@@ -161,7 +161,8 @@ void SelectCategory(HWND dialog, settingsui::Category category) {
     const int sidebarWidth = Scale(dialog, kSettingsMetrics.sidebarWidth);
     const int pad = Scale(dialog, kSettingsMetrics.padding);
     const int contentX = sidebarWidth + pad;
-    const int contentWidth = std::max(1, client.right - contentX - pad);
+    const int contentWidth = client.right - contentX - pad > 1
+        ? client.right - contentX - pad : 1;
     const int titleHeight = Scale(dialog, 30.0f);
     const int rowHeight = Scale(dialog, 64.0f);
 
