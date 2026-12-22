@@ -859,12 +859,19 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     // this rectangle so the platforms are compared over the part they
     // share. The backing scale keeps the numbers in capture pixels on
     // a retina display too.
-    NSRect paneInWindow = [scrollView_ convertRect:[scrollView_ bounds]
-                                            toView:nil];
-    NSRect paneOnScreen = [window_ convertRectToScreen:paneInWindow];
+    NSRect paneOnScreen;
+    CGFloat scale;
+    if ([states[index] hasPrefix:@"settings-"] && settingsWindow_) {
+        paneOnScreen = [[settingsWindow_ window] frame];
+        scale = [[settingsWindow_ window] backingScaleFactor];
+    } else {
+        NSRect paneInWindow = [scrollView_ convertRect:[scrollView_ bounds]
+                                                toView:nil];
+        paneOnScreen = [window_ convertRectToScreen:paneInWindow];
+        scale = window_.backingScaleFactor;
+    }
     const CGFloat screenHeight =
         NSHeight([[[NSScreen screens] firstObject] frame]);
-    const CGFloat scale = window_.backingScaleFactor;
     NSString* line = [NSString stringWithFormat:
         @"qa state ready: %@ rect=%d,%d,%d,%d",
         states[index],
@@ -898,6 +905,11 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 }
 
 - (void)applyQAState:(NSString*)state {
+    // A settings capture owns the screen until the next named state.
+    // Hide it before returning to document-frame captures.
+    if (![state hasPrefix:@"settings-"] && settingsWindow_) {
+        [[settingsWindow_ window] orderOut:nil];
+    }
     // Every frame the comparison tool reads after the wheel state has to
     // share one leading on both platforms. The wheel state posts its
     // command-wheel events and the queue may deliver one, some or none
@@ -909,7 +921,9 @@ static std::string OcrPdfPage(void* data, const std::string& path,
         @"lines-on",
         @"shared", @"csv-pinned", @"csv-find", @"json-tree", @"json-find",
         @"csv-edit", @"json-edit", @"json-return",
-        @"dark", @"settings",
+        @"dark", @"settings-general", @"settings-appearance",
+        @"settings-documents", @"settings-privacy", @"settings-about",
+        @"settings-dark",
         @"diagram-sequence", @"diagram-gantt", @"diagram-pie",
         @"diagram-state", @"diagram-pie-uneven", @"diagram-pie-many"};
     for (NSString* pinned : kComparedFrames) {
@@ -1004,10 +1018,26 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     } else if ([state isEqualToString:@"outline"]) {
         [self applyOutlineVisible:YES];
         [self outlineActiveRefresh:NO];
-    } else if ([state isEqualToString:@"settings"]) {
-        // The Settings window is a surface of its own; it stays up
-        // for its picture and the walk quits with it open.
+    } else if ([state hasPrefix:@"settings-"]) {
         [self OnOpenSettings];
+        settingsui::Category category = settingsui::Category::General;
+        if ([state isEqualToString:@"settings-appearance"] ||
+            [state isEqualToString:@"settings-dark"]) {
+            category = settingsui::Category::Appearance;
+        } else if ([state isEqualToString:@"settings-documents"]) {
+            category = settingsui::Category::Documents;
+        } else if ([state isEqualToString:@"settings-privacy"]) {
+            category = settingsui::Category::Privacy;
+        } else if ([state isEqualToString:@"settings-about"]) {
+            category = settingsui::Category::About;
+        }
+        [settingsWindow_ selectCategory:category];
+        NSAppearance* appearance =
+            [state isEqualToString:@"settings-dark"]
+            ? [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]
+            : nil;
+        [[settingsWindow_ window] setAppearance:appearance];
+        [[settingsWindow_ window] display];
     } else if ([state isEqualToString:@"click-scroll"]) {
         // The reader's sequence: wheel the page down, then click where
         // the text is. The caret belongs where the click landed.

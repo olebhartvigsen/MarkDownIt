@@ -776,6 +776,7 @@ jobs:
       - name: Compare the states
         run: |
           python3 -m pip install --quiet "pillow==13.0.0"
+          python3 tools/test_compare_platform_captures.py
           python3 tools/compare_platform_captures.py \
             --macos captures/macos/qa \
             --windows captures/windows \

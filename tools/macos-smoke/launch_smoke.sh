@@ -138,7 +138,7 @@ if [ -f "$DOC" ] && [ "${SMOKE_QA:-1}" = "1" ]; then
     rm -rf "$QA_DIR"
     mkdir -p "$QA_DIR"
     rm -f "$LOG"
-    MARKDOWNIT_TRACE_HITIT=1 MARKDOWNIT_QA_PDF="$QA_DIR/print-pages.pdf" MARKDOWNIT_QA_PRINT_PDF="$QA_DIR/print-ink.pdf" MARKDOWNIT_QA_TRACE_PRINT=1 MARKDOWNIT_QA_STATES="doc,wheel,find,edit,format-bar,outline,source,lines-on,lower,end,tail,tail2,narrow,wide,no-outline,grow,no-headings,svg,svg-fresh,svg-swap,svg-drawio,svg-drawio-100,zoom-hud,zoom-hud-clear,zoom-reopen,mark,welcome,welcome-click,welcome-scrolled,welcome-dark,dark,zoom-hud-dark,zoom-hud-clear,settings,keys-source,click-scroll,keys-doc,nav,print-pages,print-file,diagram-sequence,diagram-gantt,diagram-pie,diagram-state,diagram-pie-uneven,diagram-pie-many,shared,csv-pinned,csv-find,json-tree,json-find,csv-edit,json-edit,json-return,cmd-z,print-panel" "$BIN" "$DOC" &
+    MARKDOWNIT_TRACE_HITIT=1 MARKDOWNIT_QA_PDF="$QA_DIR/print-pages.pdf" MARKDOWNIT_QA_PRINT_PDF="$QA_DIR/print-ink.pdf" MARKDOWNIT_QA_TRACE_PRINT=1 MARKDOWNIT_QA_STATES="doc,wheel,find,edit,format-bar,outline,source,lines-on,lower,end,tail,tail2,narrow,wide,no-outline,grow,no-headings,svg,svg-fresh,svg-swap,svg-drawio,svg-drawio-100,zoom-hud,zoom-hud-clear,zoom-reopen,mark,welcome,welcome-click,welcome-scrolled,welcome-dark,dark,zoom-hud-dark,zoom-hud-clear,settings-general,settings-appearance,settings-documents,settings-privacy,settings-about,settings-dark,keys-source,click-scroll,keys-doc,nav,print-pages,print-file,diagram-sequence,diagram-gantt,diagram-pie,diagram-state,diagram-pie-uneven,diagram-pie-many,shared,csv-pinned,csv-find,json-tree,json-find,csv-edit,json-edit,json-return,cmd-z,print-panel" "$BIN" "$DOC" &
     PID=$!
     seen=" "
     waited=0
@@ -148,7 +148,7 @@ if [ -f "$DOC" ] && [ "${SMOKE_QA:-1}" = "1" ]; then
     # missing capture on the mac side. The six diagram states add
     # thirty seconds to the walk, so the budget keeps its headroom.
     while [ "$waited" -lt 720 ]; do
-        for name in doc wheel find edit format-bar outline source lines-on lower end tail tail2 narrow wide no-outline grow no-headings svg svg-fresh svg-swap svg-drawio svg-drawio-100 zoom-hud zoom-hud-clear zoom-reopen mark welcome welcome-scrolled dark zoom-hud-dark zoom-hud-clear settings keys-source keys-doc print-pages print-file diagram-sequence diagram-gantt diagram-pie diagram-state diagram-pie-uneven diagram-pie-many shared csv-pinned csv-find json-tree json-find csv-edit json-edit json-return cmd-z print-panel; do
+        for name in doc wheel find edit format-bar outline source lines-on lower end tail tail2 narrow wide no-outline grow no-headings svg svg-fresh svg-swap svg-drawio svg-drawio-100 zoom-hud zoom-hud-clear zoom-reopen mark welcome welcome-scrolled dark zoom-hud-dark zoom-hud-clear settings-general settings-appearance settings-documents settings-privacy settings-about settings-dark keys-source keys-doc print-pages print-file diagram-sequence diagram-gantt diagram-pie diagram-state diagram-pie-uneven diagram-pie-many shared csv-pinned csv-find json-tree json-find csv-edit json-edit json-return cmd-z print-panel; do
             case "$seen" in *" $name "*) continue ;; esac
             if grep -q "qa state ready: $name" "$LOG" 2>/dev/null; then
                 sleep 0.6

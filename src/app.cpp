@@ -4188,6 +4188,10 @@ void AppWindow::QARestoreLineNumbers() {
 void AppWindow::QAAdvance() {
     if (qa_index_ >= qa_states_.size()) {
         QARestoreLineNumbers();
+        if (qa_settings_window_) {
+            DestroyWindow(qa_settings_window_);
+            qa_settings_window_ = nullptr;
+        }
         QALogLine("qa states done");
         KillTimer(hwnd_, kQATimerId);
         // The shared state below edits the document on purpose; its
@@ -4203,6 +4207,34 @@ void AppWindow::QAAdvance() {
     // Every other state keeps the default off, so the walk puts the
     // stored value back before it applies the next one.
     if (state != "lines-on") QARestoreLineNumbers();
+    const bool settingsState = state.rfind("settings-", 0) == 0;
+    if (!settingsState && qa_settings_window_) {
+        DestroyWindow(qa_settings_window_);
+        qa_settings_window_ = nullptr;
+    }
+    if (settingsState) {
+        if (qa_settings_window_) DestroyWindow(qa_settings_window_);
+        const bool dark = state == "settings-dark";
+        qa_settings_window_ = SettingsWindowWin::CreateForTesting(
+            hwnd_, this, dark);
+        settingsui::Category category = settingsui::Category::General;
+        if (state == "settings-appearance" || dark) {
+            category = settingsui::Category::Appearance;
+        } else if (state == "settings-documents") {
+            category = settingsui::Category::Documents;
+        } else if (state == "settings-privacy") {
+            category = settingsui::Category::Privacy;
+        } else if (state == "settings-about") {
+            category = settingsui::Category::About;
+        }
+        if (qa_settings_window_) {
+            SettingsWindowWin::SelectCategoryForTesting(
+                qa_settings_window_, category);
+            ShowWindow(qa_settings_window_, SW_SHOW);
+            SetForegroundWindow(qa_settings_window_);
+            UpdateWindow(qa_settings_window_);
+        }
+    }
     if (state == "find") {
         ShowFindReplace(false);
         // A live query, so the capture carries the match count and the
@@ -4807,7 +4839,13 @@ void AppWindow::QAAdvance() {
     // platforms share.
     RECT rc = {0, 0, 0, 0};
     POINT origin = {0, 0};
-    if (hwnd_content_) {
+    if (settingsState && qa_settings_window_) {
+        RECT windowRect = {};
+        GetWindowRect(qa_settings_window_, &windowRect);
+        origin = {windowRect.left, windowRect.top};
+        rc = {0, 0, windowRect.right - windowRect.left,
+              windowRect.bottom - windowRect.top};
+    } else if (hwnd_content_) {
         GetClientRect(hwnd_content_, &rc);
         ClientToScreen(hwnd_content_, &origin);
     }

@@ -57,7 +57,9 @@ from PIL import Image
 STATES = ["doc", "find", "edit", "outline", "source", "lines-on", "lower", "end",
           "tail", "shared", "csv-pinned", "csv-find", "json-tree", "json-find",
           "csv-edit", "json-edit", "json-return",
-          "dark", "settings",
+          "dark", "settings-general", "settings-appearance",
+          "settings-documents", "settings-privacy", "settings-about",
+          "settings-dark",
           "diagram-sequence", "diagram-gantt", "diagram-pie",
           "diagram-state", "diagram-pie-uneven", "diagram-pie-many"]
 
@@ -71,6 +73,15 @@ STATES = ["doc", "find", "edit", "outline", "source", "lines-on", "lower", "end"
 DIAGRAM_STATES = {"diagram-sequence", "diagram-gantt", "diagram-pie",
                   "diagram-state", "diagram-pie-uneven",
                   "diagram-pie-many"}
+SETTINGS_STATES = {"settings-general", "settings-appearance",
+                  "settings-documents", "settings-privacy",
+                  "settings-about", "settings-dark"}
+# Native settings chrome differs between the ports. The gate proves the
+# window exists and carries readable ink in both its category sidebar and
+# its selected content card, rather than treating platform controls as
+# identical pixels.
+MIN_SETTINGS_INK = 0.15  # percent in each pane
+MIN_SETTINGS_ROWS = 2
 # Calibrated on the CI frames: the sparsest drawn kind, the state
 # diagram, carries 0.66 percent ink below its heading, while a page whose
 # painter draws nothing carries none. The row count and the vertical
@@ -353,6 +364,28 @@ def compare_diagram_state(mac_pane, win_pane, name):
     return fails, warns
 
 
+def compare_settings_state(mac_pane, win_pane, name):
+    """Require a real native settings window with two populated panes."""
+    fails = []
+    warns = []
+    for side, pane in (("mac", mac_pane), ("win", win_pane)):
+        split = max(1, int(pane.size[0] * 0.25))
+        regions = (("sidebar", pane.crop((0, 0, split, pane.size[1]))),
+                   ("content", pane.crop((split, 0,
+                                           pane.size[0], pane.size[1]))))
+        for label, region in regions:
+            ink = ink_percent(region)
+            rows = len([b for b in band_starts(region)
+                        if b[1] - b[0] >= 4])
+            ok = ink >= MIN_SETTINGS_INK and rows >= MIN_SETTINGS_ROWS
+            print("  %-8s %-4s %-7s %s %.2f%% ink, %d rows" %
+                  (name, side, label, "PASS" if ok else "FAIL", ink, rows))
+            if not ok:
+                fails.append("%s %s is blank or unreadable (%.2f%% ink, %d rows)"
+                             % (side, label, ink, rows))
+    return fails, warns
+
+
 def write_pictures(mac_pane, win_pane, out_dir, name):
     h = max(mac_pane.size[1], win_pane.size[1])
     w = mac_pane.size[0] + win_pane.size[0] + 8
@@ -446,6 +479,19 @@ def main():
 
     compared = 0
     failed = 0
+    for state in sorted(SETTINGS_STATES):
+        m_png = os.path.join(args.macos, "%s.png" % state)
+        w_png = os.path.join(args.windows, "%s.png" % state)
+        missing = []
+        if state not in mac_rects or not os.path.exists(m_png):
+            missing.append("macOS")
+        if state not in win_rects or not os.path.exists(w_png):
+            missing.append("Windows")
+        if missing:
+            failed += 1
+            print("  %-8s pair FAIL missing capture on %s" %
+                  (state, " and ".join(missing)))
+
     for state in STATES:
         m_png = os.path.join(args.macos, "%s.png" % state)
         w_png = os.path.join(args.windows, "%s.png" % state)
@@ -457,6 +503,8 @@ def main():
         win_pane = load_pane(w_png, win_rects[state])
         if state in DIAGRAM_STATES:
             fails, warns = compare_diagram_state(mac_pane, win_pane, state)
+        elif state in SETTINGS_STATES:
+            fails, warns = compare_settings_state(mac_pane, win_pane, state)
         else:
             fails, warns = compare_state(mac_pane, win_pane, state)
         if fails:

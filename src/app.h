@@ -582,6 +582,7 @@ private:
     // Set while the lines-on state holds the stored setting on, so the
     // walk can put the default back before the next state draws.
     bool qa_line_numbers_on_ = false;
+    HWND qa_settings_window_ = nullptr;
     std::string SelectionForClipboard() const;
     void OnSetFocus(HWND hwnd);
     void OnImeComposition(LPARAM lp);

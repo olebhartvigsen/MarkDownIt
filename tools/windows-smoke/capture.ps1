@@ -42,6 +42,8 @@ $log = (Resolve-Path $OutDir).Path + "\walk.log"
 # must see the pristine page comes first.
 $states = @("doc", "find", "edit", "outline", "source", "lines-on", "lower", "end", "tail", "tail2",
             "dark", "welcome-dark", "print-pages", "shared", "csv-pinned", "csv-find",
+            "settings-general", "settings-appearance", "settings-documents",
+            "settings-privacy", "settings-about", "settings-dark",
             "json-tree", "json-find", "csv-edit", "json-edit", "json-return",
             "diagram-sequence", "diagram-gantt", "diagram-pie", "diagram-state",
             "diagram-pie-uneven", "diagram-pie-many")

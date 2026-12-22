@@ -10,6 +10,7 @@
 
 - (instancetype)initWithHost:(settingsui::SettingsHost*)host;
 - (void)showSettings;
+- (void)selectCategory:(settingsui::Category)category;
 
 // Small UI probes used by the macOS window test. They ask the same category
 // path the sidebar uses; no special test-only view is built.
