@@ -17,10 +17,7 @@ param(
     # A comma list of states for a partial run (the site screenshots). Empty
     # runs the full walk and every assertion below. PowerShell names are not
     # case sensitive, so this cannot be called $States next to the list.
-    [string]$OnlyStates = "",
-    # Maximize the window before the walk starts. Used with -OnlyStates so a
-    # site screenshot shows the app on a large, empty screen.
-    [switch]$Maximize
+    [string]$OnlyStates = ""
 )
 
 # Screen capture policy: screenshots are allowed in the build pipeline
@@ -70,7 +67,7 @@ $env:MARKDOWNIT_QA_PDF = (Resolve-Path $OutDir).Path + "\print-pages.pdf"
 
 # A site run starts the app several times in a row. A copy that is still
 # closing would take the new window, so end any before the next one starts.
-if ($Maximize) {
+if ($OnlyStates) {
     Get-Process -Name MarkDownIt -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep -Seconds 2
 }
@@ -79,65 +76,6 @@ if ($Maximize) {
 $exePath = (Resolve-Path $Exe).Path
 $docPath = (Resolve-Path $Doc).Path
 $proc = Start-Process -FilePath $exePath -ArgumentList "`"$docPath`"" -PassThru
-
-if ($Maximize) {
-    Add-Type -TypeDefinition @"
-using System;
-using System.Runtime.InteropServices;
-public class CaptureWin {
-    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
-    public delegate bool EnumProc(IntPtr h, IntPtr l);
-    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
-    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
-    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
-    [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
-    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
-    // The first visible, sizeable top-level window that belongs to the process.
-    public static IntPtr Find(int pid) {
-        IntPtr found = IntPtr.Zero;
-        EnumWindows(delegate (IntPtr h, IntPtr l) {
-            int p;
-            GetWindowThreadProcessId(h, out p);
-            if (p == pid && IsWindowVisible(h)) {
-                RECT r;
-                GetWindowRect(h, out r);
-                if (r.R - r.L > 300 && r.B - r.T > 200) { found = h; return false; }
-            }
-            return true;
-        }, IntPtr.Zero);
-        return found;
-    }
-}
-"@
-    # The window needs a moment to exist, and a maximize sent too early is
-    # lost, so ask until the window really covers the work area.
-    $screenW = [System.Windows.Forms.SystemInformation]::VirtualScreen.Width
-    function Get-AppWindow {
-        return [CaptureWin]::Find($proc.Id)
-    }
-    # The app applies its saved window placement a moment after the window
-    # appears, which undoes an early maximize. So the check runs again right
-    # before every picture, and again here once the window has settled.
-    function Ensure-Maximized {
-        $h = Get-AppWindow
-        $r = New-Object CaptureWin+RECT
-        for ($k = 0; $k -lt 20 -and $h -ne [IntPtr]::Zero; $k++) {
-            [void][CaptureWin]::GetWindowRect($h, [ref]$r)
-            if (($r.R - $r.L) -ge ($screenW - 20)) { break }
-            [void][CaptureWin]::ShowWindow($h, 3)
-            Start-Sleep -Milliseconds 500
-        }
-        return $r
-    }
-    $hwnd = [IntPtr]::Zero
-    for ($i = 0; $i -lt 60 -and $hwnd -eq [IntPtr]::Zero; $i++) {
-        Start-Sleep -Milliseconds 250
-        $hwnd = Get-AppWindow
-    }
-    Start-Sleep -Seconds 2
-    $wr = Ensure-Maximized
-    Write-Host "windows smoke: window rect $($wr.L),$($wr.T),$($wr.R),$($wr.B) (screen width $screenW)"
-}
 
 function Capture-Screen([string]$path) {
     # Second check at the point of use, in case the code above is moved.
@@ -167,15 +105,9 @@ while ((Get-Date) -lt $deadline) {
                 # One beat for the state to settle on the screen, then
                 # the picture.
                 Start-Sleep -Milliseconds 600
-                if ($Maximize) { [void](Ensure-Maximized); Start-Sleep -Milliseconds 600 }
                 Capture-Screen (Join-Path $OutDir "$state.png")
                 $rect = ($hit -split " rect=")[1]
                 $rects += "$state $rect"
-                if ($Maximize) {
-                    $wr = New-Object CaptureWin+RECT
-                    [void][CaptureWin]::GetWindowRect((Get-AppWindow), [ref]$wr)
-                    Add-Content -Path (Join-Path $OutDir "window.txt") -Value "$state $($wr.L),$($wr.T),$($wr.R),$($wr.B)"
-                }
                 $seen[$state] = $true
                 Write-Host "windows smoke: captured $state.png ($rect)"
             }

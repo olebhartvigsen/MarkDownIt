@@ -109,7 +109,7 @@ jobs:
           )
           foreach ($p in $pages) {
             Write-Host "== $($p.doc) ($($p.states))"
-            powershell -File tools/windows-smoke/capture.ps1 -Exe build/Release/MarkDownIt.exe -Doc "tools/site-demo/$($p.doc)" -OutDir "build-win/site/$($p.out)" -OnlyStates $p.states -Maximize
+            powershell -File tools/windows-smoke/capture.ps1 -Exe build/Release/MarkDownIt.exe -Doc "tools/site-demo/$($p.doc)" -OutDir "build-win/site/$($p.out)" -OnlyStates $p.states
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
@@ -121,6 +121,5 @@ jobs:
           path: |
             build-win/site/**/*.png
             build-win/site/**/rects.txt
-            build-win/site/**/window.txt
             build-win/site/**/walk.log
           if-no-files-found: warn
