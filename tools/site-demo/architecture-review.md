@@ -14,6 +14,16 @@ The order service calls billing, stock and notifications one after another. When
 
 Publish an `OrderPlaced` event to a **message queue**. Billing, stock and notifications each read from it independently.
 
+```mermaid
+flowchart LR
+    A[Order service] --> B[(Message queue)]
+    B --> C[Billing]
+    B --> D[Stock]
+    B --> E[Notifications]
+```
+
+### Event shape
+
 ```json
 {
   "event": "OrderPlaced",
@@ -30,16 +40,6 @@ Publish an `OrderPlaced` event to a **message queue**. Billing, stock and notifi
 | Keep direct calls | None | Checkout waits on every step | Rejected |
 | Message queue | Medium | Retries and a dead letter queue | **Chosen** |
 | Full event streaming | High | Replay of every event | Later |
-
-## Architecture
-
-```mermaid
-flowchart LR
-    A[Order service] --> B[(Message queue)]
-    B --> C[Billing]
-    B --> D[Stock]
-    B --> E[Notifications]
-```
 
 ## Consequences
 

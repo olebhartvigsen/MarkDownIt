@@ -17,7 +17,10 @@ param(
     # A comma list of states for a partial run (the site screenshots). Empty
     # runs the full walk and every assertion below. PowerShell names are not
     # case sensitive, so this cannot be called $States next to the list.
-    [string]$OnlyStates = ""
+    [string]$OnlyStates = "",
+    # Maximize the window before the walk starts. Used with -OnlyStates so a
+    # site screenshot shows the app on a large, empty screen.
+    [switch]$Maximize
 )
 
 # Screen capture policy: screenshots are allowed in the build pipeline
@@ -69,6 +72,21 @@ $env:MARKDOWNIT_QA_PDF = (Resolve-Path $OutDir).Path + "\print-pages.pdf"
 $exePath = (Resolve-Path $Exe).Path
 $docPath = (Resolve-Path $Doc).Path
 $proc = Start-Process -FilePath $exePath -ArgumentList "`"$docPath`"" -PassThru
+
+if ($Maximize) {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class CaptureWin { [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd); }
+"@
+    # The window needs a moment to exist; the first state waits five seconds.
+    for ($i = 0; $i -lt 20 -and $proc.MainWindowHandle -eq [IntPtr]::Zero; $i++) {
+        Start-Sleep -Milliseconds 250
+        $proc.Refresh()
+    }
+    [void][CaptureWin]::ShowWindow($proc.MainWindowHandle, 3)
+    Write-Host "windows smoke: maximized the window"
+}
 
 function Capture-Screen([string]$path) {
     # Second check at the point of use, in case the code above is moved.

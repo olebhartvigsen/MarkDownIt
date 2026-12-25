@@ -23,7 +23,7 @@ on:
       states:
         description: "States to photograph"
         required: false
-        default: "doc,outline,source,dark,diagram-sequence,diagram-gantt"
+        default: "doc,outline,lower,end,source,dark,diagram-sequence,diagram-gantt"
 
 permissions:
   contents: read
@@ -104,7 +104,7 @@ jobs:
 
       - name: Capture the states
         shell: powershell
-        run: powershell -File tools/windows-smoke/capture.ps1 -Exe build/Release/MarkDownIt.exe -Doc tools/site-demo/architecture-review.md -OutDir build-win/site -OnlyStates "${{ inputs.states }}"
+        run: powershell -File tools/windows-smoke/capture.ps1 -Exe build/Release/MarkDownIt.exe -Doc tools/site-demo/architecture-review.md -OutDir build-win/site -OnlyStates "${{ inputs.states }}" -Maximize
 
       - name: Upload the captures
         if: always()
