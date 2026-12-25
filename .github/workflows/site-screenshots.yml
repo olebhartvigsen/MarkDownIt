@@ -12,6 +12,14 @@ on:
         description: "Run of build.yml whose MarkDownIt-x64 artifact is used (empty means the latest green run on main)"
         required: false
         default: ""
+      width:
+        description: "Screen width to ask for"
+        required: false
+        default: "1920"
+      height:
+        description: "Screen height to ask for"
+        required: false
+        default: "1080"
       states:
         description: "States to photograph"
         required: false
@@ -43,16 +51,60 @@ jobs:
           gh run download $env:RUN_ID --name MarkDownIt-x64 --dir build/Release
           Get-Item build/Release/MarkDownIt.exe | Format-List Length, LastWriteTime
 
-      - name: Report the screen
+      - name: Set the screen size
         shell: pwsh
+        continue-on-error: true
+        env:
+          WANT_W: ${{ inputs.width }}
+          WANT_H: ${{ inputs.height }}
         run: |
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class Disp {
+            [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+            public struct DEVMODE {
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+              public short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
+              public int dmFields, dmPositionX, dmPositionY, dmDisplayOrientation, dmDisplayFixedOutput;
+              public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+              public short dmLogPixels;
+              public int dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+              public int dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
+            }
+            [DllImport("user32.dll", CharSet = CharSet.Ansi)] public static extern bool EnumDisplaySettings(string dev, int mode, ref DEVMODE dm);
+            [DllImport("user32.dll", CharSet = CharSet.Ansi)] public static extern int ChangeDisplaySettings(ref DEVMODE dm, int flags);
+          }
+          "@
           Add-Type -AssemblyName System.Windows.Forms
           $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
-          Write-Host "virtual screen: $($b.Width)x$($b.Height)"
+          Write-Host "virtual screen before: $($b.Width)x$($b.Height)"
+          $dm = New-Object Disp+DEVMODE
+          $dm.dmSize = [System.Runtime.InteropServices.Marshal]::SizeOf($dm)
+          $modes = @{}
+          for ($i = 0; [Disp]::EnumDisplaySettings($null, $i, [ref]$dm); $i++) {
+            $modes["$($dm.dmPelsWidth)x$($dm.dmPelsHeight)"] = $true
+          }
+          Write-Host "modes: $(($modes.Keys | Sort-Object) -join ' ')"
+          $want = "$env:WANT_W" + "x" + "$env:WANT_H"
+          if ($modes.ContainsKey($want)) {
+            [void][Disp]::EnumDisplaySettings($null, -1, [ref]$dm)
+            $dm.dmPelsWidth = [int]$env:WANT_W
+            $dm.dmPelsHeight = [int]$env:WANT_H
+            $dm.dmFields = 0x80000 -bor 0x100000
+            $r = [Disp]::ChangeDisplaySettings([ref]$dm, 0)
+            Write-Host "ChangeDisplaySettings to $want returned $r"
+            Start-Sleep -Seconds 3
+          } else {
+            Write-Host "$want is not offered; staying at the current size"
+          }
+          $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          Write-Host "virtual screen after: $($b.Width)x$($b.Height)"
 
       - name: Capture the states
         shell: powershell
-        run: powershell -File tools/windows-smoke/capture.ps1 -Exe build/Release/MarkDownIt.exe -Doc tools/site-demo/architecture-review.md -OutDir build-win/site -States "${{ inputs.states }}"
+        run: powershell -File tools/windows-smoke/capture.ps1 -Exe build/Release/MarkDownIt.exe -Doc tools/site-demo/architecture-review.md -OutDir build-win/site -OnlyStates "${{ inputs.states }}"
 
       - name: Upload the captures
         if: always()
