@@ -151,9 +151,9 @@ std::vector<platform::GlyphRun> TableCellRuns(const TableCell& cell,
                                               bool monospace);
 
 // The runs of a fenced code block, in the face and the inks its own
-// layout measures it with: one monospace run of the whole trimmed text,
-// or one run per json::Token so a ```json fence keeps its colours. A
-// painter that draws the card itself asks here instead of building its
+// layout measures it with: one monospace run for unknown fences, JSON
+// tokens for json, and language-aware tokens for common source languages.
+// A painter that draws the card itself asks here instead of building its
 // own paragraph, so the words it draws are the words the walk measured:
 // one builder, two readers.
 std::vector<platform::GlyphRun> CodeBlockRuns(const std::string& code,

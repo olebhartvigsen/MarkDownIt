@@ -109,6 +109,88 @@ TEST(CodeTableLayout, CodeBlockCardAndText) {
     NEAR(y, b.height);
 }
 
+TEST(CodeTableLayout, CodeBlockRunsHighlightCommonLanguages) {
+    const LayoutMetrics metrics = BaseMetrics();
+    const Palette palette = BasePalette();
+    const std::string code =
+        "const int answer = 42;\n"
+        "// the response\n"
+        "return \"ready\";\n";
+    const std::vector<platform::GlyphRun> runs =
+        layout::CodeBlockRuns(code, "cpp", metrics, palette);
+
+    std::string rebuilt;
+    const platform::GlyphRun* keyword = nullptr;
+    const platform::GlyphRun* number = nullptr;
+    const platform::GlyphRun* comment = nullptr;
+    const platform::GlyphRun* string = nullptr;
+    for (const platform::GlyphRun& run : runs) {
+        rebuilt += run.text;
+        if (run.text == "const") keyword = &run;
+        if (run.text == "42") number = &run;
+        if (run.text == "// the response") comment = &run;
+        if (run.text == "\"ready\"") string = &run;
+        EXPECT_TRUE(run.font.monospace);
+    }
+    EXPECT_EQ(rebuilt, code);
+    ASSERT_TRUE(keyword != nullptr);
+    ASSERT_TRUE(number != nullptr);
+    ASSERT_TRUE(comment != nullptr);
+    ASSERT_TRUE(string != nullptr);
+    NEAR(keyword->color.r, palette.jsonKey.r);
+    NEAR(number->color.r, palette.jsonNumber.r);
+    NEAR(comment->color.r, palette.textMuted.r);
+    NEAR(string->color.r, palette.jsonString.r);
+}
+
+TEST(CodeTableLayout, CodeBlockRunsUseLanguageSpecificCommentsAndAliases) {
+    const LayoutMetrics metrics = BaseMetrics();
+    const Palette palette = BasePalette();
+    const struct {
+        const char* language;
+        const char* code;
+        const char* comment;
+        const char* keyword;
+    } cases[] = {
+        {"Python", "def f():\n  # note\n  return True\n", "# note", "def"},
+        {"sh", "if true; then\n  # note\nfi\n", "# note", "if"},
+        {"ps1", "$value = 3 # note\n", "# note", nullptr},
+        {"sql", "SELECT 3 -- note\nFROM items;\n", "-- note", "SELECT"},
+    };
+
+    for (const auto& entry : cases) {
+        const std::string code(entry.code);
+        const std::vector<platform::GlyphRun> runs =
+            layout::CodeBlockRuns(code, entry.language, metrics, palette);
+        std::string rebuilt;
+        bool sawComment = false;
+        bool sawKeyword = false;
+        for (const platform::GlyphRun& run : runs) {
+            rebuilt += run.text;
+            if (run.text == entry.comment) {
+                sawComment = true;
+                NEAR(run.color.r, palette.textMuted.r);
+            }
+            if (entry.keyword && run.text == entry.keyword) {
+                sawKeyword = true;
+                NEAR(run.color.r, palette.jsonKey.r);
+            }
+        }
+        EXPECT_EQ(rebuilt, code);
+        EXPECT_TRUE(sawComment);
+        EXPECT_TRUE(entry.keyword == nullptr || sawKeyword);
+    }
+}
+
+TEST(CodeTableLayout, UnknownCodeLanguageKeepsOnePlainRun) {
+    const std::string code = "name = value # not known here";
+    const std::vector<platform::GlyphRun> runs =
+        layout::CodeBlockRuns(code, "unknown-language", BaseMetrics(), BasePalette());
+    ASSERT_EQ(runs.size(), static_cast<size_t>(1));
+    EXPECT_EQ(runs[0].text, code);
+    NEAR(runs[0].color.r, BasePalette().textPrimary.r);
+}
+
 TEST(CodeTableLayout, TableSingleMeasureAndPaintOrder) {
     Node n;
     n.block = BlockKind::Table;

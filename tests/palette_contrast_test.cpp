@@ -98,6 +98,7 @@ TEST(PaletteContrast, TextClearsFourAndAHalf) {
                 {"link", p.link, p.pageBg},
                 {"quote", p.quoteText, p.pageBg},
                 {"body-on-code", p.textPrimary, p.codeBg},
+                {"code-comment", p.textMuted, p.codeBg},
                 {"body-on-header", p.textPrimary, p.tableHeaderBg},
                 {"body-on-zebra", p.textPrimary, p.tableRowAlt},
                 {"body-on-find", p.textPrimary, p.findMatchBg},
