@@ -14,12 +14,13 @@ set -uo pipefail
 export MARKDOWNIT_NO_ANALYTICS=1
 
 # Screen capture policy: screenshots are allowed in the build pipeline
-# (GitHub Actions) and never on a developer machine. Every capture in
-# this script goes through ci_screencapture, which refuses anywhere else.
+# (GitHub Actions) and on a developer machine that opts in with
+# MARKDOWNIT_ALLOW_LOCAL_CAPTURE=1. Every capture in this script goes
+# through ci_screencapture, which refuses anywhere else.
 # tools/check_capture_policy.py fails the build on a bare screencapture.
 ci_screencapture() {
-    if [ "${GITHUB_ACTIONS:-}" != "true" ]; then
-        echo "capture policy: screenshots are allowed only in the build pipeline (GITHUB_ACTIONS=true). Nothing was captured." >&2
+    if [ "${GITHUB_ACTIONS:-}" != "true" ] && [ "${MARKDOWNIT_ALLOW_LOCAL_CAPTURE:-}" != "1" ]; then
+        echo "capture policy: screenshots run in the build pipeline (GITHUB_ACTIONS=true) or with MARKDOWNIT_ALLOW_LOCAL_CAPTURE=1. Nothing was captured." >&2
         return 3
     fi
     command screencapture "$@"

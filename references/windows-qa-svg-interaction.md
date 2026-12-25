@@ -1,6 +1,6 @@
 # Windows SVG Interaction QA Notes
 
-Run the QA state walk only in CI, as the capture policy requires.
+Run the QA state walk in CI, or locally with `MARKDOWNIT_ALLOW_LOCAL_CAPTURE=1`, as the capture policy allows.
 
 The SVG interaction states are:
 

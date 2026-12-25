@@ -380,8 +380,15 @@ visual hacks.
 - **Shared code first.** Follow the Architecture section. A feature that
   works on one port only, or logic written once per port, needs a ledger
   row in `references/platform-parity.md` or it does not ship.
-- **Screenshots are taken only in CI, never on a local machine.**
-  `tools/check_capture_policy.py` enforces it.
+- **Screenshots may be taken in CI and on a local machine.** CI captures
+  run on their own. A local run of the two capture scripts
+  (`tools/windows-smoke/capture.ps1`, `tools/macos-smoke/launch_smoke.sh`)
+  must opt in with `MARKDOWNIT_ALLOW_LOCAL_CAPTURE=1`, so a stray script run
+  never grabs the screen. Every capture call stays inside those two scripts
+  and their guards, and `tools/check_capture_policy.py` enforces that. A
+  screenshot is evidence for a check or a document, never something to commit
+  by accident: keep local captures out of the repository unless they are
+  site or documentation assets the user asked for.
 - **CI may be used for test builds.** A push to main that triggers
   `build.yml` is the normal way to compile, run the suites and review a
   change on both platforms, because MSVC and Xcode do not run on the

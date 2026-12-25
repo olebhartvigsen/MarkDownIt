@@ -17,14 +17,16 @@ param(
 )
 
 # Screen capture policy: screenshots are allowed in the build pipeline
-# (GitHub Actions) and never on a developer machine. The script stops
-# here anywhere else, before it touches the screen. The same rule is
-# enforced by tools/check_capture_policy.py.
+# (GitHub Actions) and on a developer machine that opts in with
+# MARKDOWNIT_ALLOW_LOCAL_CAPTURE=1. The script stops here anywhere else,
+# before it touches the screen. The same rule is enforced by
+# tools/check_capture_policy.py.
 function Test-CiCapturePolicy {
-    return ($env:GITHUB_ACTIONS -eq "true" -and $env:RUNNER_OS)
+    if ($env:GITHUB_ACTIONS -eq "true" -and $env:RUNNER_OS) { return $true }
+    return ($env:MARKDOWNIT_ALLOW_LOCAL_CAPTURE -eq "1")
 }
 if (-not (Test-CiCapturePolicy)) {
-    Write-Host "capture policy: screenshots are allowed only in the build pipeline (GITHUB_ACTIONS=true). Nothing was captured."
+    Write-Host "capture policy: screenshots run in the build pipeline (GITHUB_ACTIONS=true) or with MARKDOWNIT_ALLOW_LOCAL_CAPTURE=1. Nothing was captured."
     exit 3
 }
 

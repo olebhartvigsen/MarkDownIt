@@ -2,7 +2,8 @@
 """Enforce the screen capture policy.
 
 Policy: screenshots are allowed in the build pipeline (GitHub Actions)
-and never on a developer machine.
+and on a developer machine that opts in with MARKDOWNIT_ALLOW_LOCAL_CAPTURE=1.
+Either way, every capture call stays inside the two allowed scripts.
 
 The check fails when:
 
@@ -16,9 +17,10 @@ The check fails when:
 Allowed files and their guards:
 
 - tools/windows-smoke/capture.ps1 must define Test-CiCapturePolicy, test
-  GITHUB_ACTIONS, and call it before and inside Capture-Screen.
+  GITHUB_ACTIONS and MARKDOWNIT_ALLOW_LOCAL_CAPTURE, and call it before and
+  inside Capture-Screen.
 - tools/macos-smoke/launch_smoke.sh must define ci_screencapture, test
-  GITHUB_ACTIONS in it, and call `screencapture` only inside it.
+  GITHUB_ACTIONS and MARKDOWNIT_ALLOW_LOCAL_CAPTURE in it, and call `screencapture` only inside it.
 
 Usage: python3 tools/check_capture_policy.py [repo-root]
 """
@@ -79,6 +81,9 @@ def check_windows_guard(text):
         errs.append("capture.ps1 does not define Test-CiCapturePolicy")
     if "$env:GITHUB_ACTIONS" not in text:
         errs.append("capture.ps1 does not test $env:GITHUB_ACTIONS")
+    if "$env:MARKDOWNIT_ALLOW_LOCAL_CAPTURE" not in text:
+        errs.append("capture.ps1 does not test "
+                    "$env:MARKDOWNIT_ALLOW_LOCAL_CAPTURE")
     # The guard must run before the first capture call site.
     first_call = text.find("Capture-Screen (")
     guard_exit = text.find("exit 3")
@@ -97,6 +102,9 @@ def check_mac_guard(text):
         return ["launch_smoke.sh does not define ci_screencapture"]
     if not re.search(r"\$\{?GITHUB_ACTIONS\b", fn.group(0)):
         errs.append("ci_screencapture does not test $GITHUB_ACTIONS")
+    if not re.search(r"\$\{?MARKDOWNIT_ALLOW_LOCAL_CAPTURE\b", fn.group(0)):
+        errs.append("ci_screencapture does not test "
+                    "$MARKDOWNIT_ALLOW_LOCAL_CAPTURE")
     outside = text[:fn.start()] + text[fn.end():]
     for n, line in code_lines(outside):
         if re.search(r"(?<![\w_-])screencapture\b", line):
@@ -150,9 +158,8 @@ def main():
     if errors:
         for e in errors:
             print("FAIL: " + e)
-        print("Screenshots are allowed in the build pipeline only. Route "
-              "the capture through the guard in the allowed script, or "
-              "remove it.")
+        print("Route the capture through the guard in the allowed script, "
+              "or remove it.")
         return 1
     print("capture policy: ok")
     return 0

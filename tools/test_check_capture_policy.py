@@ -78,6 +78,19 @@ class CapturePolicy(unittest.TestCase):
         self.assertTrue(any("$env:GITHUB_ACTIONS" in e
                             for e in self.errors()))
 
+    def test_windows_guard_without_local_opt_in_fails(self):
+        edit(self.root, "tools/windows-smoke/capture.ps1",
+             '$env:MARKDOWNIT_ALLOW_LOCAL_CAPTURE -eq "1"', '$true')
+        self.assertTrue(any("MARKDOWNIT_ALLOW_LOCAL_CAPTURE" in e
+                            for e in self.errors()))
+
+    def test_mac_guard_without_local_opt_in_fails(self):
+        edit(self.root, "tools/macos-smoke/launch_smoke.sh",
+             '"${MARKDOWNIT_ALLOW_LOCAL_CAPTURE:-}" != "1"',
+             '"x" != "y"')
+        self.assertTrue(any("MARKDOWNIT_ALLOW_LOCAL_CAPTURE" in e
+                            for e in self.errors()))
+
     def test_windows_guard_removed_fails(self):
         edit(self.root, "tools/windows-smoke/capture.ps1",
              "function Test-CiCapturePolicy",

@@ -745,7 +745,7 @@ jobs:
 
   capture-parity:
     name: Capture parity (Windows vs macOS)
-    # Screenshots are taken in the pipeline only (tools/check_capture_policy.py).
+    # CI captures and opted-in local captures share one guard (tools/check_capture_policy.py).
     needs: [build, macos]
     runs-on: ubuntu-latest
     timeout-minutes: 20
