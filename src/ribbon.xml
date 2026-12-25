@@ -787,11 +787,11 @@
         <String>Copy text with a rich HTML representation (Ctrl+Shift+C)</String>
       </Command.TooltipDescription>
       <Command.LargeImages>
-        <Image Source="icons/share_32.png" MinDPI="96"/>
-        <Image Source="icons/share_64.png" MinDPI="192"/>
+        <Image Source="icons/link_32.png" MinDPI="96"/>
+        <Image Source="icons/link_64.png" MinDPI="192"/>
       </Command.LargeImages>
       <Command.SmallImages>
-        <Image Source="icons/share_16.png" MinDPI="96"/>
+        <Image Source="icons/link_16.png" MinDPI="96"/>
       </Command.SmallImages>
     </Command>
     <Command Name="cmdViewSource" Symbol="IDC_CMD_SOURCE" Id="10702">
