@@ -220,6 +220,7 @@ ribbon command needs a row here or a row in the next section.
 | cmdBullets | toggleBullets |
 | cmdClearFormat | clearFormat |
 | cmdCode | toggleCode |
+| cmdCopyFormatted | copyWithFormatting |
 | cmdEditToggle | editMode |
 | cmdExportDocx | exportWord |
 | cmdExportPdf | exportPdf |
@@ -238,6 +239,7 @@ ribbon command needs a row here or a row in the next section.
 | cmdNumbering | toggleNumbering |
 | cmdOpen | openDocument |
 | cmdOutdent | outdentBlock |
+| cmdPasteMarkdown | pasteAsMarkdown |
 | cmdOutline | toggleOutline |
 | cmdQuote | toggleQuote |
 | cmdRecent | showRecents |

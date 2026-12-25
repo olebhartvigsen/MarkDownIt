@@ -326,6 +326,7 @@ public:
     // Copy and cut of the selection through the clipboard text of
     // SelectionForClipboard.
     void CopyToClipboard();
+    void CopyToClipboardWithFormatting();
     void CutToClipboard();
 
     // The clipboard text of the selection: the raw bytes in the
@@ -372,6 +373,7 @@ public:
     // selection. Inside a table cell the text is sanitized to one row
     // line, and tab separated rows become a table in one undo step.
     void PasteFromClipboard();
+    void PasteMarkdownFromClipboard();
 
     // Tab and Shift+Tab. Inside a table they move between cells through
     // the shared model, and Tab from the last cell appends a row.

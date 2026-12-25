@@ -205,11 +205,13 @@ NSMenu* BuildMainMenu() {
     {
         NSMenu* editMenu = BuildSubmenu(
             "Edit",
-            {{"Undo", @selector(undo:)},
+             {{"Undo", @selector(undo:)},
              {"Redo", @selector(redo:)},
              {"Cut", @selector(cut:)},
              {"Copy", @selector(copy:)},
+             {"Copy with Formatting", @selector(copyWithFormatting:)},
              {"Paste", @selector(paste:)},
+             {"Paste as Markdown", @selector(pasteAsMarkdown:)},
              {"Select All", @selector(selectAll:)}});
         // The standard selectors travel the responder chain, so a
         // focused text field handles its own undo and clipboard before

@@ -226,7 +226,9 @@ bool OpenExternalUrl(const std::string& url) {
 - (void)redo:(id)sender;
 - (void)cut:(id)sender;
 - (void)copy:(id)sender;
+- (void)copyWithFormatting:(id)sender;
 - (void)paste:(id)sender;
+- (void)pasteAsMarkdown:(id)sender;
 - (void)selectAll:(id)sender;
 - (void)zoomIn:(id)sender;
 - (void)zoomOut:(id)sender;
@@ -3060,10 +3062,19 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     if ([self forwardToTextEditor:@selector(copy:)]) return;
     [self OnCopy];
 }
+- (void)copyWithFormatting:(id)sender {
+    (void)sender;
+    app_->CopyToClipboardWithFormatting();
+}
 - (void)paste:(id)sender {
     (void)sender;
     if ([self forwardToTextEditor:@selector(paste:)]) return;
     [self OnPaste];
+}
+- (void)pasteAsMarkdown:(id)sender {
+    (void)sender;
+    app_->PasteMarkdownFromClipboard();
+    [view_ documentEdited];
 }
 - (void)selectAll:(id)sender {
     (void)sender;

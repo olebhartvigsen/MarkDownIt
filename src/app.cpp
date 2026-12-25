@@ -886,6 +886,18 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
                     ClipboardCopy(hwnd_content_, SelectionForClipboard());
                 }
                 break;
+            case commands::CommandId::CopyFormatted: {
+                if (sel_.Empty()) break;
+                const std::string& source = buffer_.Text();
+                const uint32_t start = std::min<uint32_t>(
+                    sel_.Start(), static_cast<uint32_t>(source.size()));
+                const uint32_t end = std::min<uint32_t>(
+                    start + sel_.Length(), static_cast<uint32_t>(source.size()));
+                ClipboardCopyFormatted(hwnd_content_, SelectionForClipboard(),
+                                       source.substr(start, end - start),
+                                       MarkdownSelectionToHtml(doc_, start, end));
+                break;
+            }
             case commands::CommandId::Paste: {
                 // Paste is editing: read-only documents stay untouched and
                 // no shortcut switches the mode by itself.
@@ -923,6 +935,19 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
                         OnBufferChanged();
                     }
                 }
+                break;
+            }
+            case commands::CommandId::PasteMarkdown: {
+                if (!editing_) break;
+                std::string text = ClipboardPasteMarkdown(hwnd_content_);
+                if (text.empty()) break;
+                if (CaretInTable()) text = SanitizePasteForTableCell(text);
+                text = DropControlChars(text, true);
+                if (text.empty()) break;
+                pending_run_active_ = false;
+                controller_.ClearPendingFormat();
+                editor_.InsertText(text);
+                OnBufferChanged();
                 break;
             }
             case commands::CommandId::New:

@@ -685,6 +685,23 @@ Ukendt oprindelse skal behandles som ekstern. Et formatnavn på clipboardet
 er ikke i sig selv bevis for, at indholdet kommer fra MarkDownIt. Reglen
 ændrer ikke intern tekstflytning i dokumentet eller særskilt filimport.
 
+### Eksplicit indlæsning af Markdown
+
+Den generelle regel ovenfor, "Rig paste fra andre programmer er ikke et åbent
+valg", er tilsidesat af produktejeren 2026-12-22 kun for en særskilt
+kommando. **Paste as Markdown** læser kun clipboardets rene tekst og indsætter
+tekstbytes uden at escape Markdown-markører. Kommandoen kræver redigering i et
+Markdown-dokument. Den eksisterende Paste-kommando og alle dens genveje er
+stadig ren tekst. Paste as Markdown bruger Ctrl+Shift+V på Windows og
+Cmd+Shift+V på macOS, oprettes som én undo-handling og følger tabelcellens
+sanitering. Html, RTF og objekter læses aldrig. Kommandoen skal vises i Windows
+ribbon og macOS Edit-menuen, så den er opdagelig uden tastaturgenvej.
+
+**Copy with Formatting** er tilsvarende eksplicit for udgående tekst. Den
+skriver valgt synlig tekst, rå Markdown i privat format og en HTML-repræsentation
+til clipboardet. Almindelig Copy er uændret. HTML er kun en udgående kopi og
+gælder ikke den indgående paste-regel.
+
 ## Fortryd og gentag
 
 ### Grundregler

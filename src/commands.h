@@ -38,7 +38,7 @@ enum class CommandId : uint8_t {
     // File.
     New, Open, Reload, Save, SaveAs, Print, Close,
     // History and clipboard.
-    Undo, Redo, Cut, Copy, Paste, SelectAll,
+    Undo, Redo, Cut, Copy, CopyFormatted, Paste, PasteMarkdown, SelectAll,
     // Inline format.
     Bold, Italic, Strike, Code, Link, ClearFormat,
     // Block format: headings and lists.
@@ -160,8 +160,12 @@ inline constexpr CommandSpec kCommands[] = {
      Ctrl(0x58 /* X */), Key("x")},
     {CommandId::Copy, "Copy", nullptr, 0, "copy:", false,
      Ctrl(0x43 /* C */), Key("c")},
+    {CommandId::CopyFormatted, "Copy with Formatting", "cmdCopyFormatted", 10706,
+     "copyWithFormatting:", false, CtrlShift(0x43 /* C */), ShiftKey("c")},
     {CommandId::Paste, "Paste", nullptr, 0, "paste:", true,
      Ctrl(0x56 /* V */), Key("v")},
+    {CommandId::PasteMarkdown, "Paste as Markdown", "cmdPasteMarkdown", 10705,
+     "pasteAsMarkdown:", true, CtrlShift(0x56 /* V */), ShiftKey("v")},
     {CommandId::SelectAll, "Select All", nullptr, 0, "selectAll:", false,
      Ctrl(0x41 /* A */), Key("a")},
 

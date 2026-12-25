@@ -176,6 +176,7 @@ const Requirements& RequirementsOf(CommandId id) {
     static const Requirements kZoomIn = Zoom(true);
     static const Requirements kZoomOut = Zoom(false);
     static const Requirements kBold = Markdown();
+    static const Requirements kMarkdownPaste = Markdown();
     // The block commands: they rewrite the line's block marker, so they
     // need a paragraph, not a table cell.
     static const Requirements kBlock = Block();
@@ -255,9 +256,12 @@ const Requirements& RequirementsOf(CommandId id) {
     case CommandId::Cut:
         return kCut;
     case CommandId::Copy:
+    case CommandId::CopyFormatted:
         return kCopy;
     case CommandId::Paste:
         return kEditing;
+    case CommandId::PasteMarkdown:
+        return kMarkdownPaste;
     case CommandId::SelectAll:
         return kDoc;
 

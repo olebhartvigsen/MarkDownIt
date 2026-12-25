@@ -56,6 +56,11 @@
         <String>History</String>
       </Command.LabelTitle>
     </Command>
+    <Command Name="cmdGroupClipboard" Symbol="IDC_GROUP_CLIPBOARD" Id="10014">
+      <Command.LabelTitle>
+        <String>Clipboard</String>
+      </Command.LabelTitle>
+    </Command>
     <Command Name="cmdGroupRecent" Symbol="IDC_GROUP_RECENT" Id="10013">
       <Command.LabelTitle>
         <String>Documents</String>
@@ -753,6 +758,42 @@
         <Image Source="icons/redo_16.png" MinDPI="96"/>
       </Command.SmallImages>
     </Command>
+    <Command Name="cmdPasteMarkdown" Symbol="IDC_CMD_PASTE_MARKDOWN" Id="10705">
+      <Command.LabelTitle>
+        <String>Paste as Markdown</String>
+      </Command.LabelTitle>
+      <Command.TooltipTitle>
+        <String>Paste as Markdown</String>
+      </Command.TooltipTitle>
+      <Command.TooltipDescription>
+        <String>Interpret clipboard text as Markdown (Ctrl+Shift+V)</String>
+      </Command.TooltipDescription>
+      <Command.LargeImages>
+        <Image Source="icons/code_32.png" MinDPI="96"/>
+        <Image Source="icons/code_64.png" MinDPI="192"/>
+      </Command.LargeImages>
+      <Command.SmallImages>
+        <Image Source="icons/code_16.png" MinDPI="96"/>
+      </Command.SmallImages>
+    </Command>
+    <Command Name="cmdCopyFormatted" Symbol="IDC_CMD_COPY_FORMATTED" Id="10706">
+      <Command.LabelTitle>
+        <String>Copy with Formatting</String>
+      </Command.LabelTitle>
+      <Command.TooltipTitle>
+        <String>Copy with Formatting</String>
+      </Command.TooltipTitle>
+      <Command.TooltipDescription>
+        <String>Copy text with a rich HTML representation (Ctrl+Shift+C)</String>
+      </Command.TooltipDescription>
+      <Command.LargeImages>
+        <Image Source="icons/share_32.png" MinDPI="96"/>
+        <Image Source="icons/share_64.png" MinDPI="192"/>
+      </Command.LargeImages>
+      <Command.SmallImages>
+        <Image Source="icons/share_16.png" MinDPI="96"/>
+      </Command.SmallImages>
+    </Command>
     <Command Name="cmdViewSource" Symbol="IDC_CMD_SOURCE" Id="10702">
       <Command.LabelTitle>
         <String>Source View</String>
@@ -947,6 +988,10 @@
           <Group CommandName="cmdGroupHistory" SizeDefinition="TwoButtons">
             <Button CommandName="cmdUndo" />
             <Button CommandName="cmdRedo" />
+          </Group>
+          <Group CommandName="cmdGroupClipboard" SizeDefinition="TwoButtons">
+            <Button CommandName="cmdCopyFormatted" />
+            <Button CommandName="cmdPasteMarkdown" />
           </Group>
           <Group CommandName="cmdGroupView" SizeDefinition="SixButtons">
             <Button CommandName="cmdZoomIn" />

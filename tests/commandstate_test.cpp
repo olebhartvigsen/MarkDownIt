@@ -74,6 +74,7 @@ const commands::CommandId kMarkdownCommands[] = {
     commands::CommandId::Indent,
     commands::CommandId::Outdent,
     commands::CommandId::InsertTable,
+    commands::CommandId::PasteMarkdown,
 };
 
 // What still works in a diagram document: the history, the clipboard,
@@ -83,6 +84,7 @@ const commands::CommandId kDiagramKeeps[] = {
     commands::CommandId::Undo,
     commands::CommandId::Cut,
     commands::CommandId::Copy,
+    commands::CommandId::CopyFormatted,
     commands::CommandId::Paste,
     commands::CommandId::Find,
     commands::CommandId::FindNext,
@@ -126,10 +128,12 @@ TEST(CommandState, ATableDocumentCarriesOnlyTheCellEditCommands) {
     // the shared planner, and a cut needs a selection inside one field
     // (plan slice 5).
     EXPECT_TRUE(Enabled(CommandId::Paste, editing));
+    EXPECT_FALSE(Enabled(CommandId::PasteMarkdown, editing));
     EXPECT_FALSE(Enabled(CommandId::Cut, editing));
     commands::Context withSelection = editing;
     withSelection.hasSelection = true;
     EXPECT_TRUE(Enabled(CommandId::Cut, withSelection));
+    EXPECT_TRUE(Enabled(CommandId::CopyFormatted, withSelection));
     EXPECT_FALSE(Enabled(CommandId::Outline, ctx));
 
     // The CSV record commands are the one structural write a table has so
@@ -291,6 +295,7 @@ TEST(CommandState, ViewModeKeepsReadingAndCopying) {
     ctx.canUndo = true;
     // Reading: find, copy, mark, zoom, the view switches, export.
     EXPECT_TRUE(Enabled(commands::CommandId::Copy, ctx));
+    EXPECT_TRUE(Enabled(commands::CommandId::CopyFormatted, ctx));
     EXPECT_TRUE(Enabled(commands::CommandId::Find, ctx));
     EXPECT_TRUE(Enabled(commands::CommandId::Mark, ctx));
     EXPECT_TRUE(Enabled(commands::CommandId::ZoomIn, ctx));
@@ -328,10 +333,12 @@ TEST(CommandState, EditModeArmsTheFormatCommands) {
 TEST(CommandState, CopyAndCutNeedASelection) {
     commands::Context ctx = Editing();
     EXPECT_FALSE(Enabled(commands::CommandId::Copy, ctx));
+    EXPECT_FALSE(Enabled(commands::CommandId::CopyFormatted, ctx));
     EXPECT_FALSE(Enabled(commands::CommandId::Cut, ctx));
     EXPECT_FALSE(Enabled(commands::CommandId::Mark, ctx));
     ctx.hasSelection = true;
     EXPECT_TRUE(Enabled(commands::CommandId::Copy, ctx));
+    EXPECT_TRUE(Enabled(commands::CommandId::CopyFormatted, ctx));
     EXPECT_TRUE(Enabled(commands::CommandId::Cut, ctx));
     EXPECT_TRUE(Enabled(commands::CommandId::Mark, ctx));
 }

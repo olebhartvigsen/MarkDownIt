@@ -65,9 +65,10 @@ commands away.
 | Save | no | no | yes | yes |
 | Undo, Redo | no | no | with history | with history |
 | Paste | no | no | yes | yes |
+| Paste as Markdown | no | no | yes | no |
 | Cut | no | no | with a selection | with a selection |
 | Select All | no | yes | yes | yes |
-| Copy | no | with a selection | with a selection | with a selection |
+| Copy, Copy with Formatting | no | with a selection | with a selection | with a selection |
 | Bold, Italic, Strikethrough, Link | no | no | yes | no |
 | Code | no | no | yes | yes, as the block's own toggle |
 | Body Text, Heading 1 to 6, lists, Quote, Indent, Outdent | no | no | yes, outside a table cell for the block commands | no |

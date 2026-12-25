@@ -625,6 +625,22 @@ void App::PasteFromClipboard() {
     OnTextChanged();
 }
 
+void App::PasteMarkdownFromClipboard() {
+    if (!editing_) return;
+    std::string text = NormalizeToLf(ClipboardText());
+    if (text.empty()) return;
+    const bool inTable = IsOffsetInTable(document_, sel_.active.offset) ||
+        (!sel_.Empty() && IsOffsetInTable(document_, sel_.Start()));
+    if (inTable) text = SanitizePasteForTableCell(text);
+    text = DropControlChars(text, true);
+    if (text.empty()) return;
+
+    editor_.BreakUndoCoalesce();
+    editor_.InsertText(text);
+    editor_.BreakUndoCoalesce();
+    OnTextChanged();
+}
+
 // A pasted block of tab separated rows becomes a table at the caret,
 // with the plumbing the Windows build uses: a blank separator line in
 // front where the block would otherwise merge into the block before
@@ -1097,6 +1113,18 @@ std::string App::SelectionForClipboard() const {
 void App::CopyToClipboard() {
     if (!HasSelection()) return;
     SetClipboardText(SelectionForClipboard());
+}
+
+void App::CopyToClipboardWithFormatting() {
+    if (!HasSelection()) return;
+    const std::string& source = buffer_.Text();
+    const uint32_t start = std::min<uint32_t>(
+        sel_.Start(), static_cast<uint32_t>(source.size()));
+    const uint32_t end = std::min<uint32_t>(
+        start + sel_.Length(), static_cast<uint32_t>(source.size()));
+    TheClipboard().SetTextAndHtml(SelectionForClipboard(),
+                                  source.substr(start, end - start),
+                                  MarkdownSelectionToHtml(document_, start, end));
 }
 
 void App::CutToClipboard() {
