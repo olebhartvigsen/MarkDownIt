@@ -1,8 +1,12 @@
 # Privacy
 
-MarkDownIt opens files on your machine and renders them. Nothing about a
-document leaves the machine: not the path, not the title, not the text, not the
-size. The app works with no network at all.
+MarkDownIt opens local files and renders them without uploading the document.
+Nothing about a document is sent by the editor: not its path, title, text or size.
+A Markdown document can reference remote images, and opening such an image
+causes the image service to request that URL.
+
+The app also sends one anonymous analytics event at launch unless it is turned
+off in Settings. This event does not contain the document or file metadata.
 
 ## What is sent
 
@@ -16,7 +20,7 @@ service, on the EU region:
 | `sessionId` | 32 random hex characters | to tell one launch from another |
 | `osName` | `Windows` or `macOS` | which build you run |
 | `osVersion` | `10.0.22631` | which OS version |
-| `appVersion` | `0.2.1` | which release |
+| `appVersion` | `0.2.3` | which release |
 | `sdkVersion` | `markdownit-cpp@1` | which client library, a constant the service requires |
 | `locale` | `da-DK` | which language the system is in |
 | `isDebug` | `false` | whether this is a development build |

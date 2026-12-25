@@ -1,17 +1,21 @@
 # MarkDownIt
 
-> MarkDownIt is a free, MIT-licensed word processor for Markdown files, for Windows 10 and 11 (x64 and Arm64). You edit in the rendered view, and the .md file on disk stays plain Markdown. It is a native app, with no Electron and no .NET runtime. Currently in beta.
+> MarkDownIt is a free, MIT-licensed word processor for Markdown files on Windows 10/11 and macOS 12 or later. You edit in the rendered view while the .md file on disk stays plain Markdown. The app is native and needs no Electron or .NET runtime. It is in beta.
 
 ## Key facts
 
-- Editing: caret, selection, undo and redo, tables with Tab navigation, find and replace, outline pane and zoom work on the rendered document.
-- Diagrams: Mermaid flowcharts, pie charts and sequence diagrams are drawn natively, with no browser and no network. Styling directives, click handlers and nested subgraphs are not implemented yet.
-- Office: imports .docx as Markdown, exports .docx and PDF.
-- Install: per-user MSI installer or MSIX package from the latest release. No admin rights needed.
+- Editing: caret, selection, undo and redo, tables, find and replace, outline navigation, zoom and line numbers.
+- Code: Paste as Markdown, Copy with Formatting, and syntax highlighting for common fenced code languages.
+- Diagrams: Mermaid flowcharts, pie, sequence, Gantt and a flat subset of state diagrams are drawn natively, with no browser or JavaScript engine.
+- Office: imports .docx as Markdown and exports .docx and PDF.
+- Files: views CSV as a table and JSON as a read-only tree, with local image and SVG support.
+- Privacy: document contents and paths are not uploaded. Anonymous usage statistics are enabled by default and can be turned off in Settings > Privacy. Remote images in documents require a network request.
+- Install: Windows x64 and Arm64 MSI/MSIX packages, plus a macOS arm64 app bundle, from the latest release. Direct MSI/MSIX downloads are not signed. The macOS app is ad hoc signed and not notarized.
 
 ## Links
 
 - [Homepage](https://olebhartvigsen.github.io/MarkDownIt/): features and FAQ
-- [Releases](https://github.com/olebhartvigsen/MarkDownIt/releases/latest): MSI and MSIX downloads
+- [Releases](https://github.com/olebhartvigsen/MarkDownIt/releases/latest): Windows installers and macOS bundle
 - [Source and issues](https://github.com/olebhartvigsen/MarkDownIt): GitHub repository
+- [Privacy](https://github.com/olebhartvigsen/MarkDownIt/blob/main/PRIVACY.md): analytics and remote image behavior
 - [License](https://github.com/olebhartvigsen/MarkDownIt/blob/main/LICENSE): MIT
