@@ -100,18 +100,27 @@ public class CaptureWin {
         if ($p) { return $p.MainWindowHandle }
         return [IntPtr]::Zero
     }
+    # The app applies its saved window placement a moment after the window
+    # appears, which undoes an early maximize. So the check runs again right
+    # before every picture, and again here once the window has settled.
+    function Ensure-Maximized {
+        $h = Get-AppWindow
+        $r = New-Object CaptureWin+RECT
+        for ($k = 0; $k -lt 20 -and $h -ne [IntPtr]::Zero; $k++) {
+            [void][CaptureWin]::GetWindowRect($h, [ref]$r)
+            if (($r.R - $r.L) -ge ($screenW - 20)) { break }
+            [void][CaptureWin]::ShowWindow($h, 3)
+            Start-Sleep -Milliseconds 500
+        }
+        return $r
+    }
     $hwnd = [IntPtr]::Zero
     for ($i = 0; $i -lt 60 -and $hwnd -eq [IntPtr]::Zero; $i++) {
         Start-Sleep -Milliseconds 250
         $hwnd = Get-AppWindow
     }
-    $wr = New-Object CaptureWin+RECT
-    for ($i = 0; $i -lt 20; $i++) {
-        [void][CaptureWin]::ShowWindow($hwnd, 3)
-        Start-Sleep -Milliseconds 400
-        [void][CaptureWin]::GetWindowRect($hwnd, [ref]$wr)
-        if (($wr.R - $wr.L) -ge ($screenW - 20)) { break }
-    }
+    Start-Sleep -Seconds 2
+    $wr = Ensure-Maximized
     Write-Host "windows smoke: window rect $($wr.L),$($wr.T),$($wr.R),$($wr.B) (screen width $screenW)"
 }
 
@@ -143,6 +152,7 @@ while ((Get-Date) -lt $deadline) {
                 # One beat for the state to settle on the screen, then
                 # the picture.
                 Start-Sleep -Milliseconds 600
+                if ($Maximize) { [void](Ensure-Maximized); Start-Sleep -Milliseconds 600 }
                 Capture-Screen (Join-Path $OutDir "$state.png")
                 $rect = ($hit -split " rect=")[1]
                 $rects += "$state $rect"
