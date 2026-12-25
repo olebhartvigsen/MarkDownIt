@@ -20,10 +20,6 @@ on:
         description: "Screen height to ask for"
         required: false
         default: "800"
-      states:
-        description: "States to photograph"
-        required: false
-        default: "doc,lower,end,diagram-sequence,diagram-gantt,source,dark"
 
 permissions:
   contents: read
@@ -102,9 +98,20 @@ jobs:
           $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
           Write-Host "virtual screen after: $($b.Width)x$($b.Height)"
 
-      - name: Capture the states
+      - name: Capture the pages
         shell: powershell
-        run: powershell -File tools/windows-smoke/capture.ps1 -Exe build/Release/MarkDownIt.exe -Doc tools/site-demo/architecture-review.md -OutDir build-win/site -OnlyStates "${{ inputs.states }}" -Maximize
+        run: |
+          $pages = @(
+            @{ doc = "adr-0007-message-queue.md";        states = "doc,source"; out = "adr" },
+            @{ doc = "adr-0007-options-and-review.md";   states = "doc";        out = "options" },
+            @{ doc = "order-event-flow.md";              states = "doc";        out = "sequence" },
+            @{ doc = "adr-0007-message-queue.md";        states = "dark";       out = "adr-dark" }
+          )
+          foreach ($p in $pages) {
+            Write-Host "== $($p.doc) ($($p.states))"
+            powershell -File tools/windows-smoke/capture.ps1 -Exe build/Release/MarkDownIt.exe -Doc "tools/site-demo/$($p.doc)" -OutDir "build-win/site/$($p.out)" -OnlyStates $p.states -Maximize
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - name: Upload the captures
         if: always()
@@ -112,7 +119,7 @@ jobs:
         with:
           name: site-screenshots
           path: |
-            build-win/site/*.png
-            build-win/site/rects.txt
-            build-win/site/walk.log
+            build-win/site/**/*.png
+            build-win/site/**/rects.txt
+            build-win/site/**/walk.log
           if-no-files-found: warn
