@@ -68,6 +68,13 @@ $env:MARKDOWNIT_NO_ANALYTICS = "1"
 # both runners and the assertions below hold the pages it made.
 $env:MARKDOWNIT_QA_PDF = (Resolve-Path $OutDir).Path + "\print-pages.pdf"
 
+# A site run starts the app several times in a row. A copy that is still
+# closing would take the new window, so end any before the next one starts.
+if ($Maximize) {
+    Get-Process -Name MarkDownIt -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Sleep -Seconds 2
+}
+
 # The app opens the document it was given on the command line.
 $exePath = (Resolve-Path $Exe).Path
 $docPath = (Resolve-Path $Doc).Path
@@ -86,15 +93,23 @@ public class CaptureWin {
     # The window needs a moment to exist, and a maximize sent too early is
     # lost, so ask until the window really covers the work area.
     $screenW = [System.Windows.Forms.SystemInformation]::VirtualScreen.Width
-    for ($i = 0; $i -lt 40 -and $proc.MainWindowHandle -eq [IntPtr]::Zero; $i++) {
-        Start-Sleep -Milliseconds 250
-        $proc.Refresh()
+    function Get-AppWindow {
+        $p = Get-Process -Name MarkDownIt -ErrorAction SilentlyContinue |
+            Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } |
+            Select-Object -First 1
+        if ($p) { return $p.MainWindowHandle }
+        return [IntPtr]::Zero
     }
+    $hwnd = [IntPtr]::Zero
+    for ($i = 0; $i -lt 60 -and $hwnd -eq [IntPtr]::Zero; $i++) {
+        Start-Sleep -Milliseconds 250
+        $hwnd = Get-AppWindow
+    }
+    $wr = New-Object CaptureWin+RECT
     for ($i = 0; $i -lt 20; $i++) {
-        [void][CaptureWin]::ShowWindow($proc.MainWindowHandle, 3)
+        [void][CaptureWin]::ShowWindow($hwnd, 3)
         Start-Sleep -Milliseconds 400
-        $wr = New-Object CaptureWin+RECT
-        [void][CaptureWin]::GetWindowRect($proc.MainWindowHandle, [ref]$wr)
+        [void][CaptureWin]::GetWindowRect($hwnd, [ref]$wr)
         if (($wr.R - $wr.L) -ge ($screenW - 20)) { break }
     }
     Write-Host "windows smoke: window rect $($wr.L),$($wr.T),$($wr.R),$($wr.B) (screen width $screenW)"
@@ -133,7 +148,7 @@ while ((Get-Date) -lt $deadline) {
                 $rects += "$state $rect"
                 if ($Maximize) {
                     $wr = New-Object CaptureWin+RECT
-                    [void][CaptureWin]::GetWindowRect($proc.MainWindowHandle, [ref]$wr)
+                    [void][CaptureWin]::GetWindowRect((Get-AppWindow), [ref]$wr)
                     Add-Content -Path (Join-Path $OutDir "window.txt") -Value "$state $($wr.L),$($wr.T),$($wr.R),$($wr.B)"
                 }
                 $seen[$state] = $true
