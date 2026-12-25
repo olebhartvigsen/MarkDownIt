@@ -102,10 +102,10 @@ jobs:
         shell: powershell
         run: |
           $pages = @(
-            @{ doc = "adr-0007-message-queue.md";        states = "doc,source"; out = "adr" },
-            @{ doc = "adr-0007-options-and-review.md";   states = "doc";        out = "options" },
-            @{ doc = "order-event-flow.md";              states = "doc";        out = "sequence" },
-            @{ doc = "adr-0007-message-queue.md";        states = "dark";       out = "adr-dark" }
+            @{ doc = "adr-0007-message-queue.md";        states = "outline";      out = "adr" },
+            @{ doc = "adr-0007-options-and-review.md";   states = "outline";      out = "options" },
+            @{ doc = "order-event-flow.md";              states = "outline";      out = "sequence" },
+            @{ doc = "adr-0007-message-queue.md";        states = "outline,dark"; out = "adr-dark" }
           )
           foreach ($p in $pages) {
             Write-Host "== $($p.doc) ($($p.states))"

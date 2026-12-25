@@ -1,9 +1,6 @@
-# ADR-0007: Use a message queue for order events
+# ADR-0007: Order queue
 
-| Field | Value |
-|-------|-------|
-| Status | Proposed, drafted by an AI tool |
-| Deciders | Platform architecture group |
+Status: **Proposed**, drafted by an AI tool. Review due Friday.
 
 ## Decision
 

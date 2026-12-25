@@ -1,4 +1,4 @@
-# ADR-0007: Options and review
+# ADR-0007: Options
 
 ## Options considered
 
