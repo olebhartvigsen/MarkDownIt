@@ -86,19 +86,34 @@ using System;
 using System.Runtime.InteropServices;
 public class CaptureWin {
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+    public delegate bool EnumProc(IntPtr h, IntPtr l);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
+    [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    // The first visible, sizeable top-level window that belongs to the process.
+    public static IntPtr Find(int pid) {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows(delegate (IntPtr h, IntPtr l) {
+            int p;
+            GetWindowThreadProcessId(h, out p);
+            if (p == pid && IsWindowVisible(h)) {
+                RECT r;
+                GetWindowRect(h, out r);
+                if (r.R - r.L > 300 && r.B - r.T > 200) { found = h; return false; }
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
 }
 "@
     # The window needs a moment to exist, and a maximize sent too early is
     # lost, so ask until the window really covers the work area.
     $screenW = [System.Windows.Forms.SystemInformation]::VirtualScreen.Width
     function Get-AppWindow {
-        $p = Get-Process -Name MarkDownIt -ErrorAction SilentlyContinue |
-            Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } |
-            Select-Object -First 1
-        if ($p) { return $p.MainWindowHandle }
-        return [IntPtr]::Zero
+        return [CaptureWin]::Find($proc.Id)
     }
     # The app applies its saved window placement a moment after the window
     # appears, which undoes an early maximize. So the check runs again right
