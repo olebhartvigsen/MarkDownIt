@@ -121,5 +121,6 @@ jobs:
           path: |
             build-win/site/**/*.png
             build-win/site/**/rects.txt
+            build-win/site/**/window.txt
             build-win/site/**/walk.log
           if-no-files-found: warn

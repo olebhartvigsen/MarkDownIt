@@ -77,15 +77,27 @@ if ($Maximize) {
     Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
-public class CaptureWin { [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd); }
+public class CaptureWin {
+    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+}
 "@
-    # The window needs a moment to exist; the first state waits five seconds.
-    for ($i = 0; $i -lt 20 -and $proc.MainWindowHandle -eq [IntPtr]::Zero; $i++) {
+    # The window needs a moment to exist, and a maximize sent too early is
+    # lost, so ask until the window really covers the work area.
+    $screenW = [System.Windows.Forms.SystemInformation]::VirtualScreen.Width
+    for ($i = 0; $i -lt 40 -and $proc.MainWindowHandle -eq [IntPtr]::Zero; $i++) {
         Start-Sleep -Milliseconds 250
         $proc.Refresh()
     }
-    [void][CaptureWin]::ShowWindow($proc.MainWindowHandle, 3)
-    Write-Host "windows smoke: maximized the window"
+    for ($i = 0; $i -lt 20; $i++) {
+        [void][CaptureWin]::ShowWindow($proc.MainWindowHandle, 3)
+        Start-Sleep -Milliseconds 400
+        $wr = New-Object CaptureWin+RECT
+        [void][CaptureWin]::GetWindowRect($proc.MainWindowHandle, [ref]$wr)
+        if (($wr.R - $wr.L) -ge ($screenW - 20)) { break }
+    }
+    Write-Host "windows smoke: window rect $($wr.L),$($wr.T),$($wr.R),$($wr.B) (screen width $screenW)"
 }
 
 function Capture-Screen([string]$path) {
@@ -119,6 +131,11 @@ while ((Get-Date) -lt $deadline) {
                 Capture-Screen (Join-Path $OutDir "$state.png")
                 $rect = ($hit -split " rect=")[1]
                 $rects += "$state $rect"
+                if ($Maximize) {
+                    $wr = New-Object CaptureWin+RECT
+                    [void][CaptureWin]::GetWindowRect($proc.MainWindowHandle, [ref]$wr)
+                    Add-Content -Path (Join-Path $OutDir "window.txt") -Value "$state $($wr.L),$($wr.T),$($wr.R),$($wr.B)"
+                }
                 $seen[$state] = $true
                 Write-Host "windows smoke: captured $state.png ($rect)"
             }

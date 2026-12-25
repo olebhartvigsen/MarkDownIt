@@ -4,11 +4,10 @@
 |-------|-------|
 | Status | Proposed, drafted by an AI tool |
 | Deciders | Platform architecture group |
-| Review due | Friday |
 
 ## Decision
 
-Publish an `OrderPlaced` event to a **message queue**. Billing, stock and notifications each read from it independently, so checkout no longer waits for them.
+Publish an `OrderPlaced` event to a **message queue**. Billing, stock and notifications each read from it, so checkout no longer waits for them.
 
 ```mermaid
 flowchart LR
