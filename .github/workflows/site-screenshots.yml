@@ -1,0 +1,66 @@
+name: Site screenshots
+
+# Takes the product screenshots for the homepage on a Windows runner, from an
+# exe the main build already made. Started by hand; nothing in the normal CI
+# depends on it. The capture goes through tools/windows-smoke/capture.ps1 and
+# its guard (tools/check_capture_policy.py).
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run of build.yml whose MarkDownIt-x64 artifact is used (empty means the latest green run on main)"
+        required: false
+        default: ""
+      states:
+        description: "States to photograph"
+        required: false
+        default: "doc,outline,source,dark,diagram-sequence,diagram-gantt"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  capture:
+    name: Capture the site screenshots
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Fetch the exe from the main build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          if (-not $env:RUN_ID) {
+            $env:RUN_ID = gh run list --workflow build.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId'
+          }
+          Write-Host "using build run $env:RUN_ID"
+          gh run download $env:RUN_ID --name MarkDownIt-x64 --dir build/Release
+          Get-Item build/Release/MarkDownIt.exe | Format-List Length, LastWriteTime
+
+      - name: Report the screen
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          Write-Host "virtual screen: $($b.Width)x$($b.Height)"
+
+      - name: Capture the states
+        shell: powershell
+        run: powershell -File tools/windows-smoke/capture.ps1 -Exe build/Release/MarkDownIt.exe -Doc tools/site-demo/architecture-review.md -OutDir build-win/site -States "${{ inputs.states }}"
+
+      - name: Upload the captures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: site-screenshots
+          path: |
+            build-win/site/*.png
+            build-win/site/rects.txt
+            build-win/site/walk.log
+          if-no-files-found: warn

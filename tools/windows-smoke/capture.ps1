@@ -13,7 +13,10 @@ param(
     [Parameter(Mandatory = $true)][string]$Exe,
     [Parameter(Mandatory = $true)][string]$Doc,
     [string]$OutDir = "build-win/qa",
-    [int]$TimeoutSeconds = 300
+    [int]$TimeoutSeconds = 300,
+    # A comma list of states for a partial run (the site screenshots). Empty
+    # runs the full walk and every assertion below.
+    [string]$States = ""
 )
 
 # Screen capture policy: screenshots are allowed in the build pipeline
@@ -49,6 +52,7 @@ $states = @("doc", "find", "edit", "outline", "source", "lines-on", "lower", "en
             "json-tree", "json-find", "csv-edit", "json-edit", "json-return",
             "diagram-sequence", "diagram-gantt", "diagram-pie", "diagram-state",
             "diagram-pie-uneven", "diagram-pie-many")
+if ($States) { $states = @($States -split "," | Where-Object { $_ }) }
 $env:MARKDOWNIT_QA_STATES = ($states -join ",")
 $env:MARKDOWNIT_QA_LOG = $log
 # The app sends one launch event by default. The veto is read inside
@@ -143,6 +147,10 @@ if ($missing.Count -gt 0 -or -not $finished) {
 }
 
 Write-Host "windows smoke: captured $($seen.Count) states (exit $exitText)"
+
+# A partial run photographs the states it was asked for. The checks below are
+# about the layout showcase fixture, so they only apply to the full walk.
+if ($States) { exit 0 }
 
 # Pagination: the print-pages state wrote the print PDF through the shared
 # writer. More than one page and a file with bytes are what the mac smoke
