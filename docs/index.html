@@ -267,8 +267,8 @@ footer .fine{color:#7E9491;font-size:13px}
     <div class="hero-visual">
       <img class="hero-icon" src="markdownit-icon.svg" alt="MarkDownIt app icon">
       <figure class="screenshot">
-        <a href="Basic%20MarkDown%20file.png" target="_blank" rel="noopener" aria-label="Open the basic Markdown screenshot at full size">
-          <img src="Basic%20MarkDown%20file.png" width="998" height="637" fetchpriority="high" alt="MarkDownIt showing release notes with bold text, a bullet list, a table and a quote.">
+        <a href="screenshot-adr.png" target="_blank" rel="noopener" aria-label="Open the architecture decision record screenshot at full size">
+          <img src="screenshot-adr.png" width="1002" height="753" fetchpriority="high" alt="MarkDownIt showing an architecture decision record: a status line, a decision paragraph, and a flowchart from an order service through a message queue to billing, stock and notifications, with an outline pane on the left.">
         </a>
       </figure>
     </div>
@@ -351,10 +351,10 @@ footer .fine{color:#7E9491;font-size:13px}
       <p class="note">Want to check exactly what the AI wrote? One toggle switches to the source view.</p>
     </div>
     <figure class="screenshot">
-      <a href="Complex%20MarkDown.png" target="_blank" rel="noopener" aria-label="Open the complex Markdown screenshot at full size">
-        <img src="Complex%20MarkDown.png" width="998" height="637" loading="lazy" alt="MarkDownIt with a caret in a rendered heading, followed by paragraphs, a bullet list and a feature table.">
+      <a href="screenshot-review.png" target="_blank" rel="noopener" aria-label="Open the review screenshot at full size">
+        <img src="screenshot-review.png" width="1002" height="753" loading="lazy" alt="MarkDownIt showing an options table with a chosen verdict, and a review checklist with two items ticked and two open.">
       </a>
-      <figcaption>A Markdown document in the rendered editor. Select the screenshot to view it at full size.</figcaption>
+      <figcaption>An AI-drafted decision record, read as a document, with the review checklist still open. Select the screenshot to view it at full size.</figcaption>
     </figure>
   </div>
 </section>
@@ -380,26 +380,30 @@ footer .fine{color:#7E9491;font-size:13px}
       <div id="mpanel-src" role="tabpanel" aria-labelledby="mtab-src" hidden>
         <div class="code-block">
           <div class="code-head">
-            <span class="code-lang">diagram.md</span>
+            <span class="code-lang">order-event-flow.md</span>
             <button type="button" class="copy-btn" data-copy="#mcode" aria-label="Copy the Mermaid source">
               <span class="icon-copy" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 3.5v-1h-8v8h1"/></svg></span>
               <span class="icon-check" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 8.5 6.5 12 13 4.5"/></svg></span>
             </button>
           </div>
 <pre id="mcode"><span class="k">```mermaid</span>
-flowchart TD
-    A[Start] --> B{Decide}
-    B -->|yes| C(Do the thing)
-    B -->|no| D([Skip])
-    C --> E((Done))
-    D --> E
+sequenceDiagram
+    participant Order as Order service
+    participant Queue as Message queue
+    participant Billing
+    participant Stock
+    Order->>Queue: publish OrderPlaced
+    Queue->>Billing: deliver event
+    Queue->>Stock: deliver event
+    Billing-->>Queue: acknowledge
+    Stock-->>Queue: acknowledge
 <span class="k">```</span></pre>
         </div>
       </div>
       <div id="mpanel-out" role="tabpanel" aria-labelledby="mtab-out">
         <figure class="screenshot">
-          <a href="Mermaid%20support.png" target="_blank" rel="noopener" aria-label="Open the Mermaid screenshot at full size">
-            <img src="Mermaid%20support.png" width="998" height="637" loading="lazy" alt="MarkDownIt rendering a Mermaid flowchart with Start, Decide, yes and no branches, and Done.">
+          <a href="screenshot-sequence.png" target="_blank" rel="noopener" aria-label="Open the Mermaid screenshot at full size">
+            <img src="screenshot-sequence.png" width="1002" height="753" loading="lazy" alt="MarkDownIt rendering a Mermaid sequence diagram of an order event: the order service publishes to a message queue, which delivers to billing and stock, and both acknowledge.">
           </a>
         </figure>
       </div>
