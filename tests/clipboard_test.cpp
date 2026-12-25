@@ -309,6 +309,12 @@ TEST(MarkdownSelectionToHtml, CopiesOnlyTheSelectedInlineText) {
     EXPECT_EQ(html, "<p><strong>formatted</strong></p>");
 }
 
+TEST(ClipboardText, RemovesControlsButKeepsTabsAndRequestedNewlines) {
+    const std::string value("a\x01" "b\tc\nd", 7);
+    EXPECT_EQ(FilterClipboardControlChars(value, true), "ab\tc\nd");
+    EXPECT_EQ(FilterClipboardControlChars(value, false), "ab\tcd");
+}
+
 TEST(HtmlClipboardPayload, OffsetsAddressTheActualFragmentBytes) {
     const std::string payload = HtmlClipboardPayload("<p>hello</p>");
     auto offset = [&](const char* label) {

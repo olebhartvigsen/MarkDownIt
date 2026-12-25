@@ -330,6 +330,20 @@ std::string HtmlClipboardPayload(const std::string& fragment) {
         "\r\n" + shell;
 }
 
+// --- Clipboard text filtering ---
+
+std::string FilterClipboardControlChars(const std::string& text,
+                                        bool keepNewlines) {
+    std::string out;
+    out.reserve(text.size());
+    for (char c : text) {
+        const unsigned char byte = static_cast<unsigned char>(c);
+        if (byte < 0x20 && c != '\t' && !(keepNewlines && c == '\n')) continue;
+        out += c;
+    }
+    return out;
+}
+
 // --- Line ending normalizers, shared by every platform store ---
 
 std::string NormalizeToCrlf(const std::string& text) {

@@ -542,22 +542,9 @@ void App::AppendRowToTable() {
     controller_.AppendRowToTable();
 }
 
-// Control characters never reach the buffer: typing drops everything
-// below 0x20 except tab (the Windows rule), a paste also keeps the line
-// breaks its own normalization just made.
-static std::string DropControlChars(const std::string& text,
-                                    bool keepNewlines) {
-    std::string out;
-    out.reserve(text.size());
-    for (char c : text) {
-        const unsigned char byte = static_cast<unsigned char>(c);
-        if (byte < 0x20 && c != '\t' && !(keepNewlines && c == '\n')) {
-            continue;
-        }
-        out += c;
-    }
-    return out;
-}
+// The shared clipboard filter below is used for both paste and typing so the
+// Windows and macOS rules cannot drift.
+
 
 void App::PasteFromClipboard() {
     if (!editing_) return;
@@ -614,7 +601,7 @@ void App::PasteFromClipboard() {
 
     // No control characters survive into the buffer; tab is content
     // and the normalized line breaks were just made on purpose.
-    text = DropControlChars(text, true);
+    text = FilterClipboardControlChars(text, true);
     if (text.empty()) return;
 
     // The paste is its own undo step: it must not merge into the typing
@@ -632,7 +619,7 @@ void App::PasteMarkdownFromClipboard() {
     const bool inTable = IsOffsetInTable(document_, sel_.active.offset) ||
         (!sel_.Empty() && IsOffsetInTable(document_, sel_.Start()));
     if (inTable) text = SanitizePasteForTableCell(text);
-    text = DropControlChars(text, true);
+    text = FilterClipboardControlChars(text, true);
     if (text.empty()) return;
 
     editor_.BreakUndoCoalesce();
@@ -1247,7 +1234,7 @@ void App::InsertText(const std::string& text) {
     // Control characters never reach the buffer through typing: the
     // Windows build drops everything below 0x20 except tab, and the
     // same rule holds here.
-    const std::string filtered = DropControlChars(text, false);
+    const std::string filtered = FilterClipboardControlChars(text, false);
     if (filtered.empty()) return;
 
     // The shared route decides the body (decision D6). A CSV cell takes the

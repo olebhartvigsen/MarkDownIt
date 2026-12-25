@@ -942,7 +942,7 @@ void AppWindow::OnKeyDown(HWND hwnd, WPARAM vk, LPARAM lp) {
                 std::string text = ClipboardPasteMarkdown(hwnd_content_);
                 if (text.empty()) break;
                 if (CaretInTable()) text = SanitizePasteForTableCell(text);
-                text = DropControlChars(text, true);
+                text = FilterClipboardControlChars(text, true);
                 if (text.empty()) break;
                 pending_run_active_ = false;
                 controller_.ClearPendingFormat();

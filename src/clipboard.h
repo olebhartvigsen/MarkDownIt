@@ -40,6 +40,11 @@ std::string ClipboardPaste(HWND hwnd);
 // Excel-style payload can be converted before escaping is applied.
 std::string ClipboardPasteRaw(HWND hwnd, std::string* rawOut);
 
+// Removes control bytes from clipboard text. Tabs survive as text; LF survives
+// only when keepNewlines is true.
+std::string FilterClipboardControlChars(const std::string& text,
+                                        bool keepNewlines);
+
 // Read normalized plain text without escaping Markdown. This is the explicit
 // Paste as Markdown path; normal Paste continues to use ClipboardPasteRaw.
 std::string ClipboardPasteMarkdown(HWND hwnd);
