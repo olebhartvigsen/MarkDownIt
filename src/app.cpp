@@ -7090,6 +7090,7 @@ void AppWindow::SelectAll() {
 #define CM_REDO     2002
 #define CM_CUT      2003
 #define CM_COPY     2004
+#define CM_COPYFORMATTED 2016
 #define CM_PASTE    2005
 #define CM_SELALL   2006
 #define CM_BOLD     2007

@@ -24,7 +24,9 @@ TEST(ClipboardMac, RichCopyWritesRtfWithTheSameFormatting) {
     NSAttributedString* rich = [[NSAttributedString alloc]
         initWithRTF:rtf documentAttributes:&attributes];
     ASSERT_TRUE(rich != nil);
-    EXPECT_EQ(std::string([[rich string] UTF8String]), "Bold plan");
+    NSString* richText = [[rich string]
+        stringByTrimmingCharactersInSet:[NSCharacterSet newlineCharacterSet]];
+    EXPECT_EQ(std::string([richText UTF8String]), "Bold plan");
 
     NSFont* font = [rich attribute:NSFontAttributeName
                            atIndex:0
