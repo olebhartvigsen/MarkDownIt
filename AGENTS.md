@@ -21,6 +21,20 @@ executable per platform opens .md files and renders them with the
 platform's own text and drawing stack: Direct2D and DirectWrite on
 Windows, Core Graphics and Core Text on macOS.
 
+**Adopted target segment, 2026-12-25:** AI-assisted technical document
+producers who review AI-generated material locally and deliver clean Word or
+PDF. The primary beachhead is IT, enterprise, solution, and software
+architects who use AI tools or AI harnesses to create repo-based Markdown,
+ADRs, specifications, Mermaid diagrams, and other technical artifacts. The
+broader segment includes technical consultants, technical writers, and
+analysts with the same review-and-delivery job. Developers are a distribution
+channel, not the primary product audience. Ordinary office users and casual
+AI users are not the primary audience. MarkDownIt's role is review and delivery
+after the AI tool. It is not an AI model, agent platform, Git host, cloud
+service, or auto-approval system. Product changes that target this direction
+must still pass the evidence gates in `markedsanalyse/` before they leave the
+throwaway benchmark stage.
+
 Both ports are built from one codebase. See "Architecture" below before
 you write any code.
 
@@ -503,6 +517,7 @@ raw bytes on disk. Verify with raw byte inspection, not the display.
 | docs/ | the project site and architecture diagrams |
 | .hermes/plans/ | one-time task plans (viewer, typography, wysiwyg, svg/mermaid, mermaid flowchart closed, macos port, office implementation, port alignment) |
 | references/ | standing design docs, listed below |
+| markedsanalyse/ | local, git-excluded base folder for everything about the market analysis (plan, data, deliverables), in Danish |
 
 ### references/
 

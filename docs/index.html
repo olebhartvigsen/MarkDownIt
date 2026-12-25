@@ -3,28 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MarkDownIt: a WYSIWYG word processor for Markdown files</title>
-<meta name="description" content="MarkDownIt is a word processor for Markdown files. Edit in the rendered view, keep plain .md on disk. Native Mermaid diagrams, Word import, Word and PDF export. Free, MIT licensed, beta.">
+<title>MarkDownIt: review AI-generated technical documents locally, deliver Word or PDF</title>
+<meta name="description" content="A free native app for reviewing AI-generated Markdown, ADRs, specs and Mermaid diagrams locally, then delivering clean Word or PDF. Windows and macOS. MIT licensed, beta.">
 <link rel="canonical" href="https://olebhartvigsen.github.io/MarkDownIt/">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" href="markdownit-icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#0F766E">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MarkDownIt">
-<meta property="og:title" content="MarkDownIt: a WYSIWYG word processor for Markdown files">
-<meta property="og:description" content="A word processor for Markdown files: WYSIWYG editing, plain .md on disk, native Windows and macOS apps, Mermaid diagrams, Word import, and Word and PDF export. MIT licensed.">
+<meta property="og:title" content="MarkDownIt: review AI-generated technical documents locally, deliver Word or PDF">
+<meta property="og:description" content="Review AI-generated technical documents locally and deliver clean Word or PDF. Native on Windows and macOS, with Mermaid diagrams, Word import, and no AI model, cloud or account. MIT licensed.">
 <meta property="og:url" content="https://olebhartvigsen.github.io/MarkDownIt/">
 <meta property="og:image" content="https://olebhartvigsen.github.io/MarkDownIt/social-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="MarkDownIt, a WYSIWYG word processor for Markdown files on Windows and macOS, with native Mermaid diagrams and Word and PDF support.">
+<meta property="og:image:alt" content="MarkDownIt, a native app for reviewing AI-generated technical documents on Windows and macOS and delivering them as Word or PDF.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="MarkDownIt: a WYSIWYG word processor for Markdown files">
-<meta name="twitter:description" content="A word processor for Markdown files: WYSIWYG editing, plain .md on disk, native Windows and macOS apps, Mermaid diagrams, Word import, and Word and PDF export. MIT licensed.">
+<meta name="twitter:title" content="MarkDownIt: review AI-generated technical documents locally, deliver Word or PDF">
+<meta name="twitter:description" content="Review AI-generated technical documents locally and deliver clean Word or PDF. Native on Windows and macOS, with Mermaid diagrams, Word import, and no AI model, cloud or account. MIT licensed.">
 <meta name="twitter:image" content="https://olebhartvigsen.github.io/MarkDownIt/social-card.png">
-<meta name="twitter:image:alt" content="MarkDownIt, a WYSIWYG word processor for Markdown files on Windows and macOS, with native Mermaid diagrams and Word and PDF support.">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MarkDownIt", "applicationCategory": "BusinessApplication", "operatingSystem": "Windows 10, Windows 11, macOS 12 or later", "description": "A native word processor for Markdown files on Windows and macOS. Edit in the rendered view while the file on disk stays plain Markdown. Mermaid diagrams, Word import, and Word and PDF export.", "url": "https://olebhartvigsen.github.io/MarkDownIt/", "image": "https://olebhartvigsen.github.io/MarkDownIt/social-card.png", "downloadUrl": "https://github.com/olebhartvigsen/MarkDownIt/releases/latest", "license": "https://github.com/olebhartvigsen/MarkDownIt/blob/main/LICENSE", "dateModified": "2026-12-25", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "Hartvigsen"}}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is MarkDownIt?", "acceptedAnswer": {"@type": "Answer", "text": "A native Windows and macOS app for Markdown files. It parses with md4c and renders through Direct2D/DirectWrite on Windows and Core Graphics/Core Text on macOS. The rendered and source views use the same document."}}, {"@type": "Question", "name": "Is it a word processor?", "acceptedAnswer": {"@type": "Answer", "text": "Closest, yes. MarkDownIt gives you caret, selection, undo and redo, tables with cell navigation, outline and find and replace, all on the rendered document. The difference from Word: the file is plain Markdown, readable by any tool."}}, {"@type": "Question", "name": "What does WYSIWYG mean here?", "acceptedAnswer": {"@type": "Answer", "text": "You edit directly in the rendered view: click into the formatted text and type. The .md file stays plain Markdown the whole time, and a toggle shows the raw text when you want it."}}, {"@type": "Question", "name": "Which systems does it run on?", "acceptedAnswer": {"@type": "Answer", "text": "Windows 10 or 11 on x64 or Arm64, and macOS 12 or later on Apple Silicon."}}, {"@type": "Question", "name": "Does Mermaid rendering need the internet?", "acceptedAnswer": {"@type": "Answer", "text": "No. Mermaid blocks are parsed and drawn by the app itself, with no browser or JavaScript engine. Flowcharts, pie, sequence, Gantt and a flat subset of state diagrams are supported."}}, {"@type": "Question", "name": "Can MarkDownIt read Word documents?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. MarkDownIt imports .docx files and converts them to Markdown, and it reports what it could not carry. Word-specific elements such as tracked changes and comments stay in the original file."}}, {"@type": "Question", "name": "Can it save Word and PDF files?", "acceptedAnswer": {"@type": "Answer", "text": "It exports .docx and PDF. The Word export is checked in CI by an independent reader, and the PDF export keeps layout, page breaks and footers."}}, {"@type": "Question", "name": "Why is it a native app instead of Electron?", "acceptedAnswer": {"@type": "Answer", "text": "Because a Markdown window does not need a browser inside it. Each port uses the platform text and drawing stack and needs no runtime download."}}, {"@type": "Question", "name": "Is MarkDownIt free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. MarkDownIt is MIT licensed and free for personal and commercial use. The source code is on GitHub."}}]}</script>
+<meta name="twitter:image:alt" content="MarkDownIt, a native app for reviewing AI-generated technical documents on Windows and macOS and delivering them as Word or PDF.">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MarkDownIt", "applicationCategory": "BusinessApplication", "operatingSystem": "Windows 10, Windows 11, macOS 12 or later", "description": "A native app for reviewing AI-generated technical documents locally and delivering them as Word or PDF. Reads Markdown, ADRs, specs and Mermaid diagrams, and edits in the rendered view while the file on disk stays plain Markdown.", "url": "https://olebhartvigsen.github.io/MarkDownIt/", "image": "https://olebhartvigsen.github.io/MarkDownIt/social-card.png", "downloadUrl": "https://github.com/olebhartvigsen/MarkDownIt/releases/latest", "license": "https://github.com/olebhartvigsen/MarkDownIt/blob/main/LICENSE", "dateModified": "2026-12-25", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "Hartvigsen"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Who is MarkDownIt for?", "acceptedAnswer": {"@type": "Answer", "text": "People who produce technical documents with AI and then review and deliver them: IT, enterprise, solution and software architects first, and also technical consultants, technical writers and analysts."}}, {"@type": "Question", "name": "Does it use AI, or send my documents anywhere?", "acceptedAnswer": {"@type": "Answer", "text": "No AI model runs inside MarkDownIt, and document contents and paths are not uploaded. Anonymous usage statistics are on by default and can be turned off in Settings > Privacy."}}, {"@type": "Question", "name": "Does it replace my editor, Git or my AI tool?", "acceptedAnswer": {"@type": "Answer", "text": "No. Your AI tool writes the files and Git keeps the history. MarkDownIt is where a person reads the result as a document and turns it into Word or PDF. It does not index a whole repository yet."}}, {"@type": "Question", "name": "What is MarkDownIt?", "acceptedAnswer": {"@type": "Answer", "text": "A native Windows and macOS app for Markdown files. It parses with md4c and renders through Direct2D/DirectWrite on Windows and Core Graphics/Core Text on macOS. The rendered and source views use the same document."}}, {"@type": "Question", "name": "Is it a word processor?", "acceptedAnswer": {"@type": "Answer", "text": "Closest, yes. MarkDownIt gives you caret, selection, undo and redo, tables with cell navigation, outline and find and replace, all on the rendered document. The difference from Word: the file is plain Markdown, readable by any tool."}}, {"@type": "Question", "name": "What does WYSIWYG mean here?", "acceptedAnswer": {"@type": "Answer", "text": "You edit directly in the rendered view: click into the formatted text and type. The .md file stays plain Markdown the whole time, and a toggle shows the raw text when you want it."}}, {"@type": "Question", "name": "Which systems does it run on?", "acceptedAnswer": {"@type": "Answer", "text": "Windows 10 or 11 on x64 or Arm64, and macOS 12 or later on Apple Silicon."}}, {"@type": "Question", "name": "Does Mermaid rendering need the internet?", "acceptedAnswer": {"@type": "Answer", "text": "No. Mermaid blocks are parsed and drawn by the app itself, with no browser or JavaScript engine. Flowcharts, pie, sequence, Gantt and a flat subset of state diagrams are supported."}}, {"@type": "Question", "name": "Can MarkDownIt read Word documents?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. MarkDownIt imports .docx files and converts them to Markdown, and it reports what it could not carry. Word-specific elements such as tracked changes and comments stay in the original file."}}, {"@type": "Question", "name": "Can it save Word and PDF files?", "acceptedAnswer": {"@type": "Answer", "text": "It exports .docx and PDF. The Word export is checked in CI by an independent reader. Block quotes, Mermaid diagrams and formatting inside table cells are not carried over yet, and the export lists what it left out."}}, {"@type": "Question", "name": "Why is it a native app instead of Electron?", "acceptedAnswer": {"@type": "Answer", "text": "Because a Markdown window does not need a browser inside it. Each port uses the platform text and drawing stack and needs no runtime download."}}, {"@type": "Question", "name": "Is MarkDownIt free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. MarkDownIt is MIT licensed and free for personal and commercial use. The source code is on GitHub."}}]}</script>
 <style>
 :root{
   --teal:#0F766E; --teal-bright:#14B8A6; --teal-deep:#0B5E57;
@@ -235,9 +235,10 @@ footer .fine{color:#7E9491;font-size:13px}
       MarkDownIt
     </a>
     <nav id="site-menu" aria-label="Main">
-      <a href="#wysiwyg">WYSIWYG</a>
+      <a href="#audience">Who it is for</a>
+      <a href="#wysiwyg">Review</a>
       <a href="#mermaid">Mermaid</a>
-      <a href="#office">Word and PDF</a>
+      <a href="#office">Deliver</a>
       <a href="#features">Features</a>
       <a href="#faq">FAQ</a>
       <a class="nav-github" href="https://github.com/olebhartvigsen/MarkDownIt" target="_blank" rel="noopener" aria-label="MarkDownIt on GitHub">
@@ -256,11 +257,11 @@ footer .fine{color:#7E9491;font-size:13px}
 <section class="hero">
   <div class="wrap">
     <div>
-      <h1>A word processor for Markdown files.</h1>
-      <p class="lead">MarkDownIt opens .md files and edits them in the rendered view itself, with a caret, selection, tables and undo. The file on disk stays plain Markdown.</p>
+      <h1>Review AI-generated technical documents locally. Deliver clean Word or PDF.</h1>
+      <p class="lead">MarkDownIt is the step after your AI tool. Open the Markdown, ADRs, specs and Mermaid diagrams it produced, read them as formatted documents, fix what is wrong, and export Word or PDF for the people who need it. Native on Windows and macOS, with no AI model, no cloud and no account.</p>
       <div class="hero-ctas">
         <a class="btn btn-solid" href="https://github.com/olebhartvigsen/MarkDownIt/releases/latest" target="_blank" rel="noopener">Download MarkDownIt, free</a>
-        <a class="btn btn-ghost" href="#wysiwyg">See what it does</a>
+        <a class="btn btn-ghost" href="#audience">Who it is for</a>
       </div>
     </div>
     <div class="hero-visual">
@@ -279,36 +280,75 @@ footer .fine{color:#7E9491;font-size:13px}
     <div class="triad-grid">
       <div class="prop">
         <span class="prop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/></svg></span>
-        <p class="prop-h">Your file stays Markdown.</p>
-        <p class="prop-p">No lock-in: any tool can open it, today and in ten years.</p>
+        <p class="prop-h">Review what the AI wrote.</p>
+        <p class="prop-p">Read ADRs, specs and diagrams as formatted documents, and fix them in place.</p>
       </div>
       <div class="prop">
         <span class="prop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2"/></svg></span>
-        <p class="prop-h">Nothing to configure.</p>
-        <p class="prop-p">Install it, open a file, start typing. No account to create.</p>
+        <p class="prop-h">Stays on your computer.</p>
+        <p class="prop-p">No account, no cloud, no AI model. The file stays plain Markdown.</p>
       </div>
       <div class="prop">
         <span class="prop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1"/><path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415"/><path d="M16 5l3 3"/></svg></span>
-        <p class="prop-h">No browser inside.</p>
-        <p class="prop-p">Native text and drawing on Windows and macOS, without a browser runtime.</p>
+        <p class="prop-h">Deliver Word or PDF.</p>
+        <p class="prop-p">Hand over a document your reviewers can open, without Pandoc or a browser.</p>
       </div>
     </div>
+  </div>
+</section>
+
+<section id="audience">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="kicker">Who it is for</span>
+      <h2>For people who produce technical documents with AI.</h2>
+      <p class="lead">You use an AI tool or an AI harness to draft technical material. Before it goes anywhere, a person has to read it, correct it and hand it on. MarkDownIt is for that review and delivery step.</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-head">
+          <span class="step-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/></svg></span>
+          <span class="tag">Start here</span>
+        </div>
+        <h3>IT, enterprise, solution and software architects</h3>
+        <p>ADRs, specifications, design documents and Mermaid diagrams that an AI tool wrote into a repository, ready to read before you approve them.</p>
+      </div>
+      <div class="step">
+        <div class="step-head">
+          <span class="step-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/></svg></span>
+          <span class="tag">Same job</span>
+        </div>
+        <h3>Technical consultants</h3>
+        <p>Draft with AI, check the result, and send the client something that opens in Word or as a PDF.</p>
+      </div>
+      <div class="step">
+        <div class="step-head">
+          <span class="step-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/></svg></span>
+          <span class="tag">Same job</span>
+        </div>
+        <h3>Technical writers and analysts</h3>
+        <p>Review AI-drafted documentation and analysis, keep the source as Markdown, and deliver in the format your readers use.</p>
+      </div>
+    </div>
+    <p class="note">MarkDownIt works after the AI tool. It is not an AI model, an agent platform, a Git host, a cloud service or an approval system. It opens one document at a time today, so it does not index a whole repository yet.</p>
   </div>
 </section>
 
 <section id="wysiwyg" class="sec-alt">
   <div class="wrap split-grid">
     <div>
-      <span class="kicker">Editing</span>
-      <h2>Type on the rendered text.</h2>
-      <p class="lead">Most Markdown tools show a preview next to your text. MarkDownIt puts the caret in the rendered text, so you type formatted text the way you do in a word processor. The .md file on disk stays plain Markdown.</p>
+      <span class="kicker">Review</span>
+      <h2>Read it as a document. Fix it where it is wrong.</h2>
+      <p class="lead">AI output arrives as raw Markdown. MarkDownIt shows it as a formatted document and lets you correct it in the same view, with the caret in the rendered text. The .md file on disk stays plain Markdown, so Git and your AI tool still read it.</p>
       <ul>
         <li>Caret, selection, undo and redo work on the rendered document.</li>
         <li>Bold, italic, links, inline code, headings, lists and quotes are on the ribbon.</li>
         <li>Tables get cell navigation with Tab, plus row and column commands.</li>
         <li>Find and replace, an outline pane, and zoom from 25% to 400% are built in.</li>
+        <li>The view reloads when an AI tool rewrites the file on disk, and fenced code gets syntax colours.</li>
+        <li>Paste as Markdown and Copy with Formatting move text between a chat window and your document.</li>
       </ul>
-      <p class="note">What you see is how the file renders. Prefer the raw text? One toggle switches to the source view.</p>
+      <p class="note">Want to check exactly what the AI wrote? One toggle switches to the source view.</p>
     </div>
     <figure class="screenshot">
       <a href="Complex%20MarkDown.png" target="_blank" rel="noopener" aria-label="Open the complex Markdown screenshot at full size">
@@ -323,14 +363,14 @@ footer .fine{color:#7E9491;font-size:13px}
   <div class="wrap mermaid-grid">
     <div>
       <span class="kicker">Diagrams</span>
-      <h2>Diagrams without a browser.</h2>
-      <p class="lead">Mermaid blocks in your Markdown become diagrams in the window. MarkDownIt parses and draws them with its shared diagram engine on Windows and macOS.</p>
+      <h2>Check AI-drawn diagrams without a browser.</h2>
+      <p class="lead">AI tools often write architecture diagrams as Mermaid. MarkDownIt turns those blocks into diagrams in the window, so you can see a wrong arrow before it reaches a reviewer. It parses and draws them with its own diagram engine on Windows and macOS.</p>
       <ul>
         <li>Flowcharts, pie, sequence, Gantt and a flat subset of state diagrams.</li>
         <li>No browser window, no JavaScript engine, no network.</li>
         <li>Layouts follow dagre, the engine mermaid.js uses, and CI checks them against real mermaid.js output to within half a device-independent pixel.</li>
       </ul>
-      <p class="note">Styling directives, click handlers and nested subgraphs are not implemented yet.</p>
+      <p class="note">Styling directives, click handlers and nested subgraphs are not implemented yet. Mermaid diagrams are not carried into Word or PDF export today.</p>
     </div>
     <div>
       <div class="tablist" role="tablist" aria-label="Mermaid block views">
@@ -371,9 +411,9 @@ flowchart TD
 <section id="office" class="sec-alt">
   <div class="wrap">
     <div class="sec-head">
-      <span class="kicker">Office</span>
-      <h2>Import Word. Export PDF.</h2>
-      <p class="lead">Your Markdown has to reach people who use Word and PDF. MarkDownIt imports Word documents and exports both Word and PDF.</p>
+      <span class="kicker">Deliver</span>
+      <h2>Hand over Word or PDF.</h2>
+      <p class="lead">The people who approve or receive your work often want Word or PDF, not a .md file. MarkDownIt exports both from the document you reviewed, and it can import Word documents too.</p>
     </div>
     <div class="steps">
       <div class="step">
@@ -398,15 +438,16 @@ flowchart TD
           <span class="tag">Export</span>
         </div>
         <h3>Save as PDF</h3>
-        <p>Layout, page breaks and footers survive the trip from Markdown to PDF.</p>
+        <p>Export the document as PDF, with an optional password. The export lists what it had to leave out.</p>
       </div>
     </div>
+    <p class="note">Not carried into Word or PDF today: block quotes, Mermaid diagrams, and formatting inside table cells. The export tells you when it leaves something out, so check the result before you send it.</p>
     <div class="file-chips">
-      <span class="fchip">release-notes.md</span>
+      <span class="fchip">adr-0007.md</span>
       <span class="fchev" aria-hidden="true">&middot;</span>
-      <span class="fchip">release-notes.docx</span>
+      <span class="fchip">adr-0007.docx</span>
       <span class="fchev" aria-hidden="true">&middot;</span>
-      <span class="fchip">release-notes.pdf</span>
+      <span class="fchip">adr-0007.pdf</span>
     </div>
   </div>
 </section>
@@ -459,10 +500,10 @@ flowchart TD
           <tr><th scope="row">Open your way</th><td>Double-click an associated .md file, drag one onto the window, or use Open in the ribbon.</td></tr>
           <tr><th scope="row">Recent documents</th><td>The welcome screen lists the files you have opened lately, one click to continue where you left off.</td></tr>
           <tr><th scope="row">Associate .md files</th><td>One ribbon command, and double-clicking a Markdown file opens MarkDownIt.</td></tr>
-          <tr><th scope="row">Follows the file</th><td>When the file changes on disk, the view reloads on its own. <kbd>F5</kbd> forces it.</td></tr>
+          <tr><th scope="row">Follows the file</th><td>When the file changes on disk, for example because an AI tool rewrote it, the view reloads on its own. <kbd>F5</kbd> forces it.</td></tr>
           <tr class="group"><th colspan="2"><svg class="gicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M12 10l0 4"/><path d="M10 12l4 0"/><path d="M10 17l4 0"/></svg>Word, PDF and diagrams</th></tr>
           <tr><th scope="row">Import Word (.docx)</th><td>Headings, lists, tables, images and links come across as Markdown, and the import reports what it had to leave out.</td></tr>
-          <tr><th scope="row">Export Word and PDF</th><td>The .docx export is checked in CI by an independent reader, and the PDF keeps layout, page breaks and footers.</td></tr>
+          <tr><th scope="row">Export Word and PDF</th><td>The .docx export is checked in CI by an independent reader. Both exports list what they had to leave out.</td></tr>
           <tr><th scope="row">Code highlighting</th><td>Fenced JSON, C/C++, C#, Java, JavaScript/TypeScript, Python, shell, PowerShell and SQL get syntax colours.</td></tr>
           <tr><th scope="row">Mermaid diagrams</th><td>Flowcharts, pie, sequence, Gantt and state diagrams, drawn natively in the window. Details in the section above.</td></tr>
         </tbody>
@@ -497,6 +538,18 @@ flowchart TD
       <p class="lead">Short answers to what people ask first.</p>
     </div>
     <details class="faq-item">
+      <summary>Who is MarkDownIt for?</summary>
+      <p>People who produce technical documents with AI and then review and deliver them: IT, enterprise, solution and software architects first, and also technical consultants, technical writers and analysts. Developers can use it too, but it is not built as a coding tool.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Does it use AI, or send my documents anywhere?</summary>
+      <p>No AI model runs inside MarkDownIt, and document contents and paths are not uploaded. It does not approve or commit anything for you. Anonymous usage statistics are on by default and can be turned off in Settings > Privacy, and remote images in a document need a network request.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Does it replace my editor, Git or my AI tool?</summary>
+      <p>No. Your AI tool writes the files and Git keeps the history. MarkDownIt is where a person reads the result as a document and turns it into Word or PDF. It does not index a whole repository or show changes since your last review yet.</p>
+    </details>
+    <details class="faq-item">
       <summary>What is MarkDownIt?</summary>
       <p>A native Windows and macOS app for Markdown files. The Windows port uses Direct2D and DirectWrite; the macOS port uses Core Graphics and Core Text.</p>
     </details>
@@ -522,7 +575,7 @@ flowchart TD
     </details>
     <details class="faq-item">
       <summary>Can it save Word and PDF files?</summary>
-      <p>It exports .docx and PDF. The Word export is checked in CI by an independent reader, and the PDF export keeps layout, page breaks and footers.</p>
+      <p>It exports .docx and PDF. The Word export is checked in CI by an independent reader. Block quotes, Mermaid diagrams and formatting inside table cells are not carried over yet, and the export lists what it left out.</p>
     </details>
     <details class="faq-item">
       <summary>Why is it a native app instead of Electron?</summary>
@@ -540,7 +593,7 @@ flowchart TD
 <section class="cta-strip">
   <div class="wrap">
     <div>
-      <h2>Ready to try it?</h2>
+      <h2>Ready to review your next AI draft?</h2>
       <p>Free for Windows 10 and 11, and macOS 12 or later.</p>
     </div>
     <a class="btn btn-invert" href="https://github.com/olebhartvigsen/MarkDownIt/releases/latest" target="_blank" rel="noopener">Download MarkDownIt, free</a>

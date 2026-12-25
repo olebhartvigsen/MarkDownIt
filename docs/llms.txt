@@ -1,13 +1,14 @@
 # MarkDownIt
 
-> MarkDownIt is a free, MIT-licensed word processor for Markdown files on Windows 10/11 and macOS 12 or later. You edit in the rendered view while the .md file on disk stays plain Markdown. The app is native and needs no Electron or .NET runtime. It is in beta.
+> MarkDownIt is a free, MIT-licensed native app for Windows 10/11 and macOS 12 or later. It is for people who produce technical documents with AI tools and then review and deliver them: IT, enterprise, solution and software architects first, and also technical consultants, technical writers and analysts. They open AI-generated Markdown, ADRs, specs and Mermaid diagrams, read and fix them in the rendered view while the .md file stays plain Markdown, and export Word or PDF. It is not an AI model, agent platform, Git host or cloud service. It is in beta.
 
 ## Key facts
 
+- Review: the view reloads when the file changes on disk, for example after an AI tool rewrites it. It opens one document at a time and does not index a whole repository yet.
 - Editing: caret, selection, undo and redo, tables, find and replace, outline navigation, zoom and line numbers.
 - Code: Paste as Markdown, Copy with Formatting, and syntax highlighting for common fenced code languages.
 - Diagrams: Mermaid flowcharts, pie, sequence, Gantt and a flat subset of state diagrams are drawn natively, with no browser or JavaScript engine.
-- Office: imports .docx as Markdown and exports .docx and PDF.
+- Office: imports .docx as Markdown and exports .docx and PDF. Block quotes, Mermaid diagrams and formatting inside table cells are not carried into the exports yet, and each export lists what it left out.
 - Files: views CSV as a table and JSON as a read-only tree, with local image and SVG support.
 - Privacy: document contents and paths are not uploaded. Anonymous usage statistics are enabled by default and can be turned off in Settings > Privacy. Remote images in documents require a network request.
 - Install: Windows x64 and Arm64 MSI/MSIX packages, plus a macOS arm64 app bundle, from the latest release. Direct MSI/MSIX downloads are not signed. The macOS app is ad hoc signed and not notarized.

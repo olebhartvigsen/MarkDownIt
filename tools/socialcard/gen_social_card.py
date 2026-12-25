@@ -20,8 +20,9 @@ def draw_card(font_reg, font_bold, out):
     d.ellipse([80, 60, 260, 240], fill=WHITE)
     d.text((110, 110), "M↓", font=font_bold, fill=TEAL_DARK)
     d.text((320, 120), "MarkDownIt", font=font_bold, fill=WHITE)
-    d.text((320, 220), "A word processor for Markdown files.", font=font_reg, fill=WHITE)
-    d.text((320, 420), "WYSIWYG. No Electron. No .NET.", font=font_reg, fill=(224, 255, 250))
+    d.text((320, 220), "Review AI-generated technical documents.", font=font_reg, fill=WHITE)
+    d.text((320, 290), "Deliver clean Word or PDF.", font=font_reg, fill=WHITE)
+    d.text((320, 420), "Local. No AI model, cloud or account.", font=font_reg, fill=(224, 255, 250))
     d.text((320, 510), "github.com/olebhartvigsen/MarkDownIt", font=font_reg, fill=(174, 224, 220))
     img.save(out, "PNG")
 

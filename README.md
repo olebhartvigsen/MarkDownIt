@@ -1,16 +1,31 @@
 # MarkDownIt
 
-MarkDownIt is a native Markdown viewer and editor for Windows and macOS. One
-codebase provides a Win32 app with Direct2D/DirectWrite and a macOS app with
-Core Graphics/Core Text. There is no Electron shell, .NET runtime, account or
-cloud document service.
+MarkDownIt is a native app for Windows and macOS that lets you review
+AI-generated technical documents locally and deliver them as Word or PDF. It
+reads Markdown, ADRs, specs and Mermaid diagrams, and you can correct them in a
+rendered view while the file on disk stays plain Markdown. One codebase provides
+a Win32 app with Direct2D/DirectWrite and a macOS app with Core Graphics/Core
+Text. There is no Electron shell, .NET runtime, account or cloud document
+service.
+
+## Who it is for
+
+MarkDownIt is for people who produce technical documents with AI tools or AI
+harnesses and then have to review and hand them on. IT, enterprise, solution and
+software architects come first. Technical consultants, technical writers and
+analysts with the same review and delivery job come next. Developers are a way
+to reach those people, not the audience the product is built for.
+
+The app works after the AI tool. It is not an AI model, an agent platform, a Git
+host, a cloud service or an approval system. Today it opens one document at a
+time. It does not index a repository or show changes since your last review.
 
 ## What it does
 
 - Opens Markdown and edits it in a rendered view while keeping plain Markdown on disk.
 - Provides source view, find and replace, outline navigation, undo and redo, tables, zoom and line numbers.
 - Opens `.csv` files as read-only tables and `.json` files as a structured, read-only tree.
-- Imports Word `.docx`, and exports Word and PDF.
+- Imports Word `.docx`, and exports Word and PDF. Block quotes, Mermaid diagrams and formatting inside table cells are not carried into the exports yet, and each export lists what it left out.
 - Draws flowchart, pie, sequence, Gantt and state Mermaid diagrams locally.
 - Highlights fenced code for JSON, C/C++, C#, Java, JavaScript/TypeScript, Python, shell, PowerShell and SQL.
 - Offers explicit Paste as Markdown and Copy with Formatting commands for AI-generated text.
