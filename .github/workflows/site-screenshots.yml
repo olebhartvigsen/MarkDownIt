@@ -83,13 +83,13 @@ jobs:
           $dm = New-Object Disp+DEVMODE
           $dm.dmSize = [System.Runtime.InteropServices.Marshal]::SizeOf($dm)
           $modes = @{}
-          for ($i = 0; [Disp]::EnumDisplaySettings($null, $i, [ref]$dm); $i++) {
+          for ($i = 0; [Disp]::EnumDisplaySettings([NullString]::Value, $i, [ref]$dm); $i++) {
             $modes["$($dm.dmPelsWidth)x$($dm.dmPelsHeight)"] = $true
           }
           Write-Host "modes: $(($modes.Keys | Sort-Object) -join ' ')"
           $want = "$env:WANT_W" + "x" + "$env:WANT_H"
           if ($modes.ContainsKey($want)) {
-            [void][Disp]::EnumDisplaySettings($null, -1, [ref]$dm)
+            [void][Disp]::EnumDisplaySettings([NullString]::Value, -1, [ref]$dm)
             $dm.dmPelsWidth = [int]$env:WANT_W
             $dm.dmPelsHeight = [int]$env:WANT_H
             $dm.dmFields = 0x80000 -bor 0x100000
