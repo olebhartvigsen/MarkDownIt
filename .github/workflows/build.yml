@@ -917,6 +917,8 @@ jobs:
           path: office-output
       - name: List what the build produced
         run: ls -la office-output
+      - name: Validate a realistic AI handoff in Word and PDF
+        run: python tools/office-oracle/check_ai_handoff.py office-output/ai_handoff.docx office-output/ai_handoff.pdf
       - name: Validate the exported .docx against the golden content model
         run: python tools/office-oracle/check_docx.py office-output/reference_from_model.docx
       - name: Validate the exported .pdf against the golden pages
