@@ -7121,6 +7121,8 @@ void AppWindow::ShowContextMenu(int screenX, int screenY) {
             CM_CUT, L"Cut\tCtrl+X");
         AppendMenuW(hMenu, MF_STRING | (hasSel ? 0 : MF_GRAYED),
             CM_COPY, L"Copy\tCtrl+C");
+        AppendMenuW(hMenu, MF_STRING | (hasSel ? 0 : MF_GRAYED),
+            CM_COPYFORMATTED, L"Copy with Formatting\tCtrl+Shift+C");
         AppendMenuW(hMenu, MF_STRING,
             CM_PASTE, L"Paste\tCtrl+V");
         AppendMenuW(hMenu, MF_STRING, CM_SELALL, L"Select All\tCtrl+A");
@@ -7143,6 +7145,8 @@ void AppWindow::ShowContextMenu(int screenX, int screenY) {
 
         AppendMenuW(hMenu, MF_STRING | (hasSel ? 0 : MF_GRAYED),
             CM_COPY, L"Copy\tCtrl+C");
+        AppendMenuW(hMenu, MF_STRING | (hasSel ? 0 : MF_GRAYED),
+            CM_COPYFORMATTED, L"Copy with Formatting\tCtrl+Shift+C");
         // Cut and paste are offered here as well as in edit mode: both
         // switch to edit mode, since neither has a caret to work from in
         // view mode. Cut stays greyed with no selection, like the spec
@@ -7193,6 +7197,18 @@ void AppWindow::ShowContextMenu(int screenX, int screenY) {
             uint32_t s = sel_.Start(), len = sel_.Length();
             std::string sel_text = SelectionForClipboard();
             ClipboardCopy(hwnd_content_, sel_text);
+        }
+        break;
+    case CM_COPYFORMATTED:
+        if (!sel_.Empty()) {
+            const std::string& source = buffer_.Text();
+            const uint32_t start = std::min<uint32_t>(
+                sel_.Start(), static_cast<uint32_t>(source.size()));
+            const uint32_t end = std::min<uint32_t>(
+                start + sel_.Length(), static_cast<uint32_t>(source.size()));
+            ClipboardCopyFormatted(hwnd_content_, SelectionForClipboard(),
+                                   source.substr(start, end - start),
+                                   MarkdownSelectionToHtml(doc_, start, end));
         }
         break;
     case CM_PASTE: {

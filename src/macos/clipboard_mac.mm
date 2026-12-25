@@ -67,9 +67,6 @@ bool Clipboard::SetText(const std::string& text) {
 bool Clipboard::SetTextAndHtml(const std::string& text,
                                const std::string& markdown,
                                const std::string& html) {
-    NSPasteboard* pasteboard = GeneralPasteboard();
-    [pasteboard clearContents];
-
     NSString* value = [[NSString alloc] initWithBytes:text.data()
                                                 length:text.size()
                                               encoding:NSUTF8StringEncoding];
@@ -80,10 +77,38 @@ bool Clipboard::SetTextAndHtml(const std::string& text,
                                                      length:html.size()
                                                    encoding:NSUTF8StringEncoding];
     if (!value || !markdownValue || !htmlValue) return false;
-    if (![pasteboard setString:value forType:NSPasteboardTypeString]) return false;
-    if (![pasteboard setString:markdownValue forType:MarkdownPasteboardType()]) return false;
-    if (![pasteboard setString:htmlValue forType:NSPasteboardTypeHTML]) return false;
-    return true;
+
+    // AppKit consumers such as Word prefer RTF on NSPasteboard. HTML alone is
+    // handled by browsers and some paste destinations, but Word for Mac can
+    // choose the plain string and lose the formatting. Build RTF from the same
+    // HTML so plain text, HTML, RTF and our raw-Markdown fallback all describe
+    // one copy operation.
+    NSError* attributedError = nil;
+    NSData* htmlData = [htmlValue dataUsingEncoding:NSUTF8StringEncoding];
+    NSAttributedString* attributed = [[NSAttributedString alloc]
+        initWithData:htmlData
+             options:@{NSDocumentTypeDocumentAttribute: NSHTMLTextDocumentType,
+                       NSCharacterEncodingDocumentAttribute: @(NSUTF8StringEncoding)}
+  documentAttributes:nil
+               error:&attributedError];
+    if (!attributed || attributedError) return false;
+    NSError* rtfError = nil;
+    NSData* rtf = [attributed dataFromRange:NSMakeRange(0, attributed.length)
+                          documentAttributes:@{NSDocumentTypeDocumentAttribute:
+                                                   NSRTFTextDocumentType}
+                                       error:&rtfError];
+    if (!rtf || rtfError) return false;
+
+    NSPasteboard* pasteboard = GeneralPasteboard();
+    [pasteboard clearContents];
+    const bool plainOk = [pasteboard setString:value
+                                       forType:NSPasteboardTypeString];
+    const bool markdownOk = [pasteboard setString:markdownValue
+                                          forType:MarkdownPasteboardType()];
+    const bool htmlOk = [pasteboard setString:htmlValue
+                                      forType:NSPasteboardTypeHTML];
+    const bool rtfOk = [pasteboard setData:rtf forType:NSPasteboardTypeRTF];
+    return plainOk && markdownOk && htmlOk && rtfOk;
 }
 
 bool Clipboard::HasText() const {

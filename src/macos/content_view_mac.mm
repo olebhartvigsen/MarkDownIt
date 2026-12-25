@@ -1682,30 +1682,42 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
 - (void)rightMouseDown:(NSEvent*)event {
     if (!content_) return;
 
-    // The right click places the caret first, so the menu works on the
-    // text under the pointer.
     const NSPoint point = [self convertPoint:[event locationInWindow]
                                     fromView:nil];
-    content_->PlaceCaretAt(static_cast<float>(point.x),
-                           static_cast<float>(point.y));
-    [self caretMoved];
-    [self setNeedsDisplay:YES];
-
     platform::App* app = content_->app();
     id target = [NSApp delegate];
+    bool movedCaret = false;
+    if (app && app->HasSelection()) {
+        const uint32_t clicked = content_->HitTestPoint(
+            static_cast<float>(point.x), static_cast<float>(point.y));
+        const Selection& selection = app->selection();
+        if (!ContextMenuPreservesSelection(selection.Start(), selection.End(),
+                                           clicked)) {
+            content_->PlaceCaretAt(static_cast<float>(point.x),
+                                   static_cast<float>(point.y));
+            movedCaret = true;
+        }
+    } else {
+        content_->PlaceCaretAt(static_cast<float>(point.x),
+                               static_cast<float>(point.y));
+        movedCaret = true;
+    }
+    if (movedCaret) [self caretMoved];
+    [self setNeedsDisplay:YES];
+
     if (!app || !target) return;
 
     NSMenu* menu = [[NSMenu alloc] init];
     const bool hasSelection = app->HasSelection();
 
     NSMenuItem* undo = [menu addItemWithTitle:@"Undo"
-                                        action:@selector(undoEdit:)
+                                        action:@selector(undo:)
                                  keyEquivalent:@""];
     undo.target = target;
     undo.enabled = app->undo().CanUndo();
 
     NSMenuItem* redo = [menu addItemWithTitle:@"Redo"
-                                        action:@selector(redoEdit:)
+                                        action:@selector(redo:)
                                  keyEquivalent:@""];
     redo.target = target;
     redo.enabled = app->undo().CanRedo();
@@ -1713,19 +1725,25 @@ static NSTimeInterval InsertionPointBlinkPeriod() {
     [menu addItem:[NSMenuItem separatorItem]];
 
     NSMenuItem* cut = [menu addItemWithTitle:@"Cut"
-                                       action:@selector(cutSelection:)
+                                       action:@selector(cut:)
                                 keyEquivalent:@""];
     cut.target = target;
     cut.enabled = hasSelection;
 
     NSMenuItem* copy = [menu addItemWithTitle:@"Copy"
-                                        action:@selector(copySelection:)
+                                        action:@selector(copy:)
                                  keyEquivalent:@""];
     copy.target = target;
     copy.enabled = hasSelection;
 
+    NSMenuItem* copyFormatted = [menu addItemWithTitle:@"Copy with Formatting"
+                                                action:@selector(copyWithFormatting:)
+                                         keyEquivalent:@""];
+    copyFormatted.target = target;
+    copyFormatted.enabled = hasSelection;
+
     NSMenuItem* paste = [menu addItemWithTitle:@"Paste"
-                                         action:@selector(pasteSelection:)
+                                         action:@selector(paste:)
                                   keyEquivalent:@""];
     paste.target = target;
 

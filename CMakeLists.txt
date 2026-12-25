@@ -463,6 +463,7 @@ if(BUILD_TESTS AND APPLE)
     target_compile_options(MarkDownIt.tests PRIVATE -Wall -Wextra -Wpedantic)
     target_sources(MarkDownIt.tests PRIVATE
         tests/settings_mac_test.cpp
+        tests/clipboard_mac_test.mm
         tests/settings_window_mac_test.mm
         tests/text_engine_mac_test.cpp
         tests/svg_native_mac_test.mm
@@ -472,6 +473,7 @@ if(BUILD_TESTS AND APPLE)
         tests/source_view_caret_test.cpp
         tests/welcome_screen_test.cpp
         src/macos/text_engine_mac.cpp
+        src/macos/clipboard_mac.mm
         src/macos/fonts_mac.mm
         src/macos/crash_trace_mac.cpp
         src/macos/settings_mac.cpp
@@ -871,6 +873,7 @@ if(APPLE)
         src/macos/table_picker_mac.mm
         src/macos/zoom_hud_mac.mm
         src/macos/telemetry_mac.mm
+        tests/clipboard_mac_test.mm
         PROPERTIES COMPILE_FLAGS "-fobjc-arc"
     )
     target_link_libraries(MarkDownItMac

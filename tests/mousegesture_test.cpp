@@ -20,6 +20,15 @@ TEST(MouseGesture, APressThatOpensADocumentOwnsTheRestOfItsSequence) {
     EXPECT_FALSE(gesture.Consumed());
 }
 
+TEST(MouseGesture, AContextPressInsideTheSelectionKeepsIt) {
+    EXPECT_TRUE(ContextMenuPreservesSelection(4, 10, 4));
+    EXPECT_TRUE(ContextMenuPreservesSelection(4, 10, 7));
+    EXPECT_TRUE(ContextMenuPreservesSelection(4, 10, 10));
+    EXPECT_FALSE(ContextMenuPreservesSelection(4, 10, 3));
+    EXPECT_FALSE(ContextMenuPreservesSelection(4, 10, 11));
+    EXPECT_FALSE(ContextMenuPreservesSelection(7, 7, 7));
+}
+
 TEST(MouseGesture, ANewPressClearsAConsumptionWhoseReleaseNeverCame) {
     MouseGesture gesture;
     gesture.OnPress();

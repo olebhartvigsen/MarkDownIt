@@ -1,5 +1,12 @@
 #pragma once
 
+#include <cstdint>
+
+inline bool ContextMenuPreservesSelection(uint32_t start, uint32_t end,
+                                         uint32_t clickedOffset) {
+    return start < end && clickedOffset >= start && clickedOffset <= end;
+}
+
 // A press that the window answers on its own owns the whole mouse
 // sequence.
 //
