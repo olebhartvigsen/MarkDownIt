@@ -64,6 +64,28 @@ bool Clipboard::SetText(const std::string& text) {
     return true;
 }
 
+bool Clipboard::SetTextAndHtml(const std::string& text,
+                               const std::string& markdown,
+                               const std::string& html) {
+    NSPasteboard* pasteboard = GeneralPasteboard();
+    [pasteboard clearContents];
+
+    NSString* value = [[NSString alloc] initWithBytes:text.data()
+                                                length:text.size()
+                                              encoding:NSUTF8StringEncoding];
+    NSString* markdownValue = [[NSString alloc] initWithBytes:markdown.data()
+                                                        length:markdown.size()
+                                                      encoding:NSUTF8StringEncoding];
+    NSString* htmlValue = [[NSString alloc] initWithBytes:html.data()
+                                                     length:html.size()
+                                                   encoding:NSUTF8StringEncoding];
+    if (!value || !markdownValue || !htmlValue) return false;
+    if (![pasteboard setString:value forType:NSPasteboardTypeString]) return false;
+    if (![pasteboard setString:markdownValue forType:MarkdownPasteboardType()]) return false;
+    if (![pasteboard setString:htmlValue forType:NSPasteboardTypeHTML]) return false;
+    return true;
+}
+
 bool Clipboard::HasText() const {
     return [GeneralPasteboard() stringForType:NSPasteboardTypeString] != nil;
 }

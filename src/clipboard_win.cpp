@@ -104,13 +104,79 @@ bool ClipboardCopy(HWND hwnd, const std::string& utf8) {
     return success;
 }
 
+bool ClipboardCopyFormatted(HWND hwnd, const std::string& text,
+                            const std::string& markdown,
+                            const std::string& html) {
+    const std::string unicodeText = NormalizeToCrlf(text);
+    std::wstring wide = Utf8ToWide(unicodeText);
+    if (!unicodeText.empty() && wide.empty()) return false;
+
+    const UINT customFmt = RegisterClipboardFormatA(kMarkdownFormatName);
+    const UINT htmlFmt = RegisterClipboardFormatA("HTML Format");
+    if (!customFmt || !htmlFmt) return false;
+    const std::string htmlPayload = HtmlClipboardPayload(html);
+
+    const size_t wideBytes = (wide.size() + 1) * sizeof(wchar_t);
+    HGLOBAL hWide = GlobalAlloc(GMEM_MOVEABLE, wideBytes);
+    HGLOBAL hCustom = GlobalAlloc(GMEM_MOVEABLE, markdown.size() + 1);
+    HGLOBAL hHtml = GlobalAlloc(GMEM_MOVEABLE, htmlPayload.size() + 1);
+    if (!hWide || !hCustom || !hHtml) {
+        if (hWide) GlobalFree(hWide);
+        if (hCustom) GlobalFree(hCustom);
+        if (hHtml) GlobalFree(hHtml);
+        return false;
+    }
+
+    void* wideDst = GlobalLock(hWide);
+    void* customDst = GlobalLock(hCustom);
+    void* htmlDst = GlobalLock(hHtml);
+    if (!wideDst || !customDst || !htmlDst) {
+        if (wideDst) GlobalUnlock(hWide);
+        if (customDst) GlobalUnlock(hCustom);
+        if (htmlDst) GlobalUnlock(hHtml);
+        GlobalFree(hWide);
+        GlobalFree(hCustom);
+        GlobalFree(hHtml);
+        return false;
+    }
+    memcpy(wideDst, wide.c_str(), wideBytes);
+    memcpy(customDst, markdown.c_str(), markdown.size() + 1);
+    memcpy(htmlDst, htmlPayload.c_str(), htmlPayload.size() + 1);
+    GlobalUnlock(hWide);
+    GlobalUnlock(hCustom);
+    GlobalUnlock(hHtml);
+
+    if (!OpenClipboard(hwnd)) {
+        GlobalFree(hWide);
+        GlobalFree(hCustom);
+        GlobalFree(hHtml);
+        return false;
+    }
+    bool success = false;
+    if (EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, hWide)) {
+        hWide = nullptr;
+        if (SetClipboardData(customFmt, hCustom)) {
+            hCustom = nullptr;
+            if (SetClipboardData(htmlFmt, hHtml)) {
+                hHtml = nullptr;
+                success = true;
+            }
+        }
+    }
+    if (hWide) GlobalFree(hWide);
+    if (hCustom) GlobalFree(hCustom);
+    if (hHtml) GlobalFree(hHtml);
+    CloseClipboard();
+    return success;
+}
+
 bool ClipboardCut(HWND hwnd, const std::string& utf8) {
     return ClipboardCopy(hwnd, utf8);
 }
 
 // Read the plain-text clipboard only. rawOut (optional) receives the
 // unescaped text for structural conversion (Excel tabs and quotes).
-static std::string PasteImpl(HWND hwnd, std::string* rawOut) {
+static std::string PasteImpl(HWND hwnd, std::string* rawOut, bool escape) {
     if (!OpenClipboard(hwnd)) return {};
     std::string result;
 
@@ -122,12 +188,9 @@ static std::string PasteImpl(HWND hwnd, std::string* rawOut) {
             std::wstring wide;
             if (ReadClipboardWide(hData, &wide) &&
                 wide.size() <= static_cast<size_t>(INT_MAX)) {
-                result = EscapeMarkdown(WideToUtf8(wide.c_str(),
-                    static_cast<int>(wide.size())));
-                if (rawOut) {
-                    *rawOut = WideToUtf8(wide.c_str(),
-                        static_cast<int>(wide.size()));
-                }
+                result = WideToUtf8(wide.c_str(), static_cast<int>(wide.size()));
+                if (rawOut) *rawOut = result;
+                if (escape) result = EscapeMarkdown(result);
             }
         }
     }
@@ -138,11 +201,15 @@ static std::string PasteImpl(HWND hwnd, std::string* rawOut) {
 }
 
 std::string ClipboardPaste(HWND hwnd) {
-    return PasteImpl(hwnd, nullptr);
+    return PasteImpl(hwnd, nullptr, true);
 }
 
 std::string ClipboardPasteRaw(HWND hwnd, std::string* rawOut) {
-    const std::string escaped = PasteImpl(hwnd, rawOut);
+    const std::string escaped = PasteImpl(hwnd, rawOut, true);
     if (rawOut) *rawOut = NormalizeToLf(*rawOut);
     return escaped;
+}
+
+std::string ClipboardPasteMarkdown(HWND hwnd) {
+    return PasteImpl(hwnd, nullptr, false);
 }

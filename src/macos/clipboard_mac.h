@@ -23,6 +23,13 @@ public:
     // went through (text spec C3).
     bool SetText(const std::string& text);
 
+    // Puts the visible plain text, lossless Markdown and HTML fragment on
+    // the pasteboard. Rich consumers such as Word use the HTML; other
+    // consumers keep the same plain-text fallback as the regular copy.
+    bool SetTextAndHtml(const std::string& text,
+                        const std::string& markdown,
+                        const std::string& html);
+
     // Whether the clipboard holds text.
     bool HasText() const;
 };

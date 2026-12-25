@@ -1,6 +1,7 @@
 #include "gtest_lite.h"
 #include "clipboard.h"
-#include <string>
+#include "parser.h"
+#include <cstdlib>
 #include <cstring>
 #include <cwchar>
 #include "md4c.h"
@@ -276,4 +277,52 @@ TEST(HtmlToMarkdown, Blockquote) {
 TEST(HtmlToMarkdown, Hr) {
     std::string result = HtmlToMarkdown("text<br>more");
     EXPECT_EQ(result, "text\nmore");
+}
+
+TEST(MarkdownSelectionToHtml, KeepsAiDocumentStructureAndEscapesText) {
+    const std::string markdown =
+        "# Plan\n\n"
+        "**Bold** and [site](https://example.com).\n\n"
+        "| A | B |\n|---|---|\n| 1 & 2 | value |\n";
+    Document document;
+    ASSERT_TRUE(ParseMarkdown(markdown, document));
+    const std::string html = MarkdownSelectionToHtml(
+        document, 0, static_cast<uint32_t>(markdown.size()));
+
+    EXPECT_TRUE(html.find("<h1>Plan</h1>") != std::string::npos);
+    EXPECT_TRUE(html.find("<strong>Bold</strong>") != std::string::npos);
+    EXPECT_TRUE(html.find("<a href=\"https://example.com\">site</a>") != std::string::npos);
+    EXPECT_TRUE(html.find("<table>") != std::string::npos);
+    EXPECT_TRUE(html.find("1 &amp; 2") != std::string::npos);
+    EXPECT_TRUE(html.find("**Bold**") == std::string::npos);
+    EXPECT_TRUE(html.find("|---|") == std::string::npos);
+}
+
+TEST(MarkdownSelectionToHtml, CopiesOnlyTheSelectedInlineText) {
+    const std::string markdown = "prefix **formatted words** suffix\n";
+    Document document;
+    ASSERT_TRUE(ParseMarkdown(markdown, document));
+    const size_t start = markdown.find("formatted");
+    const size_t end = start + std::string("formatted").size();
+    const std::string html = MarkdownSelectionToHtml(
+        document, static_cast<uint32_t>(start), static_cast<uint32_t>(end));
+    EXPECT_EQ(html, "<p><strong>formatted</strong></p>");
+}
+
+TEST(HtmlClipboardPayload, OffsetsAddressTheActualFragmentBytes) {
+    const std::string payload = HtmlClipboardPayload("<p>hello</p>");
+    auto offset = [&](const char* label) {
+        const size_t at = payload.find(label);
+        EXPECT_TRUE(at != std::string::npos);
+        return static_cast<size_t>(std::strtoul(
+            payload.data() + at + std::strlen(label), nullptr, 10));
+    };
+    const size_t startHtml = offset("StartHTML:");
+    const size_t endHtml = offset("EndHTML:");
+    const size_t startFragment = offset("StartFragment:");
+    const size_t endFragment = offset("EndFragment:");
+    EXPECT_EQ(payload.substr(startHtml, 6), "<html>");
+    EXPECT_EQ(endHtml, payload.size());
+    EXPECT_EQ(payload.substr(startFragment, endFragment - startFragment),
+              "<p>hello</p>");
 }

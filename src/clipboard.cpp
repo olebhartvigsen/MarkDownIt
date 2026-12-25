@@ -1,7 +1,10 @@
 #include "clipboard.h"
+#include "dom.h"
+#include "layout/text_runs.h"
 #include <vector>
 #include <algorithm>
 #include <climits>
+#include <cstdio>
 #include <cstring>
 
 const char* kMarkdownFormatName = "MarkDownIt Markdown";
@@ -175,6 +178,156 @@ std::string HtmlToMarkdown(const std::string& html) {
     }
 
     return out;
+}
+
+// --- Markdown selection to HTML ---
+
+static void AppendHtmlEscaped(std::string& out, const std::string& text) {
+    for (char c : text) {
+        switch (c) {
+            case '&': out += "&amp;"; break;
+            case '<': out += "&lt;"; break;
+            case '>': out += "&gt;"; break;
+            case '"': out += "&quot;"; break;
+            default: out += c; break;
+        }
+    }
+}
+
+static void AppendInlineHtml(std::string& out, const InlineBlock& child,
+                             uint32_t start, uint32_t end) {
+    const uint32_t childStart = child.srcOffset;
+    const uint32_t childEnd = childStart + child.srcLength;
+    if (childEnd <= start || childStart >= end) return;
+
+    const std::string text = layout::Utf32ToUtf8(child.text);
+    const size_t from = static_cast<size_t>(
+        std::max<uint32_t>(start, childStart) - childStart);
+    const size_t until = static_cast<size_t>(
+        std::min<uint32_t>(end, childEnd) - childStart);
+    std::string selected = (from < text.size())
+        ? text.substr(from, std::min(text.size(), until) - from) : std::string();
+    if (selected.empty() && child.kind != InlineKind::LineBreak) return;
+
+    if (child.kind == InlineKind::LineBreak) {
+        out += "<br>";
+        return;
+    }
+    const bool link = child.kind == InlineKind::Link && !child.url.empty();
+    if (link) {
+        out += "<a href=\"";
+        AppendHtmlEscaped(out, child.url);
+        out += "\">";
+    }
+    if (child.strong) out += "<strong>";
+    if (child.em) out += "<em>";
+    if (child.strike) out += "<del>";
+    if (child.code) out += "<code>";
+    AppendHtmlEscaped(out, selected);
+    if (child.code) out += "</code>";
+    if (child.strike) out += "</del>";
+    if (child.em) out += "</em>";
+    if (child.strong) out += "</strong>";
+    if (link) out += "</a>";
+}
+
+std::string MarkdownSelectionToHtml(const Document& document,
+                                    uint32_t start, uint32_t end) {
+    if (start >= end) return {};
+    std::string out;
+    for (const Node& node : document.nodes) {
+        const uint32_t nodeStart = node.srcOffset;
+        const uint32_t nodeEnd = nodeStart + node.srcLength;
+        if (nodeEnd <= start || nodeStart >= end) continue;
+
+        if (node.block == BlockKind::Table) {
+            out += "<table>";
+            for (const TableRow& row : node.rows) {
+                out += "<tr>";
+                for (const TableCell& cell : row.cells) {
+                    out += cell.isHeader ? "<th>" : "<td>";
+                    AppendHtmlEscaped(out, layout::Utf32ToUtf8(cell.text));
+                    out += cell.isHeader ? "</th>" : "</td>";
+                }
+                out += "</tr>";
+            }
+            out += "</table>";
+            continue;
+        }
+        if (node.block == BlockKind::CodeBlock ||
+            node.block == BlockKind::MermaidFlowchart ||
+            node.block == BlockKind::MermaidPie ||
+            node.block == BlockKind::MermaidSequence ||
+            node.block == BlockKind::MermaidGantt ||
+            node.block == BlockKind::MermaidState) {
+            out += "<pre><code>";
+            AppendHtmlEscaped(out, layout::Utf32ToUtf8(node.raw));
+            out += "</code></pre>";
+            continue;
+        }
+
+        const char* open = "<p>";
+        const char* close = "</p>";
+        if (node.block == BlockKind::Heading) {
+            static const char* opens[] = {
+                "<h1>", "<h2>", "<h3>", "<h4>", "<h5>", "<h6>"
+            };
+            static const char* closes[] = {
+                "</h1>", "</h2>", "</h3>", "</h4>", "</h5>", "</h6>"
+            };
+            const int index = std::clamp(node.level, 1, 6) - 1;
+            open = opens[index];
+            close = closes[index];
+        } else if (node.block == BlockKind::List) {
+            open = node.ordered ? "<ol><li>" : "<ul><li>";
+            close = node.ordered ? "</li></ol>" : "</li></ul>";
+        } else if (node.block == BlockKind::BlockQuote) {
+            open = "<blockquote><p>";
+            close = "</p></blockquote>";
+        } else if (node.block == BlockKind::ThematicBreak) {
+            out += "<hr>";
+            continue;
+        }
+
+        std::string body;
+        for (const InlineBlock& child : node.children)
+            AppendInlineHtml(body, child, start, end);
+        if (body.empty()) continue;
+        out += open;
+        out += body;
+        out += close;
+    }
+    return out;
+}
+
+std::string HtmlClipboardPayload(const std::string& fragment) {
+    const std::string startMarker = "<!--StartFragment-->";
+    const std::string endMarker = "<!--EndFragment-->";
+    const std::string shell =
+        "<html><body><div>" + startMarker + fragment + endMarker +
+        "</div></body></html>";
+
+    auto withOffsets = [&](size_t value, char (&buffer)[64]) {
+        std::snprintf(buffer, sizeof(buffer), "%s%010zu", "", value);
+        return std::string(buffer);
+    };
+    char startHtml[64]{};
+    char endHtml[64]{};
+    char startFragment[64]{};
+    char endFragment[64]{};
+    const size_t headerProbe = std::string(
+        "Version:1.0\r\nStartHTML:0000000000\r\nEndHTML:0000000000\r\n"
+        "StartFragment:0000000000\r\nEndFragment:0000000000\r\n").size();
+    const size_t startHtmlValue =  headerProbe;
+    const size_t endHtmlValue = startHtmlValue + shell.size();
+    const size_t fragmentStart = headerProbe +
+        shell.find(startMarker) + startMarker.size();
+    const size_t fragmentEnd = headerProbe + shell.find(endMarker);
+    return "Version:1.0\r\nStartHTML:" + withOffsets(startHtmlValue, startHtml) +
+        "\r\nEndHTML:" + withOffsets(endHtmlValue, endHtml) +
+        "\r\nStartFragment:" + withOffsets(fragmentStart, startFragment) +
+        "\r\nEndFragment:" + withOffsets(fragmentEnd, endFragment) +
+        "\r\n" + shell;
 }
 
 // --- Line ending normalizers, shared by every platform store ---
