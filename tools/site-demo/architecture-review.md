@@ -16,21 +16,10 @@ Publish an `OrderPlaced` event to a **message queue**. Billing, stock and notifi
 
 ```mermaid
 flowchart LR
-    A[Order service] --> B[(Message queue)]
+    A[Order service] --> B[Message queue]
     B --> C[Billing]
     B --> D[Stock]
     B --> E[Notifications]
-```
-
-### Event shape
-
-```json
-{
-  "event": "OrderPlaced",
-  "orderId": "A-10492",
-  "currency": "EUR",
-  "total": 129.90
-}
 ```
 
 ## Options considered

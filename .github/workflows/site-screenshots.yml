@@ -15,15 +15,15 @@ on:
       width:
         description: "Screen width to ask for"
         required: false
-        default: "1920"
+        default: "1280"
       height:
         description: "Screen height to ask for"
         required: false
-        default: "1080"
+        default: "800"
       states:
         description: "States to photograph"
         required: false
-        default: "doc,outline,lower,end,source,dark,diagram-sequence,diagram-gantt"
+        default: "doc,lower,end,diagram-sequence,diagram-gantt,source,dark"
 
 permissions:
   contents: read
