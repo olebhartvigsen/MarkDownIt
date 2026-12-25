@@ -205,6 +205,23 @@ TEST(ClipboardPaste, NormalizesAllLineEndingsAndKeepsTabs) {
     EXPECT_EQ(ClipboardPaste(clipboard.owner), "one\ntwo\nthree\nfour\tfive");
 }
 
+TEST(ClipboardPaste, RichCopyPublicTextIsMarkdownForTextEditors) {
+    PasteClipboardFixture clipboard;
+    ASSERT_TRUE(clipboard.owner != nullptr);
+    ASSERT_TRUE(ClipboardCopyFormatted(
+        clipboard.owner, "Bold and site", "**Bold** and [site](https://example.com)",
+        "<p><strong>Bold</strong> and <a href=\"https://example.com\">site</a></p>"));
+    ASSERT_TRUE(OpenClipboard(clipboard.owner) != FALSE);
+    HGLOBAL data = GetClipboardData(CF_UNICODETEXT);
+    ASSERT_TRUE(data != nullptr);
+    const wchar_t* copied = static_cast<const wchar_t*>(GlobalLock(data));
+    ASSERT_TRUE(copied != nullptr);
+    EXPECT_EQ(std::wstring(copied),
+              L"**Bold** and [site](https://example.com)");
+    GlobalUnlock(data);
+    CloseClipboard();
+}
+
 TEST(ClipboardPaste, InternalCopyAlsoUsesLiteralText) {
     PasteClipboardFixture clipboard;
     ASSERT_TRUE(clipboard.owner != nullptr);
@@ -307,6 +324,12 @@ TEST(MarkdownSelectionToHtml, CopiesOnlyTheSelectedInlineText) {
     const std::string html = MarkdownSelectionToHtml(
         document, static_cast<uint32_t>(start), static_cast<uint32_t>(end));
     EXPECT_EQ(html, "<p><strong>formatted</strong></p>");
+}
+
+TEST(ClipboardText, RichCopyUsesRawMarkdownAsThePublicPlainText) {
+    const std::string markdown =
+        "## Plan\n\n**Bold** and [site](https://example.com).\n";
+    EXPECT_EQ(FormattedClipboardPlainText("Bold and site", markdown), markdown);
 }
 
 TEST(ClipboardText, RemovesControlsButKeepsTabsAndRequestedNewlines) {

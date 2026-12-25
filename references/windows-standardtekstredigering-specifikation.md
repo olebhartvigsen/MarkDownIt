@@ -698,8 +698,11 @@ sanitering. Html, RTF og objekter læses aldrig. Kommandoen skal vises i Windows
 ribbon og macOS Edit-menuen, så den er opdagelig uden tastaturgenvej.
 
 **Copy with Formatting** er tilsvarende eksplicit for udgående tekst. Den
-skriver valgt synlig tekst, rå Markdown i privat format og en HTML-repræsentation
-til clipboardet. macOS lægger også RTF sammen med HTML, så Word og andre native
+skriver rå Markdown som den offentlige plain-text-fallback, rå Markdown i privat
+format og en HTML-repræsentation til clipboardet. Det gør Markdown-feltet i en
+browser og en Markdown-editor kompatibelt uden at de skal kende den private
+pasteboardtype. Almindelig Copy indeholder stadig den synlige tekst. macOS lægger
+også RTF sammen med HTML, så Word og andre native
 rich-text-modtagere bevarer formatering. Højreklikmenuen viser kommandoen,
 når tekst er valgt, og et højreklik inde i markeringen flytter ikke caretet.
 Almindelig Copy er uændret. HTML og RTF er kun udgående kopier og gælder ikke

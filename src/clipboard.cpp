@@ -9,6 +9,11 @@
 
 const char* kMarkdownFormatName = "MarkDownIt Markdown";
 
+std::string FormattedClipboardPlainText(const std::string& visibleText,
+                                        const std::string& markdown) {
+    return markdown.empty() ? visibleText : markdown;
+}
+
 // --- Escape markdown metacharacters ---
 std::string EscapeMarkdown(const std::string& text) {
     std::string out;

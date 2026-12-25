@@ -23,9 +23,9 @@ public:
     // went through (text spec C3).
     bool SetText(const std::string& text);
 
-    // Puts the visible plain text, lossless Markdown, HTML fragment and RTF on
-    // the pasteboard. Rich consumers can choose HTML or RTF; other consumers
-    // keep the same plain-text fallback as the regular copy.
+    // Puts raw Markdown as the public plain-text flavor, plus lossless Markdown,
+    // HTML and RTF. Markdown editors read text/plain without knowing the private
+    // type, while rich consumers choose HTML or RTF. Regular Copy is unchanged.
     bool SetTextAndHtml(const std::string& text,
                         const std::string& markdown,
                         const std::string& html);

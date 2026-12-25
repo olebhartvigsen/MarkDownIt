@@ -19,9 +19,16 @@ extern const char* kMarkdownFormatName;
 // 2. CF_UNICODETEXT (same markdown, as wide string)
 bool ClipboardCopy(HWND hwnd, const std::string& utf8);
 
+// The public plain-text flavor of Copy with Formatting. Raw Markdown is
+// required because web editors receive text/plain and cannot read the private
+// MarkDownIt flavor. The visible text is the fallback for an empty source range.
+std::string FormattedClipboardPlainText(const std::string& visibleText,
+                                        const std::string& markdown);
+
 // Copy the selection with an HTML representation for rich-text consumers.
-// The markdown remains the private lossless format and text is the plain
-// fallback. Existing Copy continues to publish only text and markdown.
+// The public text flavor is Markdown for browser editors, while HTML/RTF keep
+// formatting for Word and other rich-text consumers. Existing Copy continues
+// to publish the visible text in its normal text flavor.
 bool ClipboardCopyFormatted(HWND hwnd, const std::string& text,
                             const std::string& markdown,
                             const std::string& html);

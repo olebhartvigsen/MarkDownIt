@@ -10,6 +10,8 @@
 
 #include "clipboard_mac.h"
 
+#include "clipboard.h"
+
 #import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
 
@@ -67,8 +69,10 @@ bool Clipboard::SetText(const std::string& text) {
 bool Clipboard::SetTextAndHtml(const std::string& text,
                                const std::string& markdown,
                                const std::string& html) {
-    NSString* value = [[NSString alloc] initWithBytes:text.data()
-                                                length:text.size()
+    const std::string publicText =
+        FormattedClipboardPlainText(text, markdown);
+    NSString* value = [[NSString alloc] initWithBytes:publicText.data()
+                                                length:publicText.size()
                                               encoding:NSUTF8StringEncoding];
     NSString* markdownValue = [[NSString alloc] initWithBytes:markdown.data()
                                                         length:markdown.size()

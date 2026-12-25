@@ -12,7 +12,7 @@ TEST(ClipboardMac, RichCopyWritesRtfWithTheSameFormatting) {
         "Bold plan", "**Bold plan**", "<p><strong>Bold plan</strong></p>"));
 
     EXPECT_EQ(std::string([[pasteboard stringForType:NSPasteboardTypeString]
-                           UTF8String]), "Bold plan");
+                           UTF8String]), "**Bold plan**");
     EXPECT_TRUE([[pasteboard types]
         containsObject:@"com.olebhartvigsen.markdownit.markdown"]);
     EXPECT_TRUE([[pasteboard types] containsObject:NSPasteboardTypeHTML]);

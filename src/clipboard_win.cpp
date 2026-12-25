@@ -107,7 +107,9 @@ bool ClipboardCopy(HWND hwnd, const std::string& utf8) {
 bool ClipboardCopyFormatted(HWND hwnd, const std::string& text,
                             const std::string& markdown,
                             const std::string& html) {
-    const std::string unicodeText = NormalizeToCrlf(text);
+    const std::string publicText =
+        FormattedClipboardPlainText(text, markdown);
+    const std::string unicodeText = NormalizeToCrlf(publicText);
     std::wstring wide = Utf8ToWide(unicodeText);
     if (!unicodeText.empty() && wide.empty()) return false;
 

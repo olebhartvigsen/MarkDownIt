@@ -28,7 +28,7 @@ time. It does not index a repository or show changes since your last review.
 - Imports Word `.docx`, and exports Word and PDF. Block quotes, Mermaid diagrams and formatting inside table cells are not carried into the exports yet, and each export lists what it left out.
 - Draws flowchart, pie, sequence, Gantt and state Mermaid diagrams locally.
 - Highlights fenced code for JSON, C/C++, C#, Java, JavaScript/TypeScript, Python, shell, PowerShell and SQL.
-- Offers explicit Paste as Markdown and Copy with Formatting commands for AI-generated text.
+- Offers explicit Paste as Markdown and Copy with Formatting commands for AI-generated text. Rich targets keep formatting; Markdown targets receive raw Markdown through the plain-text flavor.
 - Works with local files and remote images. Remote image URLs are fetched by the platform image service.
 
 Syntax limitations are reported in the app or in the relevant reference guides.
