@@ -250,23 +250,32 @@ private:
     bool open_ = false;
 };
 
-std::string ReplacePackagePart(const std::string& bytes,
-                               const std::string& path,
-                               const std::string& replacement) {
+std::string AddOrReplacePackagePart(const std::string& bytes,
+                                    const std::string& path,
+                                    const std::string& replacement) {
     Package package(bytes);
     if (!package.open()) return std::string();
     mz_zip_archive archive;
     std::memset(&archive, 0, sizeof(archive));
     if (mz_zip_writer_init_heap(&archive, 0, 0) != MZ_TRUE)
         return std::string();
+    bool wrote = false;
     for (std::size_t index = 0; index < package.count(); ++index) {
         const std::string name = package.name(index);
-        const std::string body = name == path ? replacement : package.read(name);
+        const bool replace = name == path;
+        const std::string body = replace ? replacement : package.read(name);
         if (mz_zip_writer_add_mem(&archive, name.c_str(), body.data(), body.size(),
                                   MZ_DEFAULT_LEVEL) != MZ_TRUE) {
             mz_zip_writer_end(&archive);
             return std::string();
         }
+        wrote = wrote || replace;
+    }
+    if (!wrote &&
+        mz_zip_writer_add_mem(&archive, path.c_str(), replacement.data(),
+                              replacement.size(), MZ_DEFAULT_LEVEL) != MZ_TRUE) {
+        mz_zip_writer_end(&archive);
+        return std::string();
     }
     void* buffer = nullptr;
     std::size_t size = 0;
@@ -278,6 +287,12 @@ std::string ReplacePackagePart(const std::string& bytes,
     mz_free(buffer);
     mz_zip_writer_end(&archive);
     return output;
+}
+
+std::string ReplacePackagePart(const std::string& bytes,
+                               const std::string& path,
+                               const std::string& replacement) {
+    return AddOrReplacePackagePart(bytes, path, replacement);
 }
 
 // ---------------------------------------------------------------------------
@@ -1164,6 +1179,45 @@ TEST(OfficeDocxTemplate, KeepsGeneratedBodyButUsesTemplateTypographyAndLayout) {
                                            templateNumbering);
     ASSERT_TRUE(!templateOut.bytes.empty());
 
+    std::string settings =
+        "<w:settings xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+        "<w:footnotePr><w:footnote w:id=\"-1\"/><w:footnote w:id=\"0\"/></w:footnotePr>"
+        "<w:endnotePr><w:endnote w:id=\"-1\"/><w:endnote w:id=\"0\"/></w:endnotePr>"
+        "</w:settings>";
+    const std::string footnotes =
+        "<w:footnotes xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+        "<w:footnote w:type=\"separator\" w:id=\"-1\"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>"
+        "<w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>"
+        "</w:footnotes>";
+    const std::string endnotes =
+        "<w:endnotes xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+        "<w:endnote w:type=\"separator\" w:id=\"-1\"><w:p><w:r><w:separator/></w:r></w:p></w:endnote>"
+        "<w:endnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:endnote>"
+        "</w:endnotes>";
+    templateOut.bytes = AddOrReplacePackagePart(templateOut.bytes,
+                                                "word/settings.xml", settings);
+    templateOut.bytes = AddOrReplacePackagePart(templateOut.bytes,
+                                                "word/footnotes.xml", footnotes);
+    templateOut.bytes = AddOrReplacePackagePart(templateOut.bytes,
+                                                "word/endnotes.xml", endnotes);
+    Package withNotes(templateOut.bytes);
+    ASSERT_TRUE(withNotes.open());
+    std::string rels = withNotes.read("word/_rels/document.xml.rels");
+    rels.insert(rels.find("</Relationships>"),
+        "<Relationship Id=\"rIdNote1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings\" Target=\"settings.xml\"/>"
+        "<Relationship Id=\"rIdNote2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes\" Target=\"footnotes.xml\"/>"
+        "<Relationship Id=\"rIdNote3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/endnotes\" Target=\"endnotes.xml\"/>");
+    std::string contentTypes = withNotes.read("[Content_Types].xml");
+    contentTypes.insert(contentTypes.find("</Types>"),
+        "<Override PartName=\"/word/settings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml\"/>"
+        "<Override PartName=\"/word/footnotes.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml\"/>"
+        "<Override PartName=\"/word/endnotes.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml\"/>");
+    templateOut.bytes = ReplacePackagePart(templateOut.bytes,
+        "word/_rels/document.xml.rels", rels);
+    templateOut.bytes = ReplacePackagePart(templateOut.bytes,
+        "[Content_Types].xml", contentTypes);
+    ASSERT_TRUE(!templateOut.bytes.empty());
+
     CompatReport report;
     std::string bytes;
     std::string error;
@@ -1173,6 +1227,9 @@ TEST(OfficeDocxTemplate, KeepsGeneratedBodyButUsesTemplateTypographyAndLayout) {
     Package package(bytes);
     ASSERT_TRUE(package.open());
     EXPECT_TRUE(package.has("word/footer1.xml"));
+    EXPECT_TRUE(package.has("word/settings.xml"));
+    EXPECT_TRUE(package.has("word/footnotes.xml"));
+    EXPECT_TRUE(package.has("word/endnotes.xml"));
 
     pugi::xml_document mergedDocument;
     ASSERT_TRUE(package.parses("word/document.xml", mergedDocument));

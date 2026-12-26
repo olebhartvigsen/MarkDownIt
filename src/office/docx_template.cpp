@@ -154,7 +154,8 @@ bool EndsWith(const std::string& value, const std::string& suffix) {
 bool IsStyleDependency(const std::string& type, const std::string& id,
                        const std::set<std::string>& section_ids) {
     if (EndsWith(type, "/settings") || EndsWith(type, "/fontTable") ||
-        EndsWith(type, "/theme") || EndsWith(type, "/webSettings"))
+        EndsWith(type, "/theme") || EndsWith(type, "/webSettings") ||
+        EndsWith(type, "/footnotes") || EndsWith(type, "/endnotes"))
         return true;
     return (EndsWith(type, "/header") || EndsWith(type, "/footer")) &&
            section_ids.find(id) != section_ids.end();
@@ -510,7 +511,8 @@ bool ApplyDocxTemplate(const std::string& generated_bytes,
         const std::string type = relation.attribute("Type").value();
         if (EndsWith(type, "/header") || EndsWith(type, "/footer") ||
             EndsWith(type, "/settings") || EndsWith(type, "/fontTable") ||
-            EndsWith(type, "/theme") || EndsWith(type, "/webSettings"))
+            EndsWith(type, "/theme") || EndsWith(type, "/webSettings") ||
+            EndsWith(type, "/footnotes") || EndsWith(type, "/endnotes"))
             remove_rels.push_back(relation);
     }
     for (const pugi::xml_node relation : remove_rels)

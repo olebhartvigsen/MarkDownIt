@@ -96,6 +96,33 @@ with zipfile.ZipFile(path) as package:
         if not rel_id or rel_id not in document_rel_ids:
             fail("the section refers to missing relationship %r" % rel_id)
 
+    settings = parsed.get("word/settings.xml")
+    if settings is not None:
+        for setting_name, part_name, definition_name in (
+            ("footnote", "word/footnotes.xml", "footnote"),
+            ("endnote", "word/endnotes.xml", "endnote"),
+        ):
+            refs = {
+                node.get("{%s}id" % WORD_MAIN)
+                for node in settings.findall(
+                    ".//{%s}%s" % (WORD_MAIN, setting_name)
+                )
+            }
+            if refs:
+                part = parsed.get(part_name)
+                if part is None:
+                    fail("settings references %s values but %s is missing" %
+                         (setting_name, part_name))
+                definitions = {
+                    node.get("{%s}id" % WORD_MAIN)
+                    for node in part.findall("{%s}%s" %
+                                            (WORD_MAIN, definition_name))
+                }
+                missing = sorted(refs - definitions)
+                if missing:
+                    fail("settings references missing %s ids: %s" %
+                         (setting_name, ", ".join(missing)))
+
     numbering = parsed.get("word/numbering.xml")
     if numbering is not None:
         number_ids = {
