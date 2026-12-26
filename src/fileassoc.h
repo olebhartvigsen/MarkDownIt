@@ -1,17 +1,16 @@
 #pragma once
 
-// File association: register .md, .markdown, .mmd and .svg files so Explorer shows
-// the MarkDownIt document icon and double-click opens the file in MarkDownIt.
-//
+// File association: register supported file kinds so Explorer shows the
+// MarkDownIt document icon and double-click opens the file in MarkDownIt.
 // Registration is per-user (HKCU), no admin rights needed.
-// The settings toggle calls Register/Unregister to change the state.
 
-// Register .md and .markdown file associations for the current user.
+enum class FileAssociationKind { Markdown, Svg, Mermaid, Json, Csv };
+
+// Register one file kind for the current user. Markdown also covers the
+// conventional .markdown spelling; Mermaid covers .mmd and .mermaid.
 // exePath is the full path to MarkDownIt.exe.
-void RegisterMdAssociation(const wchar_t* exePath);
-
-// Remove .md and .markdown file associations for the current user.
-void UnregisterMdAssociation();
+void RegisterFileAssociation(const wchar_t* exePath,
+                             FileAssociationKind kind);
 
 // Check whether .md files are currently registered to MarkDownIt.
 bool IsMdRegistered();

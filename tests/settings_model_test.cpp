@@ -74,18 +74,30 @@ TEST(SettingsModel, WindowMetricsAreNamedOnce) {
 }
 
 TEST(SettingsModel, RowsRespectThePortAndCategory) {
+    AppSettings settings;
     const auto winGeneral = settingsui::Rows(settingsui::Port::Windows,
                                               settingsui::Category::General);
-    ASSERT_TRUE(winGeneral.size() == 2);
-    EXPECT_TRUE(winGeneral[0].id == settingsui::SettingId::FileAssoc);
-    EXPECT_TRUE(winGeneral[1].id == settingsui::SettingId::ClearRecent);
+    ASSERT_TRUE(winGeneral.size() == 6);
+    EXPECT_TRUE(winGeneral[0].id == settingsui::SettingId::DefaultReader);
+    EXPECT_TRUE(winGeneral[1].id == settingsui::SettingId::DefaultSvgReader);
+    EXPECT_TRUE(winGeneral[2].id == settingsui::SettingId::DefaultMermaidReader);
+    EXPECT_TRUE(winGeneral[3].id == settingsui::SettingId::DefaultJsonReader);
+    EXPECT_TRUE(winGeneral[4].id == settingsui::SettingId::DefaultCsvReader);
+    EXPECT_TRUE(winGeneral[5].id == settingsui::SettingId::ClearRecent);
+    for (size_t i = 0; i < 5; ++i) {
+        EXPECT_TRUE(winGeneral[i].kind == settingsui::Kind::Button);
+        EXPECT_TRUE(std::string(winGeneral[i].button) == "Set as Default");
+        EXPECT_TRUE(settingsui::Apply(settings, winGeneral[i].id, 1) ==
+                    settingsui::kFileAssociation);
+    }
 
     const auto macGeneral = settingsui::Rows(settingsui::Port::Mac,
                                              settingsui::Category::General);
-    ASSERT_TRUE(macGeneral.size() == 2);
-    EXPECT_TRUE(macGeneral[0].id == settingsui::SettingId::DefaultReader);
-    EXPECT_TRUE(macGeneral[0].kind == settingsui::Kind::Button);
-    EXPECT_TRUE(macGeneral[1].id == settingsui::SettingId::ClearRecent);
+    ASSERT_TRUE(macGeneral.size() == winGeneral.size());
+    for (size_t i = 0; i < macGeneral.size(); ++i) {
+        EXPECT_TRUE(macGeneral[i].id == winGeneral[i].id);
+        EXPECT_TRUE(macGeneral[i].kind == winGeneral[i].kind);
+    }
 
     const auto winAppearance = settingsui::Rows(
         settingsui::Port::Windows, settingsui::Category::Appearance);

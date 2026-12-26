@@ -574,7 +574,7 @@ bool AppWindow::Init(HINSTANCE hInst, int nCmdShow, const std::wstring& cmdLine)
         if (settings_.fileAssoc) {
             wchar_t exePath[MAX_PATH] = {};
             GetModuleFileNameW(hInst, exePath, MAX_PATH);
-            RegisterMdAssociation(exePath);
+            RegisterFileAssociation(exePath, FileAssociationKind::Markdown);
         }
         // Apply content width setting to the renderer.
         renderer_.SetContentWidthMode(settings_.contentWidthMode);
@@ -7324,8 +7324,31 @@ void AppWindow::Perform(unsigned effects, settingsui::SettingId id) {
     if (effects & settingsui::kZoom) {
         ApplyZoom(renderer_.kDefaultZoom, CenterYDip(rt_), CenterXDip(rt_));
     }
-    if (effects & settingsui::kFileAssoc) {
-        if (hwnd_content_) PostMessage(hwnd_content_, WM_USER + 2, 0, 0);
+    if (effects & settingsui::kFileAssociation) {
+        FileAssociationKind kind = FileAssociationKind::Markdown;
+        switch (id) {
+        case settingsui::SettingId::DefaultReader:
+            settings_.fileAssoc = true;
+            SaveSettings(settings_);
+            break;
+        case settingsui::SettingId::DefaultSvgReader:
+            kind = FileAssociationKind::Svg;
+            break;
+        case settingsui::SettingId::DefaultMermaidReader:
+            kind = FileAssociationKind::Mermaid;
+            break;
+        case settingsui::SettingId::DefaultJsonReader:
+            kind = FileAssociationKind::Json;
+            break;
+        case settingsui::SettingId::DefaultCsvReader:
+            kind = FileAssociationKind::Csv;
+            break;
+        default:
+            return;
+        }
+        wchar_t exePath[MAX_PATH] = {};
+        GetModuleFileNameW(hinst_, exePath, MAX_PATH);
+        RegisterFileAssociation(exePath, kind);
     }
     if (effects & settingsui::kClearRecent) {
         settings_.recentFiles.clear();
@@ -7665,18 +7688,6 @@ LRESULT AppWindow::ContentWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             RedrawWindow(hwnd_content_, nullptr, nullptr,
                 RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
             diag::Trace("WM_USER+1 repaint done");
-            return 0;
-        }
-        case WM_USER + 2: {  // Deferred .md association toggle
-            if (settings_.fileAssoc) {
-                wchar_t exePath[MAX_PATH] = {};
-                GetModuleFileNameW(hinst_, exePath, MAX_PATH);
-                RegisterMdAssociation(exePath);
-            } else {
-                UnregisterMdAssociation();
-            }
-            SaveSettings(settings_);
-            // Invalidations run after the ribbon popup has closed.
             return 0;
         }
         case WM_USER + 3: {  // Open after the Ribbon closes.

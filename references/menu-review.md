@@ -158,7 +158,7 @@ the source view; see L4 and "Owner decisions, 30 November 2026".
 |---|---|---|---|---|---|
 | About / About MarkDownIt | About | File menu (last group) | MarkDownIt menu > About MarkDownIt | always | same command, platform-standard label; kept |
 | Settings… | Settings | File menu > Settings… | MarkDownIt menu > Settings… | always | same command, platform-standard placement |
-| Default Markdown reader | setting | Settings > General | Settings > General | always | settings-only; no File or application-menu command |
+| Default Markdown, SVG, Mermaid, JSON and CSV applications | settings | Settings > General | Settings > General | always | five independent settings buttons; no File or application-menu command |
 | Services | none (AppKit) | none | MarkDownIt menu > Services | always | mac-only, justified: AppKit's own |
 | Hide MarkDownIt | none (AppKit) | none | MarkDownIt menu > Hide | always | mac-only, justified: AppKit's own |
 | Hide Others | none (AppKit) | none | MarkDownIt menu > Hide Others | always | mac-only, justified: AppKit's own |

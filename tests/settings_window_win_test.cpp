@@ -35,6 +35,44 @@ TEST(SettingsWindowWin, EveryModelRowHasANativeControl) {
             EXPECT_TRUE(SettingsWindowWin::ControlForSetting(dialog, row.id) !=
                         nullptr);
         }
+        RECT client = {};
+        GetClientRect(dialog, &client);
+        for (const settingsui::Row& row : rows) {
+            HWND control = SettingsWindowWin::ControlForSetting(dialog, row.id);
+            ASSERT_TRUE(control != nullptr);
+            RECT rect = {};
+            GetWindowRect(control, &rect);
+            MapWindowPoints(nullptr, dialog,
+                            reinterpret_cast<POINT*>(&rect), 2);
+            EXPECT_TRUE(rect.top >= client.top);
+            EXPECT_TRUE(rect.bottom <= client.bottom);
+        }
+    }
+    DestroyWindow(dialog);
+}
+
+TEST(SettingsWindowWin, DefaultFileButtonsPerformTheirOwnAction) {
+    FakeSettingsHost host;
+    HWND dialog = SettingsWindowWin::CreateForTesting(nullptr, &host);
+    ASSERT_TRUE(dialog != nullptr);
+    SettingsWindowWin::SelectCategoryForTesting(
+        dialog, settingsui::Category::General);
+
+    const settingsui::SettingId settings[] = {
+        settingsui::SettingId::DefaultReader,
+        settingsui::SettingId::DefaultSvgReader,
+        settingsui::SettingId::DefaultMermaidReader,
+        settingsui::SettingId::DefaultJsonReader,
+        settingsui::SettingId::DefaultCsvReader,
+    };
+    for (settingsui::SettingId setting : settings) {
+        HWND control = SettingsWindowWin::ControlForSetting(dialog, setting);
+        ASSERT_TRUE(control != nullptr);
+        SendMessageW(dialog, WM_COMMAND,
+                     MAKEWPARAM(GetDlgCtrlID(control), BN_CLICKED),
+                     reinterpret_cast<LPARAM>(control));
+        EXPECT_TRUE(host.effects == settingsui::kFileAssociation);
+        EXPECT_TRUE(host.lastSetting == setting);
     }
     DestroyWindow(dialog);
 }

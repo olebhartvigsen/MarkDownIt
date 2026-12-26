@@ -10,8 +10,11 @@ namespace settingsui {
 enum class Port { Windows, Mac };
 enum class Category { General, Appearance, Documents, Privacy, About };
 enum class SettingId {
-    FileAssoc,
     DefaultReader,
+    DefaultSvgReader,
+    DefaultMermaidReader,
+    DefaultJsonReader,
+    DefaultCsvReader,
     ClearRecent,
     Theme,
     ContentWidth,
@@ -45,8 +48,7 @@ enum Effect : unsigned {
     kOutline = 8,
     kLineNumbers = 16,
     kZoom = 32,
-    kFileAssoc = 64,
-    kDefaultReader = 128,
+    kFileAssociation = 128,
     kClearRecent = 256,
     kOpenUrl = 512,
 };

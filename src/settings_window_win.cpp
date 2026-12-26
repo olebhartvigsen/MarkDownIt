@@ -87,7 +87,7 @@ std::vector<BYTE> BuildTemplate(bool visible) {
     PushWord(buffer, 0);
     PushWord(buffer, 0);
     PushWord(buffer, 480);
-    PushWord(buffer, 270);
+    PushWord(buffer, 320);
     PushWord(buffer, 0);
     PushWord(buffer, 0);
     PushString(buffer, L"Settings");

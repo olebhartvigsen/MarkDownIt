@@ -161,10 +161,11 @@ thought.
 | Command table row | `src/commands.h` | ribbon entry (`ribbon.xml`, `ribbon.cpp`), mac menu item (`menu_mac.mm`, `main_mac.mm`) |
 | Clipboard write, browser open | `json::ShouldWarnBeforeJsonEditorCopy` | `ClipboardCopy`/`ShellExecuteW` (Windows), `platform::Clipboard`/`platform::OpenExternalUrl` (macOS) |
 
-No file-type association is added for `.json` (the same choice already
-made for `.csv`): too many other applications own that extension system
-wide. The file opens through File > Open, a command line argument, or
-drag and drop.
+The Settings > General page can make MarkDownIt the default application for
+`.json` independently of `.csv` and the other supported file kinds. The action
+only changes the system association after the user presses the button; JSON and
+CSV files are still opened through File > Open, command-line arguments, or drag
+and drop when the user does not choose that option.
 
 ## Collapsing a node
 

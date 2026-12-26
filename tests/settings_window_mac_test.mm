@@ -55,6 +55,28 @@ TEST(SettingsWindowMac, EveryModelRowHasANativeControl) {
     }
 }
 
+TEST(SettingsWindowMac, DefaultFileButtonsPerformTheirOwnAction) {
+    FakeSettingsHost host;
+    MacSettingsWindow* window =
+        [[MacSettingsWindow alloc] initWithHost:&host];
+    [window selectCategoryForTesting:settingsui::Category::General];
+
+    const settingsui::SettingId settings[] = {
+        settingsui::SettingId::DefaultReader,
+        settingsui::SettingId::DefaultSvgReader,
+        settingsui::SettingId::DefaultMermaidReader,
+        settingsui::SettingId::DefaultJsonReader,
+        settingsui::SettingId::DefaultCsvReader,
+    };
+    for (settingsui::SettingId setting : settings) {
+        NSControl* control = [window controlForSetting:setting];
+        ASSERT_TRUE(control != nil);
+        [control sendAction:[control action] to:[control target]];
+        EXPECT_TRUE(host.effects == settingsui::kFileAssociation);
+        EXPECT_TRUE(host.lastSetting == setting);
+    }
+}
+
 TEST(SettingsWindowMac, AnalyticsSwitchWritesTheSharedSetting) {
     FakeSettingsHost host;
     host.settings.analyticsEnabled = true;

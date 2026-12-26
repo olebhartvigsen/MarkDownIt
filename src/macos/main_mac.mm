@@ -4243,31 +4243,57 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     [settingsWindow_ showSettings];
 }
 
-- (void)OnSetAsDefaultReader {
+- (void)OnSetAsDefaultFileApplicationForSetting:(settingsui::SettingId)setting {
+    NSString* type = nil;
+    NSString* files = nil;
+    switch (setting) {
+    case settingsui::SettingId::DefaultReader:
+        type = @"net.daringfireball.markdown";
+        files = @"Markdown";
+        break;
+    case settingsui::SettingId::DefaultSvgReader:
+        type = @"public.svg-image";
+        files = @"SVG";
+        break;
+    case settingsui::SettingId::DefaultMermaidReader:
+        type = @"dk.olehartvigsen.mermaid-document";
+        files = @"Mermaid";
+        break;
+    case settingsui::SettingId::DefaultJsonReader:
+        type = @"public.json";
+        files = @"JSON";
+        break;
+    case settingsui::SettingId::DefaultCsvReader:
+        type = @"public.comma-separated-values-text";
+        files = @"CSV";
+        break;
+    default:
+        return;
+    }
+
     // The bundle identifier of the running app is what the system
     // registers as the reader.
     NSString* bundleId = [[NSBundle mainBundle] bundleIdentifier];
     if (bundleId.length == 0) {
         [self reportError:
             @"The app has no bundle identifier, so it cannot become the "
-            @"reader."];
+            @"default application."];
         return;
     }
 
-    // The markdown files are plain text, so that is the type to ask
-    // the system about.
-    NSString* type = @"public.plain-text";
+    // Ask Launch Services for the one file kind selected in Settings.
     const OSStatus status = LSSetDefaultRoleHandlerForContentType(
         (__bridge CFStringRef)type, kLSRolesAll,
         (__bridge CFStringRef)bundleId);
     if (status != noErr) {
-        [self reportError:
-            @"The system did not make MarkDownIt the reader of the "
-            @"markdown files."];
+        [self reportError:[NSString
+            stringWithFormat:@"The system did not make MarkDownIt the "
+                              @"default application for %@ files.", files]];
         return;
     }
-    [self reportMessage:@"MarkDownIt is now the reader of the markdown "
-                        @"files."];
+    [self reportMessage:[NSString
+        stringWithFormat:@"MarkDownIt is now the default application for "
+                          @"%@ files.", files]];
 }
 
 - (void)OnToggleWrap {
@@ -4317,7 +4343,9 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     if (effects & settingsui::kZoom) {
         [self setZoom:settings_.settings().zoomFactor quietly:YES];
     }
-    if (effects & settingsui::kDefaultReader) [self OnSetAsDefaultReader];
+    if (effects & settingsui::kFileAssociation) {
+        [self OnSetAsDefaultFileApplicationForSetting:setting];
+    }
     if (effects & settingsui::kClearRecent) {
         settings_.ClearRecentFiles();
         settings_.Save();

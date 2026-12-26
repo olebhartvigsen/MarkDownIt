@@ -170,8 +170,9 @@ came down to:
   uses the shared formatting module, so the two builds do the same
   thing.
 - **Drag and drop** opens the file that is dropped on the window.
-- **The file association** has a command that asks the system to make
-  MarkDownIt the reader of the markdown files.
+- **The file association** has settings actions that independently ask the
+  system to make MarkDownIt the default application for Markdown, SVG,
+  Mermaid, JSON, and CSV files.
 - **Printing** is not a gap. The Windows build has no print command
   either, so there is nothing to copy.
 

@@ -57,6 +57,12 @@
             <uap:Logo>assets\DocLogo44.png</uap:Logo>
             <uap:SupportedFileTypes>
               <uap:FileType>.md</uap:FileType>
+              <uap:FileType>.markdown</uap:FileType>
+              <uap:FileType>.mmd</uap:FileType>
+              <uap:FileType>.mermaid</uap:FileType>
+              <uap:FileType>.svg</uap:FileType>
+              <uap:FileType>.json</uap:FileType>
+              <uap:FileType>.csv</uap:FileType>
             </uap:SupportedFileTypes>
           </uap3:FileTypeAssociation>
         </uap3:Extension>

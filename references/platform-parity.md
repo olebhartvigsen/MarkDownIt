@@ -301,7 +301,7 @@ side.
 
 | Difference | Windows | macOS | Reason |
 |---|---|---|---|
-| Application menu | About and Settings sit in the File menu | About and Settings sit in the MarkDownIt menu, followed by the standard Services, Hide and Quit items | The mac application menu is the platform's own. Default-reader setup lives in Settings > General on both ports, not in either menu. |
+| Application menu | About and Settings sit in the File menu | About and Settings sit in the MarkDownIt menu, followed by the standard Services, Hide and Quit items | The mac application menu is the platform's own. Default-application setup for Markdown, SVG, Mermaid, JSON and CSV lives in Settings > General on both ports, not in either menu. |
 | Shortcut modifier | Control | Command | The platform's own modifier, with the same letters, on every command that has a key on both sides. |
 | Code | Ctrl+backtick | no key | Cmd+backtick is AppKit's window cycling, and taking it would break a system shortcut. The command is in the Format menu on both ports. |
 | Zoom keys | Ctrl and plus, Ctrl and minus, Ctrl+0 for Actual Size, plus the keypad twins | Cmd and plus (also Cmd and equals), Cmd and minus, Cmd+0 | The same three commands under the platform modifier, each key a row of the command table (`src/commands.h`) and an alias for its keypad twin. No shell spells a zoom key out. |

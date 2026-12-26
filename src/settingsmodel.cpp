@@ -8,10 +8,18 @@ namespace settingsui {
 namespace {
 
 constexpr Row kRows[] = {
-    {SettingId::FileAssoc, Category::General, Kind::Switch,
-     "Open .md files with MarkDownIt", "", ""},
     {SettingId::DefaultReader, Category::General, Kind::Button,
-     "Default Markdown reader", "", "Set as Default"},
+     "Markdown files", "Open .md and .markdown files with MarkDownIt.",
+     "Set as Default"},
+    {SettingId::DefaultSvgReader, Category::General, Kind::Button,
+     "SVG files", "Open .svg files with MarkDownIt.", "Set as Default"},
+    {SettingId::DefaultMermaidReader, Category::General, Kind::Button,
+     "Mermaid files", "Open .mmd and .mermaid files with MarkDownIt.",
+     "Set as Default"},
+    {SettingId::DefaultJsonReader, Category::General, Kind::Button,
+     "JSON files", "Open .json files with MarkDownIt.", "Set as Default"},
+    {SettingId::DefaultCsvReader, Category::General, Kind::Button,
+     "CSV files", "Open .csv files with MarkDownIt.", "Set as Default"},
     {SettingId::ClearRecent, Category::General, Kind::Button,
      "Recent files", "Clears the list on the start page.", "Clear"},
     {SettingId::Theme, Category::Appearance, Kind::Choice,
@@ -45,10 +53,7 @@ constexpr Row kRows[] = {
 };
 
 bool VisibleOn(Port port, SettingId id) {
-    if (id == SettingId::FileAssoc || id == SettingId::ContentWidth) {
-        return port == Port::Windows;
-    }
-    if (id == SettingId::DefaultReader) return port == Port::Mac;
+    if (id == SettingId::ContentWidth) return port == Port::Windows;
     return true;
 }
 
@@ -111,8 +116,6 @@ const char* Url(SettingId id) {
 
 int Value(const AppSettings& settings, SettingId id) {
     switch (id) {
-    case SettingId::FileAssoc:
-        return settings.fileAssoc ? 1 : 0;
     case SettingId::Theme:
         return settings.themeMode;
     case SettingId::ContentWidth:
@@ -132,9 +135,6 @@ int Value(const AppSettings& settings, SettingId id) {
 
 unsigned Apply(AppSettings& settings, SettingId id, int value) {
     switch (id) {
-    case SettingId::FileAssoc:
-        settings.fileAssoc = value != 0;
-        return kSave | kFileAssoc;
     case SettingId::Theme:
         settings.themeMode = std::clamp(value, 0, 2);
         return kSave | kTheme;
@@ -154,7 +154,11 @@ unsigned Apply(AppSettings& settings, SettingId id, int value) {
         settings.analyticsEnabled = value != 0;
         return kSave;
     case SettingId::DefaultReader:
-        return kDefaultReader;
+    case SettingId::DefaultSvgReader:
+    case SettingId::DefaultMermaidReader:
+    case SettingId::DefaultJsonReader:
+    case SettingId::DefaultCsvReader:
+        return kFileAssociation;
     case SettingId::ClearRecent:
         return kClearRecent;
     case SettingId::PrivacyPolicy:
