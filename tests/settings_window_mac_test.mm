@@ -49,6 +49,9 @@ TEST(SettingsWindowMac, EveryModelRowHasANativeControl) {
         }
         EXPECT_TRUE([window controlsAreRightAlignedForTesting]);
         EXPECT_TRUE([window categoryTitleIsLeftAlignedForTesting]);
+        if (category != settingsui::Category::About) {
+            EXPECT_TRUE([window contentStartsAtTopForTesting]);
+        }
     }
 }
 

@@ -210,7 +210,6 @@ bool OpenExternalUrl(const std::string& url) {
 - (void)openDocument:(id)sender;
 - (void)reloadDocument:(id)sender;
 - (void)openSettings:(id)sender;
-- (void)setAsDefaultReader:(id)sender;
 - (void)findDocument:(id)sender;
 - (void)replaceInDocument:(id)sender;
 - (void)saveDocument:(id)sender;
@@ -2974,10 +2973,6 @@ static std::string OcrPdfPage(void* data, const std::string& path,
     // The project page carries the readme and the guides.
     [[NSWorkspace sharedWorkspace]
         openURL:[NSURL URLWithString:@"https://github.com/olebhartvigsen/MarkDownIt"]];
-}
-- (void)setAsDefaultReader:(id)sender {
-    (void)sender;
-    [self OnSetAsDefaultReader];
 }
 - (void)saveDocument:(id)sender { (void)sender; [self OnSave]; }
 - (void)saveDocumentAs:(id)sender { (void)sender; [self OnSaveAs]; }

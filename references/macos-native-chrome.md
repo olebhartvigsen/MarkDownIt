@@ -165,6 +165,8 @@ at once and writes through the same host path as the menu commands.
 
 The content width remains a Windows choice. On macOS the document pane keeps
 following the window, so the shared model omits that row for the Mac port.
+The default-reader action also belongs to Settings > General. It is not a
+separate application-menu command.
 
 ## The zoom level names itself while it changes
 

@@ -62,7 +62,7 @@ enum class CommandId : uint8_t {
     // Office.
     ImportWord, ImportPdf, ExportWord, ExportPdf,
     // App menu.
-    About, AssocMd, Settings, Help,
+    About, Settings, Help,
     // JSON viewer hand-off.
     OpenInJsonEditor,
 };
@@ -331,8 +331,6 @@ inline constexpr CommandSpec kCommands[] = {
     // App menu.
     {CommandId::About, "About", "cmdAbout", 10102, "orderFrontStandardAboutPanel:",
      false, NoWin, NoMac},
-    {CommandId::AssocMd, "Set as Default Reader", nullptr, 0,
-     "setAsDefaultReader:", false, NoWin, NoMac},
     {CommandId::Settings, "Settings", "cmdSettings", 10610, "openSettings:", false,
      Ctrl(0xBC /* VK_OEM_COMMA */), Key(",")},
     {CommandId::Help, "Help", nullptr, 0, "showHelp:", false, NoWin, NoMac},

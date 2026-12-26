@@ -84,6 +84,7 @@ TEST(SettingsModel, RowsRespectThePortAndCategory) {
                                              settingsui::Category::General);
     ASSERT_TRUE(macGeneral.size() == 2);
     EXPECT_TRUE(macGeneral[0].id == settingsui::SettingId::DefaultReader);
+    EXPECT_TRUE(macGeneral[0].kind == settingsui::Kind::Button);
     EXPECT_TRUE(macGeneral[1].id == settingsui::SettingId::ClearRecent);
 
     const auto winAppearance = settingsui::Rows(

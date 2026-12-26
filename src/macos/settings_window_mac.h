@@ -20,5 +20,6 @@
 - (NSUInteger)visibleSidebarRowCountForTesting;
 - (BOOL)controlsAreRightAlignedForTesting;
 - (BOOL)categoryTitleIsLeftAlignedForTesting;
+- (BOOL)contentStartsAtTopForTesting;
 
 @end

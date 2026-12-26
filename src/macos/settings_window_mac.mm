@@ -24,6 +24,13 @@ NSString* CategorySymbol(settingsui::Category category) {
 
 }  // namespace
 
+@interface MdSettingsPageStackView : NSStackView
+@end
+
+@implementation MdSettingsPageStackView
+- (BOOL)isFlipped { return YES; }
+@end
+
 @implementation MacSettingsWindow {
     settingsui::SettingsHost* host_;
     NSSplitView* splitView_;
@@ -260,6 +267,15 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
     return std::abs(NSMinX(title) - NSMinX(card)) <= 1.0;
 }
 
+- (BOOL)contentStartsAtTopForTesting {
+    NSView* page = [contentScroll_ documentView];
+    if (!page || ![page isFlipped] || !categoryHeader_) return NO;
+    [page layoutSubtreeIfNeeded];
+    const NSRect header = [categoryHeader_ convertRect:[categoryHeader_ bounds]
+                                                toView:page];
+    return NSMinY(header) <= kSettingsMetrics.padding + 1.0;
+}
+
 - (void)rebuildContent {
     if (!host_) return;
     [controls_ removeAllObjects];
@@ -269,7 +285,7 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
         NSWidth([[contentScroll_ contentView] bounds]));
     const CGFloat availableHeight = std::max<CGFloat>(
         1.0, NSHeight([[contentScroll_ contentView] bounds]));
-    NSStackView* page = [[NSStackView alloc] initWithFrame:
+    NSStackView* page = [[MdSettingsPageStackView alloc] initWithFrame:
         NSMakeRect(0.0, 0.0, availableWidth, availableHeight)];
     [page setOrientation:NSUserInterfaceLayoutOrientationVertical];
     [page setAlignment:NSLayoutAttributeCenterX];

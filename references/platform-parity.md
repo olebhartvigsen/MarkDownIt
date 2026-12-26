@@ -276,7 +276,6 @@ listed here with its reason, so the set stays deliberate.
 
 | mac selector | Reason |
 |---|---|
-| setAsDefaultReader | macOS uses Launch Services from the Settings > General action and the application menu item; Windows uses its settings switch. |
 | closeDocument | The Windows frame closes through the title bar; the mac menu needs the item per the platform menu convention. |
 | copy | Keyboard and context menu carry it on Windows; the mac menu convention lists it. |
 | cut | Same as copy. |
@@ -302,7 +301,7 @@ side.
 
 | Difference | Windows | macOS | Reason |
 |---|---|---|---|
-| Application menu | About and Set as Default Reader sit in the File menu | About, Settings, Set as Default Reader, Services, Hide, Hide Others, Show All and Quit sit in the MarkDownIt menu | The mac application menu is the platform's own, and its items stay in their standard places. |
+| Application menu | About and Settings sit in the File menu | About and Settings sit in the MarkDownIt menu, followed by the standard Services, Hide and Quit items | The mac application menu is the platform's own. Default-reader setup lives in Settings > General on both ports, not in either menu. |
 | Shortcut modifier | Control | Command | The platform's own modifier, with the same letters, on every command that has a key on both sides. |
 | Code | Ctrl+backtick | no key | Cmd+backtick is AppKit's window cycling, and taking it would break a system shortcut. The command is in the Format menu on both ports. |
 | Zoom keys | Ctrl and plus, Ctrl and minus, Ctrl+0 for Actual Size, plus the keypad twins | Cmd and plus (also Cmd and equals), Cmd and minus, Cmd+0 | The same three commands under the platform modifier, each key a row of the command table (`src/commands.h`) and an alias for its keypad twin. No shell spells a zoom key out. |

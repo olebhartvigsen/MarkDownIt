@@ -157,8 +157,8 @@ the source view; see L4 and "Owner decisions, 30 November 2026".
 | Item as seen | Command id | Windows location | mac location | Enablement | Verdict |
 |---|---|---|---|---|---|
 | About / About MarkDownIt | About | File menu (last group) | MarkDownIt menu > About MarkDownIt | always | same command, platform-standard label; kept |
-| Settings… | Settings | none; the ribbon toggles carry the two stored preferences | MarkDownIt menu > Settings… | always | mac-only, justified (ledger: openSettings) |
-| Associate .md files / Set as Default Reader… | AssocMd | File menu (last group) | MarkDownIt menu > Set as Default Reader… | always | same command, different wording; kept, see kept wordings |
+| Settings… | Settings | File menu > Settings… | MarkDownIt menu > Settings… | always | same command, platform-standard placement |
+| Default Markdown reader | setting | Settings > General | Settings > General | always | settings-only; no File or application-menu command |
 | Services | none (AppKit) | none | MarkDownIt menu > Services | always | mac-only, justified: AppKit's own |
 | Hide MarkDownIt | none (AppKit) | none | MarkDownIt menu > Hide | always | mac-only, justified: AppKit's own |
 | Hide Others | none (AppKit) | none | MarkDownIt menu > Hide Others | always | mac-only, justified: AppKit's own |
@@ -258,11 +258,6 @@ These are not counted as inconsistencies. Each is one command with a
 caption that follows its own surface, and each is recorded in
 `references/platform-parity.md` so a later reader does not "fix" it:
 
-- Associate .md files against Set as Default Reader. The Windows label
-  names the registry act and swaps to Unassociate .md files while the
-  app owns the extensions (`src/ribbon.cpp`), so the word carries the
-  state as well as the action. The mac label names the same act in mac
-  words.
 - Table (ribbon) against Insert Table… (mac). Word's own ribbon labels
   the table button Table; the mac menu needs the verb.
 - H1, H2 and H3 against Heading 1 to 3. The ribbon group is labeled
@@ -378,7 +373,7 @@ nothing. The evidence, surface by surface:
   controller. `canRunAction` answers YES for a selector with no command
   row, which is exactly the AppKit set.
 - No command is permanently disabled. `RequirementsOf` has a row for
-  all 79 ids, and every row is satisfied by some state the app reaches:
+  every command id, and every row is satisfied by some state the app reaches:
   the two imports and the app commands on the welcome screen, the edit
   commands in edit mode, the table commands with the caret in a table,
   and the CSV commands in a CSV document.
@@ -433,7 +428,6 @@ control carried a visible state at all.
 | Show Tab Bar | mac View menu | title swaps Show/Hide, no checkmark | the title names the next state | This is the AppKit convention for a window switch, and the item is not a checkmark, so it stays a title. Kept. |
 | Enter Full Screen | mac View menu | title swaps Enter/Exit | the title names the next state | AppKit's own convention. Kept. |
 | Edit Mode (toolbar) | mac toolbar | title swaps Edit/Done | the title says what the press does | The mac way to show a mode in the toolbar. Kept, and it now syncs through the same path. |
-| Set as Default Reader | Windows File menu | label swaps Associate/Unassociate | the label says which way the press goes | The two-state label is the menu idiom in a ribbon menu, which has no checkmark control (`ribbon-menu-guidelines` section 11). Kept. |
 | Reading Width | Windows File menu | checkmark prefix on the active entry | the width in force | A label pass in `src/ribbon.cpp`, unchanged. |
 | Table column filter | drawn in the CSV header | funnel in the link colour while the column filters | on while the column is filtered | Verified: the shared table layout paints it from the `csvfilter::State` that applies the filter, so the mark cannot disagree. No change. |
 | JSON disclosure mark | drawn in the JSON tree gutter | triangle open or folded | the row's fold state | Verified: the shared tree layout paints it from `node.jsonCollapsed`, the same set the click writes. No change. |

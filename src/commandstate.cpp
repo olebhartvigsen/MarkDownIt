@@ -373,7 +373,6 @@ const Requirements& RequirementsOf(CommandId id) {
 
     // App menu: always, they are about the app and not the document.
     case CommandId::About:
-    case CommandId::AssocMd:
     case CommandId::Settings:
     case CommandId::Help:
         return kAlways;

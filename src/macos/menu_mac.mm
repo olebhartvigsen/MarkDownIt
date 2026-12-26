@@ -130,17 +130,15 @@ NSMenu* BuildMainMenu() {
     NSMenu* mainMenu = [[NSMenu alloc] init];
 
     // The application menu, the one that carries the name of the app.
-    // About, Settings and the reader default are commands with table
-    // rows; the hide and quit items are AppKit's own and keep their
-    // literal keys.
+    // About and Settings are commands with table rows. Preferences such
+    // as the default reader live in Settings. The hide and quit items are
+    // AppKit's own and keep their literal keys.
     {
         NSMenu* appMenu = [[NSMenu alloc] init];
         CommandItem(appMenu, "About MarkDownIt",
                     @selector(orderFrontStandardAboutPanel:));
         [appMenu addItem:[NSMenuItem separatorItem]];
         CommandItem(appMenu, "Settings\u2026", @selector(openSettings:));
-        CommandItem(appMenu, "Set as Default Reader\u2026",
-                    @selector(setAsDefaultReader:));
         [appMenu addItem:[NSMenuItem separatorItem]];
         // The Services menu is the system's own: the app menu holds
         // the item, and the system fills the submenu.
