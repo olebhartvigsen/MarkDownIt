@@ -61,6 +61,9 @@ Systemet skal kunne:
 - Tilbyde eksport til ældre `.doc`, hvis dette understøttes, med tydelig advarsel om eventuelle kompatibilitetstab.
 - Validere den eksporterede fil, så den kan åbnes i nyere versioner af Microsoft Word uden fejl.
 - Advare brugeren, hvis elementer ændres, fjernes eller erstattes under eksporten.
+- Tilbyde valgfrit eksport med en Word-fil (`.docx` eller `.dotx`) som skabelon.
+  Skabelonens stilarter, dokumentopsætning, sidehoved og sidefod anvendes.
+  Skabelonens brødtekst kopieres ikke til det eksporterede dokument.
 
 ## Generelle krav
 

@@ -921,6 +921,8 @@ jobs:
         run: python tools/office-oracle/check_ai_handoff.py office-output/ai_handoff.docx office-output/ai_handoff.pdf
       - name: Validate the exported .docx against the golden content model
         run: python tools/office-oracle/check_docx.py office-output/reference_from_model.docx
+      - name: Validate a .docx export that uses a Word template
+        run: python tools/office-oracle/check_docx_template.py office-output/templated_handoff.docx
       - name: Validate the exported .pdf against the golden pages
         run: python tools/office-oracle/check_pdf.py office-output/reference_from_model.pdf
       - name: Validate the protected PDF unlocks with its password

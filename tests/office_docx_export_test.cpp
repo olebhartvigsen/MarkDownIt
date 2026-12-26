@@ -17,6 +17,7 @@
 #include "pugixml.hpp"
 
 #include "office/docx_export.h"
+#include "office/docx_template.h"
 #include "office/office_model.h"
 #include "office_reference_model.h"
 
@@ -248,6 +249,36 @@ private:
     mz_zip_archive zip_;
     bool open_ = false;
 };
+
+std::string ReplacePackagePart(const std::string& bytes,
+                               const std::string& path,
+                               const std::string& replacement) {
+    Package package(bytes);
+    if (!package.open()) return std::string();
+    mz_zip_archive archive;
+    std::memset(&archive, 0, sizeof(archive));
+    if (mz_zip_writer_init_heap(&archive, 0, 0) != MZ_TRUE)
+        return std::string();
+    for (std::size_t index = 0; index < package.count(); ++index) {
+        const std::string name = package.name(index);
+        const std::string body = name == path ? replacement : package.read(name);
+        if (mz_zip_writer_add_mem(&archive, name.c_str(), body.data(), body.size(),
+                                  MZ_DEFAULT_LEVEL) != MZ_TRUE) {
+            mz_zip_writer_end(&archive);
+            return std::string();
+        }
+    }
+    void* buffer = nullptr;
+    std::size_t size = 0;
+    if (mz_zip_writer_finalize_heap_archive(&archive, &buffer, &size) != MZ_TRUE) {
+        mz_zip_writer_end(&archive);
+        return std::string();
+    }
+    const std::string output(static_cast<const char*>(buffer), size);
+    mz_free(buffer);
+    mz_zip_writer_end(&archive);
+    return output;
+}
 
 // ---------------------------------------------------------------------------
 // Small XML helpers
@@ -1086,4 +1117,73 @@ TEST(OfficeDocxExport, LargeModelExportsWithoutBlowup) {
             EXPECT_TRUE(ids[left] != ids[right]);
         }
     }
+}
+
+TEST(OfficeDocxTemplate, KeepsGeneratedBodyButUsesTemplateTypographyAndLayout) {
+    DocModel body = reference::DocxModel();
+    body.title = "Generated title";
+    body.blocks.front().runs.front().text = "Generated body";
+    body.page.footer_page_numbers = false;
+    Export generated = ExportModel(body);
+    ASSERT_TRUE(generated.ok);
+
+    DocModel templateModel = reference::DocxModel();
+    templateModel.title = "Template title";
+    templateModel.blocks.front().runs.front().text = "Template body must not be copied";
+    templateModel.page.width_pt = 612.0;
+    templateModel.page.height_pt = 792.0;
+    templateModel.page.margin_pt = 72.0;
+    templateModel.page.landscape = true;
+    templateModel.page.footer_page_numbers = true;
+    Export templateOut = ExportModel(templateModel);
+    ASSERT_TRUE(templateOut.ok);
+    Package originalTemplate(templateOut.bytes);
+    ASSERT_TRUE(originalTemplate.open());
+    std::string templateStyles = originalTemplate.read("word/styles.xml");
+    ASSERT_TRUE(templateStyles.find("Calibri") != std::string::npos);
+    const std::size_t calibri = templateStyles.find("Calibri");
+    templateStyles.replace(calibri, std::strlen("Calibri"), "Aptos");
+    templateOut.bytes = ReplacePackagePart(templateOut.bytes, "word/styles.xml",
+                                           templateStyles);
+    ASSERT_TRUE(!templateOut.bytes.empty());
+
+    CompatReport report;
+    std::string bytes;
+    std::string error;
+    EXPECT_TRUE(ApplyDocxTemplate(generated.bytes, templateOut.bytes,
+                                  bytes, report, error));
+    EXPECT_TRUE(error.empty());
+    Package package(bytes);
+    ASSERT_TRUE(package.open());
+    EXPECT_TRUE(package.has("word/footer1.xml"));
+
+    pugi::xml_document mergedDocument;
+    ASSERT_TRUE(package.parses("word/document.xml", mergedDocument));
+    pugi::xml_document mergedStyles;
+    ASSERT_TRUE(package.parses("word/styles.xml", mergedStyles));
+    pugi::xml_document mergedRels;
+    ASSERT_TRUE(package.parses("word/_rels/document.xml.rels", mergedRels));
+    EXPECT_TRUE(package.read("word/styles.xml").find("Aptos") !=
+                std::string::npos);
+    const std::string documentXml = package.read("word/document.xml");
+    EXPECT_TRUE(documentXml.find("Generated body") != std::string::npos);
+    EXPECT_TRUE(documentXml.find("Template body must not be copied") ==
+                std::string::npos);
+    EXPECT_TRUE(documentXml.find("r:id=\"rId") != std::string::npos);
+    EXPECT_TRUE(documentXml.find("w:pgSz w:w=\"15840\" w:h=\"12240\"") !=
+                std::string::npos);
+    EXPECT_TRUE(documentXml.find("w:pgMar w:top=\"1440\"") !=
+                std::string::npos);
+}
+
+TEST(OfficeDocxTemplate, RejectsAFileThatIsNotAWordPackage) {
+    Export generated = ExportModel(reference::DocxModel());
+    ASSERT_TRUE(generated.ok);
+    CompatReport report;
+    std::string bytes;
+    std::string error;
+    EXPECT_FALSE(ApplyDocxTemplate(generated.bytes, "not a docx", bytes,
+                                   report, error));
+    EXPECT_TRUE(!error.empty());
+    EXPECT_TRUE(bytes.empty());
 }

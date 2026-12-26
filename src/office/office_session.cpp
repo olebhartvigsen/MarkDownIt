@@ -1,8 +1,11 @@
 #include "office/office_session.h"
 
 #include "office/docx_export.h"
+#include "office/docx_template.h"
 #include "office/docx_import.h"
 #include "office/markdown_bridge.h"
+
+#include <utility>
 
 namespace office {
 
@@ -33,7 +36,8 @@ ImportResult ImportWordBytes(const std::string& bytes) {
     return result;
 }
 
-ExportResult ExportWordBytes(const std::string& markdown) {
+ExportResult ExportWordBytes(const std::string& markdown,
+                             const std::string& template_bytes) {
     ExportResult result;
     DocModel model;
     std::string error;
@@ -46,6 +50,17 @@ ExportResult ExportWordBytes(const std::string& markdown) {
         result.bytes.clear();
         result.message = Failure("The Word file could not be written.", error);
         return result;
+    }
+    if (!template_bytes.empty()) {
+        std::string merged;
+        if (!ApplyDocxTemplate(result.bytes, template_bytes, merged,
+                               result.report, error)) {
+            result.bytes.clear();
+            result.message = Failure("The Word template could not be used.",
+                                     error);
+            return result;
+        }
+        result.bytes = std::move(merged);
     }
     result.ok = true;
     return result;

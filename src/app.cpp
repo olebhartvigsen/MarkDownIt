@@ -6573,7 +6573,34 @@ void AppWindow::ExportWordDocx() {
         return;
     }
 
-    const office::ExportResult made = office::ExportWordBytes(markdown);
+    std::string template_bytes;
+    const int template_choice = MessageBoxW(
+        hwnd_,
+        L"Do you want to use a Word file as the template for this export?\n\n"
+        L"A template supplies styles, page setup, headers and footers. Its body text is not copied.",
+        L"Use a Word template?", MB_YESNOCANCEL | MB_ICONQUESTION | MB_DEFBUTTON2);
+    if (template_choice == IDCANCEL) return;
+    if (template_choice == IDYES) {
+        wchar_t template_path[MAX_PATH] = {};
+        OPENFILENAMEW open = {};
+        open.lStructSize = sizeof(open);
+        open.hwndOwner = hwnd_;
+        open.lpstrFile = template_path;
+        open.nMaxFile = MAX_PATH;
+        open.lpstrFilter = L"Word documents and templates (*.docx;*.dotx)\0*.docx;*.dotx\0All Files\0*.*\0";
+        open.nFilterIndex = 1;
+        open.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST;
+        open.lpstrTitle = L"Choose Word Template";
+        if (!GetOpenFileNameW(&open)) return;
+        if (!ReadAllBytes(template_path, template_bytes)) {
+            MessageBoxW(hwnd_, L"Could not read the selected Word template.",
+                        caption, MB_ICONWARNING);
+            return;
+        }
+    }
+
+    const office::ExportResult made =
+        office::ExportWordBytes(markdown, template_bytes);
     if (!made.ok) {
         MessageBoxW(hwnd_, OfficeUtf8ToWide(made.message).c_str(), caption,
                     MB_ICONWARNING);

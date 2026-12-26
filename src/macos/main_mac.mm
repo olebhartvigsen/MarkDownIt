@@ -3740,6 +3740,36 @@ static std::string OcrPdfPage(void* data, const std::string& path,
         return;
     }
 
+    std::string template_bytes;
+    if (!asPdf) {
+        NSAlert* templateAlert = [[NSAlert alloc] init];
+        templateAlert.messageText = @"Use a Word file as a template?";
+        templateAlert.informativeText =
+            @"The template supplies styles, page setup, headers and footers. "
+            @"Its body text is not copied.";
+        [templateAlert addButtonWithTitle:@"Choose Word Template"];
+        [templateAlert addButtonWithTitle:@"Standard Export"];
+        [templateAlert addButtonWithTitle:@"Cancel"];
+        const NSModalResponse answer = [templateAlert runModal];
+        if (answer == NSAlertThirdButtonReturn) return;
+        if (answer == NSAlertFirstButtonReturn) {
+            NSOpenPanel* open = [NSOpenPanel openPanel];
+            [open setAllowedFileTypes:@[@"docx", @"dotx"]];
+            open.canChooseFiles = YES;
+            open.canChooseDirectories = NO;
+            open.allowsMultipleSelection = NO;
+            open.message = @"Choose a Word document or template";
+            if ([open runModal] != NSModalResponseOK) return;
+            NSData* data = [NSData dataWithContentsOfURL:[open URL]];
+            if (!data) {
+                [self reportError:@"Could not read the selected Word template."];
+                return;
+            }
+            template_bytes.assign(static_cast<const char*>([data bytes]),
+                                  static_cast<std::size_t>([data length]));
+        }
+    }
+
     // The PDF scope (office spec, PDF export): the whole document,
     // a page range or the marked area. The Word export keeps the
     // whole document, the same contract the Windows build has.
@@ -3862,7 +3892,7 @@ static std::string OcrPdfPage(void* data, const std::string& path,
 
     const office::ExportResult made =
         asPdf ? office::ExportPdfBytes(source, options)
-              : office::ExportWordBytes(source);
+              : office::ExportWordBytes(source, template_bytes);
     if (!made.ok) {
         [self reportError:[NSString stringWithUTF8String:
                                         made.message.c_str()]];

@@ -35,8 +35,11 @@ struct ExportResult {
 // package fails with the importer's description in message.
 ImportResult ImportWordBytes(const std::string& bytes);
 
-// The markdown as a .docx package.
-ExportResult ExportWordBytes(const std::string& markdown);
+// The markdown as a .docx package. When template_bytes is not empty, the
+// generated body is placed over the Word file's styles and page setup; template
+// body text is never copied.
+ExportResult ExportWordBytes(const std::string& markdown,
+                             const std::string& template_bytes = std::string());
 
 // The markdown as a PDF, with the scope and protection in options.
 ExportResult ExportPdfBytes(const std::string& markdown,

@@ -58,6 +58,30 @@ TEST(OfficeSession, WordRoundTripKeepsARealisticAiAnswer) {
     EXPECT_TRUE(in.markdown.find("[Tuesday](https://example.com/review)") != std::string::npos);
 }
 
+TEST(OfficeSession, WordExportCanUseAWordTemplate) {
+    const office::ExportResult template_file =
+        office::ExportWordBytes("# Template body\n\nTemplate text.\n");
+    ASSERT_TRUE(template_file.ok);
+    const office::ExportResult templated = office::ExportWordBytes(
+        "# Generated body\n\nGenerated text.\n", template_file.bytes);
+    ASSERT_TRUE(templated.ok);
+    EXPECT_TRUE(templated.message.empty());
+    const office::ImportResult imported = office::ImportWordBytes(templated.bytes);
+    ASSERT_TRUE(imported.ok);
+    EXPECT_TRUE(imported.markdown.find("Generated body") != std::string::npos);
+    EXPECT_TRUE(imported.markdown.find("Generated text") != std::string::npos);
+    EXPECT_TRUE(imported.markdown.find("Template text") == std::string::npos);
+    ASSERT_TRUE(WriteOutput("templated_handoff.docx", templated.bytes));
+}
+
+TEST(OfficeSession, InvalidWordTemplateFailsWithoutPartialOutput) {
+    const office::ExportResult out =
+        office::ExportWordBytes("# Document\n", "not a word package");
+    EXPECT_FALSE(out.ok);
+    EXPECT_TRUE(out.bytes.empty());
+    EXPECT_TRUE(out.message.find("Word template") != std::string::npos);
+}
+
 TEST(OfficeSession, GarbageImportFailsWithAHeadline) {
     const office::ImportResult in = office::ImportWordBytes("not a zip");
     ASSERT_TRUE(!in.ok);

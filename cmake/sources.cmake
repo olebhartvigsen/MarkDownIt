@@ -144,6 +144,7 @@ set(MARKDOWNIT_MERMAID_LEGACY_SOURCES
 set(MARKDOWNIT_OFFICE_SOURCES
     src/office/docx_import.cpp
     src/office/docx_export.cpp
+    src/office/docx_template.cpp
     src/office/pdf_export.cpp
     src/office/pdf_import.cpp
     src/office/markdown_bridge.cpp

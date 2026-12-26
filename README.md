@@ -25,7 +25,7 @@ time. It does not index a repository or show changes since your last review.
 - Opens Markdown and edits it in a rendered view while keeping plain Markdown on disk.
 - Provides source view, find and replace, outline navigation, undo and redo, tables, zoom and line numbers.
 - Opens `.csv` files as read-only tables and `.json` files as a structured, read-only tree.
-- Imports Word `.docx`, and exports Word and PDF. Block quotes, Mermaid diagrams and formatting inside table cells are not carried into the exports yet, and each export lists what it left out.
+- Imports Word `.docx`, and exports Word and PDF. Word exports can use a `.docx` or `.dotx` file as a template for styles, page setup, headers and footers. Block quotes, Mermaid diagrams and formatting inside table cells are not carried into the exports yet, and each export lists what it left out.
 - Draws flowchart, pie, sequence, Gantt and state Mermaid diagrams locally.
 - Highlights fenced code for JSON, C/C++, C#, Java, JavaScript/TypeScript, Python, shell, PowerShell and SQL.
 - Offers explicit Paste as Markdown and Copy with Formatting commands for AI-generated text. Rich targets keep formatting; Markdown targets receive raw Markdown through the plain-text flavor.
