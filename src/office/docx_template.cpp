@@ -267,6 +267,174 @@ void MergeContentTypeForPart(pugi::xml_document& output_types,
     }
 }
 
+int NumberAttribute(const pugi::xml_node& node, const char* name) {
+    const pugi::xml_attribute attribute = node.attribute(name);
+    if (!attribute) return -1;
+    char* end = nullptr;
+    const long value = std::strtol(attribute.value(), &end, 10);
+    return end && *end == 0 && value >= 0 && value <= 2147483647L
+        ? static_cast<int>(value) : -1;
+}
+
+void CollectNumberingIds(const pugi::xml_node& root,
+                         std::set<int>& abstract_ids,
+                         std::set<int>& number_ids) {
+    for (const pugi::xml_node abstract_num : root.children("w:abstractNum")) {
+        const int id = NumberAttribute(abstract_num, "w:abstractNumId");
+        if (id >= 0) abstract_ids.insert(id);
+    }
+    for (const pugi::xml_node number : root.children("w:num")) {
+        const int id = NumberAttribute(number, "w:numId");
+        if (id >= 0) number_ids.insert(id);
+    }
+}
+
+void RewriteNumberingReferences(pugi::xml_node node,
+                                const std::map<int, int>& abstract_ids,
+                                const std::map<int, int>& number_ids) {
+    if (std::strcmp(node.name(), "w:abstractNum") == 0) {
+        pugi::xml_attribute id = node.attribute("w:abstractNumId");
+        const int old_id = id ? NumberAttribute(node, "w:abstractNumId") : -1;
+        const auto found = abstract_ids.find(old_id);
+        if (id && found != abstract_ids.end()) id = std::to_string(found->second).c_str();
+    } else if (std::strcmp(node.name(), "w:num") == 0) {
+        pugi::xml_attribute id = node.attribute("w:numId");
+        const int old_id = id ? NumberAttribute(node, "w:numId") : -1;
+        const auto found = number_ids.find(old_id);
+        if (id && found != number_ids.end()) id = std::to_string(found->second).c_str();
+    } else if (std::strcmp(node.name(), "w:abstractNumId") == 0) {
+        pugi::xml_attribute value = node.attribute("w:val");
+        const int old_id = value ? NumberAttribute(node, "w:val") : -1;
+        const auto found = abstract_ids.find(old_id);
+        if (value && found != abstract_ids.end()) value = std::to_string(found->second).c_str();
+    } else if (std::strcmp(node.name(), "w:numId") == 0) {
+        pugi::xml_attribute value = node.attribute("w:val");
+        const int old_id = value ? NumberAttribute(node, "w:val") : -1;
+        const auto found = number_ids.find(old_id);
+        if (value && found != number_ids.end()) value = std::to_string(found->second).c_str();
+    }
+    for (pugi::xml_node child : node.children())
+        RewriteNumberingReferences(child, abstract_ids, number_ids);
+}
+
+int HighestId(const std::set<int>& ids) {
+    return ids.empty() ? -1 : *ids.rbegin();
+}
+
+bool MergeNumbering(const Parts& template_parts, const Parts& generated_parts,
+                    Parts& output, pugi::xml_document& generated_document,
+                    pugi::xml_document& generated_styles,
+                    std::set<std::string>& copied_parts,
+                    std::string& error) {
+    const auto template_found = template_parts.find("word/numbering.xml");
+    if (template_found == template_parts.end()) return true;
+
+    const auto generated_found = generated_parts.find("word/numbering.xml");
+    pugi::xml_document template_numbering;
+    if (!template_numbering.load_buffer(template_found->second.data(),
+                                        template_found->second.size(),
+                                        pugi::parse_default)) {
+        error = "The Word template has invalid numbering metadata.";
+        return false;
+    }
+    pugi::xml_document generated_numbering;
+    if (generated_found != generated_parts.end() &&
+        !generated_numbering.load_buffer(generated_found->second.data(),
+                                         generated_found->second.size(),
+                                         pugi::parse_default)) {
+        error = "The generated Word numbering metadata is invalid.";
+        return false;
+    }
+
+    pugi::xml_node template_root = template_numbering.child("w:numbering");
+    if (!template_root) {
+        error = "The Word template has no numbering root.";
+        return false;
+    }
+    pugi::xml_node generated_root = generated_numbering.child("w:numbering");
+    if (!generated_root) return true;
+
+    std::set<int> template_abstract_ids;
+    std::set<int> template_number_ids;
+    std::set<int> generated_abstract_ids;
+    std::set<int> generated_number_ids;
+    CollectNumberingIds(template_root, template_abstract_ids, template_number_ids);
+    CollectNumberingIds(generated_root, generated_abstract_ids, generated_number_ids);
+
+    std::map<int, int> abstract_map;
+    std::map<int, int> number_map;
+    int next_abstract = HighestId(template_abstract_ids) + 1;
+    int next_number = std::max(1, HighestId(template_number_ids) + 1);
+    for (const int id : generated_abstract_ids) abstract_map[id] = next_abstract++;
+    for (const int id : generated_number_ids) number_map[id] = next_number++;
+
+    RewriteNumberingReferences(generated_root, abstract_map, number_map);
+    RewriteNumberingReferences(generated_document.child("w:document"),
+                               abstract_map, number_map);
+    RewriteNumberingReferences(generated_styles.child("w:styles"),
+                               abstract_map, number_map);
+
+    pugi::xml_node first_number = template_root.child("w:num");
+    pugi::xml_node cleanup = template_root.child("w:numIdMacAtCleanup");
+    pugi::xml_node abstract_anchor = first_number ? first_number : cleanup;
+    for (const pugi::xml_node abstract_num : generated_root.children("w:abstractNum")) {
+        if (abstract_anchor)
+            template_root.insert_copy_before(abstract_num, abstract_anchor);
+        else
+            template_root.append_copy(abstract_num);
+    }
+    for (const pugi::xml_node number : generated_root.children("w:num")) {
+        if (cleanup)
+            template_root.insert_copy_before(number, cleanup);
+        else
+            template_root.append_copy(number);
+    }
+
+    if (!CopyPartAndDependencies(template_parts, output, "word/numbering.xml",
+                                 copied_parts, error))
+        return false;
+    output["word/numbering.xml"] = SaveXml(template_numbering);
+    return true;
+}
+
+void CollectReferencedNumberIds(const pugi::xml_node& node,
+                                std::set<int>& ids) {
+    if (std::strcmp(node.name(), "w:numId") == 0) {
+        const int id = NumberAttribute(node, "w:val");
+        if (id > 0) ids.insert(id);
+    }
+    for (const pugi::xml_node child : node.children())
+        CollectReferencedNumberIds(child, ids);
+}
+
+bool NumberingReferencesResolve(const pugi::xml_document& document,
+                                const pugi::xml_document& styles,
+                                const Parts& parts,
+                                std::string& error) {
+    const auto numbering = parts.find("word/numbering.xml");
+    if (numbering == parts.end()) return true;
+    pugi::xml_document parsed;
+    if (!parsed.load_buffer(numbering->second.data(), numbering->second.size(),
+                            pugi::parse_default)) {
+        error = "The merged Word numbering metadata is invalid.";
+        return false;
+    }
+    std::set<int> abstract_ids;
+    std::set<int> number_ids;
+    CollectNumberingIds(parsed.child("w:numbering"), abstract_ids, number_ids);
+    std::set<int> refs;
+    CollectReferencedNumberIds(document.child("w:document"), refs);
+    CollectReferencedNumberIds(styles.child("w:styles"), refs);
+    for (const int id : refs) {
+        if (number_ids.find(id) == number_ids.end()) {
+            error = "The Word template refers to missing list numbering " +
+                    std::to_string(id) + ".";
+            return false;
+        }
+    }
+    return true;
+}
+
 bool IsPresentWordDocument(const Parts& parts) {
     return parts.find("word/document.xml") != parts.end() &&
            parts.find("word/_rels/document.xml.rels") != parts.end() &&
@@ -350,6 +518,7 @@ bool ApplyDocxTemplate(const std::string& generated_bytes,
 
     std::map<std::string, std::string> id_map;
     std::set<std::string> copied_parts;
+    const Parts generated_source = generated;
     Parts output = std::move(generated);
     for (const pugi::xml_node relation :
          template_rels.child("Relationships").children("Relationship")) {
@@ -370,6 +539,11 @@ bool ApplyDocxTemplate(const std::string& generated_bytes,
         id_map[old_id] = new_id;
     }
 
+    if (!MergeNumbering(template_parts, generated_source, output,
+                        generated_document, generated_styles, copied_parts,
+                        error))
+        return false;
+
     if (generated_body.remove_child("w:sectPr")) {
         // The old generated section is intentionally replaced, including an
         // exporter-created page-number footer.
@@ -381,6 +555,9 @@ bool ApplyDocxTemplate(const std::string& generated_bytes,
     output["word/document.xml"] = SaveXml(generated_document);
     output["word/_rels/document.xml.rels"] = SaveXml(generated_rels);
     output["word/styles.xml"] = SaveXml(template_styles);
+    if (!NumberingReferencesResolve(generated_document, template_styles,
+                                    output, error))
+        return false;
 
     for (const auto& copied : copied_parts)
         MergeContentTypeForPart(generated_types, template_types, copied);

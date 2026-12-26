@@ -1143,8 +1143,25 @@ TEST(OfficeDocxTemplate, KeepsGeneratedBodyButUsesTemplateTypographyAndLayout) {
     ASSERT_TRUE(templateStyles.find("Calibri") != std::string::npos);
     const std::size_t calibri = templateStyles.find("Calibri");
     templateStyles.replace(calibri, std::strlen("Calibri"), "Aptos");
+    const std::string style_list_marker = "<w:style w:type=\"paragraph\"";
+    const std::size_t style_at = templateStyles.find(style_list_marker);
+    ASSERT_TRUE(style_at != std::string::npos);
+    templateStyles.insert(style_at,
+        "<w:style w:type=\"paragraph\" w:styleId=\"TemplateList\">"
+        "<w:name w:val=\"Template list\"/><w:pPr><w:numPr>"
+        "<w:ilvl w:val=\"0\"/><w:numId w:val=\"7\"/>"
+        "</w:numPr></w:pPr></w:style>");
+    std::string templateNumbering =
+        originalTemplate.read("word/numbering.xml");
+    ASSERT_TRUE(templateNumbering.find("<w:num ") != std::string::npos);
+    const std::size_t numbering_at = templateNumbering.find("<w:num ");
+    templateNumbering.insert(numbering_at,
+        "<w:num w:numId=\"7\"><w:abstractNumId w:val=\"0\"/></w:num>");
     templateOut.bytes = ReplacePackagePart(templateOut.bytes, "word/styles.xml",
                                            templateStyles);
+    ASSERT_TRUE(!templateOut.bytes.empty());
+    templateOut.bytes = ReplacePackagePart(templateOut.bytes, "word/numbering.xml",
+                                           templateNumbering);
     ASSERT_TRUE(!templateOut.bytes.empty());
 
     CompatReport report;
@@ -1164,6 +1181,8 @@ TEST(OfficeDocxTemplate, KeepsGeneratedBodyButUsesTemplateTypographyAndLayout) {
     pugi::xml_document mergedRels;
     ASSERT_TRUE(package.parses("word/_rels/document.xml.rels", mergedRels));
     EXPECT_TRUE(package.read("word/styles.xml").find("Aptos") !=
+                std::string::npos);
+    EXPECT_TRUE(package.read("word/numbering.xml").find("w:numId=\"7\"") !=
                 std::string::npos);
     const std::string documentXml = package.read("word/document.xml");
     EXPECT_TRUE(documentXml.find("Generated body") != std::string::npos);

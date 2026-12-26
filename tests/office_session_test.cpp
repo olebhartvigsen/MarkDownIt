@@ -60,17 +60,19 @@ TEST(OfficeSession, WordRoundTripKeepsARealisticAiAnswer) {
 
 TEST(OfficeSession, WordExportCanUseAWordTemplate) {
     const office::ExportResult template_file =
-        office::ExportWordBytes("# Template body\n\nTemplate text.\n");
+        office::ExportWordBytes("# Template body\n\nTemplate text.\n\n- Template bullet\n");
     ASSERT_TRUE(template_file.ok);
     const office::ExportResult templated = office::ExportWordBytes(
-        "# Generated body\n\nGenerated text.\n", template_file.bytes);
+        "# Generated body\n\nGenerated text.\n\n- Generated bullet\n", template_file.bytes);
     ASSERT_TRUE(templated.ok);
     EXPECT_TRUE(templated.message.empty());
     const office::ImportResult imported = office::ImportWordBytes(templated.bytes);
     ASSERT_TRUE(imported.ok);
     EXPECT_TRUE(imported.markdown.find("Generated body") != std::string::npos);
     EXPECT_TRUE(imported.markdown.find("Generated text") != std::string::npos);
+    EXPECT_TRUE(imported.markdown.find("Generated bullet") != std::string::npos);
     EXPECT_TRUE(imported.markdown.find("Template text") == std::string::npos);
+    EXPECT_TRUE(imported.markdown.find("Template bullet") == std::string::npos);
     ASSERT_TRUE(WriteOutput("templated_handoff.docx", templated.bytes));
 }
 
