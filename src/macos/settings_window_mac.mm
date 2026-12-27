@@ -24,10 +24,10 @@ NSString* CategorySymbol(settingsui::Category category) {
 
 }  // namespace
 
-@interface MdSettingsPageStackView : NSStackView
+@interface MdSettingsPageView : NSView
 @end
 
-@implementation MdSettingsPageStackView
+@implementation MdSettingsPageView
 - (BOOL)isFlipped { return YES; }
 @end
 
@@ -42,6 +42,7 @@ NSString* CategorySymbol(settingsui::Category category) {
     NSView* categoryHeader_;
     NSTextField* categoryTitle_;
     NSBox* settingsCard_;
+    NSView* firstContent_;
 }
 
 - (instancetype)initWithHost:(settingsui::SettingsHost*)host {
@@ -268,14 +269,14 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
 }
 
 - (BOOL)contentStartsAtTopForTesting {
-    NSStackView* page = (NSStackView*)[contentScroll_ documentView];
-    if (!page || ![page isFlipped]) return NO;
-    NSArray<NSView*>* views = [page arrangedSubviews];
-    if ([views count] == 0) return NO;
-    [page layoutSubtreeIfNeeded];
-    NSView* first = [views firstObject];
-    const NSRect frame = [first convertRect:[first bounds] toView:page];
-    return std::abs(NSMinY(frame) - kSettingsMetrics.padding) <= 1.0;
+    if (!firstContent_ || !contentScroll_ || !splitView_) return NO;
+    [[[self window] contentView] layoutSubtreeIfNeeded];
+    NSClipView* clip = [contentScroll_ contentView];
+    const NSRect content = [firstContent_ convertRect:[firstContent_ bounds]
+                                                toView:splitView_];
+    const NSRect viewport = [clip convertRect:[clip bounds] toView:splitView_];
+    return std::abs(NSMaxY(content) -
+                    (NSMaxY(viewport) - kSettingsMetrics.padding)) <= 1.0;
 }
 
 - (void)rebuildContent {
@@ -287,16 +288,13 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
         NSWidth([[contentScroll_ contentView] bounds]));
     const CGFloat availableHeight = std::max<CGFloat>(
         1.0, NSHeight([[contentScroll_ contentView] bounds]));
-    NSStackView* page = [[MdSettingsPageStackView alloc] initWithFrame:
-        NSMakeRect(0.0, 0.0, availableWidth, availableHeight)];
-    [page setOrientation:NSUserInterfaceLayoutOrientationVertical];
-    [page setAlignment:NSLayoutAttributeCenterX];
-    [page setDistribution:NSStackViewDistributionGravityAreas];
-    [page setSpacing:kSettingsMetrics.padding];
-    [page setEdgeInsets:NSEdgeInsetsMake(kSettingsMetrics.padding,
-                                        kSettingsMetrics.padding,
-                                        kSettingsMetrics.padding,
-                                        kSettingsMetrics.padding)];
+    const CGFloat pageWidth = availableWidth;
+    const CGFloat contentWidth = availableWidth * 0.9;
+    const CGFloat contentX = (availableWidth - contentWidth) / 2.0;
+    CGFloat contentY = kSettingsMetrics.padding;
+    MdSettingsPageView* page = [[MdSettingsPageView alloc] initWithFrame:
+        NSMakeRect(0.0, 0.0, pageWidth, availableHeight)];
+    firstContent_ = nil;
 
     if (selectedCategory_ == settingsui::Category::About) {
         NSImageView* icon = [NSImageView imageViewWithImage:
@@ -316,7 +314,11 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
                                                          attribute:NSLayoutAttributeNotAnAttribute
                                                         multiplier:1.0
                                                           constant:64.0]];
-        [page addView:icon inGravity:NSStackViewGravityTop];
+        [icon setFrame:NSMakeRect((availableWidth - 64.0) / 2.0,
+                                  contentY, 64.0, 64.0)];
+        [page addSubview:icon];
+        firstContent_ = icon;
+        contentY = NSMaxY([icon frame]) + kSettingsMetrics.padding;
     }
 
     categoryTitle_ = [NSTextField labelWithString:
@@ -326,25 +328,20 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
     [categoryTitle_ sizeToFit];
 
     categoryHeader_ = [[NSView alloc] initWithFrame:
-        NSMakeRect(0.0, 0.0, availableWidth * 0.9,
+        NSMakeRect(contentX, contentY, contentWidth,
                    std::max<CGFloat>(NSHeight([categoryTitle_ frame]), 28.0))];
     [categoryHeader_ addSubview:categoryTitle_];
     [categoryTitle_ setFrameOrigin:NSMakePoint(
         0.0, (NSHeight([categoryHeader_ bounds]) -
               NSHeight([categoryTitle_ frame])) / 2.0)];
-    [page addView:categoryHeader_ inGravity:NSStackViewGravityTop];
-    [page addConstraint:[NSLayoutConstraint constraintWithItem:categoryHeader_
-                                                     attribute:NSLayoutAttributeWidth
-                                                     relatedBy:NSLayoutRelationEqual
-                                                        toItem:page
-                                                     attribute:NSLayoutAttributeWidth
-                                                    multiplier:0.9
-                                                      constant:0.0]];
+    [page addSubview:categoryHeader_];
+    if (!firstContent_) firstContent_ = categoryHeader_;
+    contentY = NSMaxY([categoryHeader_ frame]) + kSettingsMetrics.padding;
 
     const std::vector<settingsui::Row> rows =
         settingsui::Rows(settingsui::Port::Mac, selectedCategory_);
     NSBox* card = [[NSBox alloc] initWithFrame:
-        NSMakeRect(0.0, 0.0, availableWidth * 0.9,
+        NSMakeRect(contentX, contentY, contentWidth,
                    std::max(kSettingsMetrics.rowHeight, 1.0f))];
     settingsCard_ = card;
     [card setBoxType:NSBoxCustom];
@@ -355,7 +352,7 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
     [card setFillColor:[NSColor controlBackgroundColor]];
 
     NSStackView* cardStack = [[NSStackView alloc] initWithFrame:
-        NSMakeRect(0.0, 0.0, availableWidth * 0.9,
+        NSMakeRect(0.0, 0.0, contentWidth,
                    kSettingsMetrics.rowHeight * std::max<size_t>(rows.size(), 1))];
     [cardStack setOrientation:NSUserInterfaceLayoutOrientationVertical];
     [cardStack setAlignment:NSLayoutAttributeWidth];
@@ -371,25 +368,21 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
     [cardStack layoutSubtreeIfNeeded];
     const NSSize cardFit = [cardStack fittingSize];
     [cardStack setFrameSize:NSMakeSize(
-        std::max<CGFloat>(availableWidth * 0.9, cardFit.width),
+        contentWidth,
         std::max<CGFloat>(kSettingsMetrics.rowHeight, cardFit.height))];
-    [card setFrameSize:[cardStack frame].size];
     [card setContentView:cardStack];
-    [page addView:card inGravity:NSStackViewGravityTop];
-    [page addConstraint:[NSLayoutConstraint constraintWithItem:card
-                                                     attribute:NSLayoutAttributeWidth
-                                                     relatedBy:NSLayoutRelationEqual
-                                                        toItem:page
-                                                     attribute:NSLayoutAttributeWidth
-                                                    multiplier:0.9
-                                                      constant:0.0]];
-    [page layoutSubtreeIfNeeded];
-    const NSSize fit = [page fittingSize];
-    const CGFloat width = std::max(availableWidth, fit.width);
-    const CGFloat height = std::max(availableHeight, fit.height);
-    [page setFrameSize:NSMakeSize(width, height)];
+    [card setFrame:NSMakeRect(contentX, contentY,
+                              contentWidth, NSHeight([cardStack frame]))];
+    [page addSubview:card];
+
+    const CGFloat height = std::max<CGFloat>(
+        availableHeight,
+        NSMaxY([card frame]) + kSettingsMetrics.padding);
+    [page setFrameSize:NSMakeSize(pageWidth, height)];
     [contentScroll_ setDocumentView:page];
-    [[contentScroll_ contentView] scrollToPoint:NSZeroPoint];
+    NSClipView* clip = [contentScroll_ contentView];
+    [clip scrollToPoint:NSZeroPoint];
+    [contentScroll_ reflectScrolledClipView:clip];
 }
 
 - (NSView*)viewForRow:(const settingsui::Row&)row {
