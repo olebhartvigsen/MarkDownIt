@@ -54,6 +54,7 @@ shared model rather than writing the stored field themselves.
 | About | Copyright | both |
 | About | Source code | both |
 | About | License | both |
+| About | Report an issue | both |
 | About | Third-party components | both |
 
 Print scale, Markdown style and word wrap stay out for now. Print scale is

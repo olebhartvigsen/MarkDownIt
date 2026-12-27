@@ -47,6 +47,8 @@ constexpr Row kRows[] = {
      "Source code", "", "Open"},
     {SettingId::Licence, Category::About, Kind::Button,
      "License", "", "Open"},
+    {SettingId::ReportIssue, Category::About, Kind::Button,
+     "Report an issue", "", "Open"},
     {SettingId::ThirdParty, Category::About, Kind::Button,
      "Third-party components",
      "md4c, miniz, pugixml, pdfio, Cascadia Mono, Selawik", "Open"},
@@ -106,6 +108,8 @@ const char* Url(SettingId id) {
     case SettingId::Licence:
         return "https://github.com/olebhartvigsen/MarkDownIt/"
                "blob/main/LICENSE";
+    case SettingId::ReportIssue:
+        return "https://github.com/olebhartvigsen/MarkDownIt/issues/new";
     case SettingId::ThirdParty:
         return "https://github.com/olebhartvigsen/MarkDownIt/"
                "tree/main/third_party";
@@ -164,6 +168,7 @@ unsigned Apply(AppSettings& settings, SettingId id, int value) {
     case SettingId::PrivacyPolicy:
     case SettingId::SourceCode:
     case SettingId::Licence:
+    case SettingId::ReportIssue:
     case SettingId::ThirdParty:
         return kOpenUrl;
     case SettingId::Version:

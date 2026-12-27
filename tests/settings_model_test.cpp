@@ -28,6 +28,9 @@ TEST(SettingsModel, ChoicesAndLinksAreSharedData) {
                     settingsui::SettingId::PrivacyPolicy)) ==
                 "https://github.com/olebhartvigsen/MarkDownIt/"
                 "blob/main/PRIVACY.md");
+    EXPECT_TRUE(std::string(settingsui::Url(
+                    settingsui::SettingId::ReportIssue)) ==
+                "https://github.com/olebhartvigsen/MarkDownIt/issues/new");
     EXPECT_TRUE(std::string(settingsui::Url(settingsui::SettingId::Theme)).empty());
     EXPECT_TRUE(std::string(settingsui::Title(settingsui::Category::About)) ==
                 "About");
@@ -62,8 +65,10 @@ TEST(SettingsModel, ValueAndApplyOwnTheStoredValues) {
     EXPECT_TRUE(zoomEffects == (settingsui::kSave | settingsui::kZoom));
 
     const unsigned linkEffects = settingsui::Apply(
-        settings, settingsui::SettingId::SourceCode, 1);
+        settings, settingsui::SettingId::ReportIssue, 1);
     EXPECT_TRUE(linkEffects == settingsui::kOpenUrl);
+    EXPECT_TRUE(settingsui::Apply(settings, settingsui::SettingId::SourceCode, 1) ==
+                settingsui::kOpenUrl);
 }
 
 TEST(SettingsModel, WindowMetricsAreNamedOnce) {
@@ -111,8 +116,13 @@ TEST(SettingsModel, RowsRespectThePortAndCategory) {
 
     for (const auto port : {settingsui::Port::Windows, settingsui::Port::Mac}) {
         const auto about = settingsui::Rows(port, settingsui::Category::About);
-        ASSERT_TRUE(about.size() == 5);
+        ASSERT_TRUE(about.size() == 6);
         EXPECT_TRUE(about[0].id == settingsui::SettingId::Version);
-        EXPECT_TRUE(about[4].id == settingsui::SettingId::ThirdParty);
+        EXPECT_TRUE(about[4].id == settingsui::SettingId::ReportIssue);
+        EXPECT_TRUE(about[4].kind == settingsui::Kind::Button);
+        EXPECT_TRUE(about[4].button != nullptr);
+        EXPECT_TRUE(std::string(about[4].button) == "Open");
+        EXPECT_TRUE(about[5].id == settingsui::SettingId::ThirdParty);
+        EXPECT_TRUE(about[4].category == settingsui::Category::About);
     }
 }

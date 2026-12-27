@@ -27,6 +27,7 @@ enum class SettingId {
     Copyright,
     SourceCode,
     Licence,
+    ReportIssue,
     ThirdParty,
 };
 enum class Kind { Switch, Choice, Button, Info };

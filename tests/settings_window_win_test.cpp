@@ -77,6 +77,25 @@ TEST(SettingsWindowWin, DefaultFileButtonsPerformTheirOwnAction) {
     DestroyWindow(dialog);
 }
 
+TEST(SettingsWindowWin, ReportIssueButtonOpensTheSharedLink) {
+    FakeSettingsHost host;
+    HWND dialog = SettingsWindowWin::CreateForTesting(nullptr, &host);
+    ASSERT_TRUE(dialog != nullptr);
+    SettingsWindowWin::SelectCategoryForTesting(
+        dialog, settingsui::Category::About);
+    HWND control = SettingsWindowWin::ControlForSetting(
+        dialog, settingsui::SettingId::ReportIssue);
+    ASSERT_TRUE(control != nullptr);
+
+    SendMessageW(dialog, WM_COMMAND,
+                 MAKEWPARAM(GetDlgCtrlID(control), BN_CLICKED),
+                 reinterpret_cast<LPARAM>(control));
+
+    EXPECT_TRUE(host.effects == settingsui::kOpenUrl);
+    EXPECT_TRUE(host.lastSetting == settingsui::SettingId::ReportIssue);
+    DestroyWindow(dialog);
+}
+
 TEST(SettingsWindowWin, AnalyticsCheckboxWritesTheSharedSetting) {
     FakeSettingsHost host;
     host.settings.analyticsEnabled = true;

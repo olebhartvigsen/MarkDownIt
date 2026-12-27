@@ -75,6 +75,21 @@ TEST(SettingsWindowMac, DefaultFileButtonsPerformTheirOwnAction) {
     }
 }
 
+TEST(SettingsWindowMac, ReportIssueButtonOpensTheSharedLink) {
+    FakeSettingsHost host;
+    MacSettingsWindow* window =
+        [[MacSettingsWindow alloc] initWithHost:&host];
+    [window selectCategoryForTesting:settingsui::Category::About];
+    NSControl* control =
+        [window controlForSetting:settingsui::SettingId::ReportIssue];
+    ASSERT_TRUE(control != nil);
+
+    [control sendAction:[control action] to:[control target]];
+
+    EXPECT_TRUE(host.effects == settingsui::kOpenUrl);
+    EXPECT_TRUE(host.lastSetting == settingsui::SettingId::ReportIssue);
+}
+
 TEST(SettingsWindowMac, AnalyticsSwitchWritesTheSharedSetting) {
     FakeSettingsHost host;
     host.settings.analyticsEnabled = true;

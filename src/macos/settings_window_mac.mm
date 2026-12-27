@@ -272,11 +272,20 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
     if (!firstContent_ || !contentScroll_ || !splitView_) return NO;
     [[[self window] contentView] layoutSubtreeIfNeeded];
     NSClipView* clip = [contentScroll_ contentView];
-    const NSRect content = [firstContent_ convertRect:[firstContent_ bounds]
-                                                toView:splitView_];
-    const NSRect viewport = [clip convertRect:[clip bounds] toView:splitView_];
-    return std::abs(NSMaxY(content) -
-                    (NSMaxY(viewport) - kSettingsMetrics.padding)) <= 1.0;
+    const NSRect contentBounds = [firstContent_ bounds];
+    const NSRect clipBounds = [clip bounds];
+    const NSPoint contentTop = [firstContent_ convertPoint:
+        NSMakePoint(NSMidX(contentBounds),
+                    [firstContent_ isFlipped]
+                        ? NSMinY(contentBounds) : NSMaxY(contentBounds))
+                                                     toView:nil];
+    const NSPoint viewportTop = [clip convertPoint:
+        NSMakePoint(NSMidX(clipBounds),
+                    [clip isFlipped]
+                        ? NSMinY(clipBounds) : NSMaxY(clipBounds))
+                                            toView:nil];
+    return std::abs((viewportTop.y - contentTop.y) -
+                    kSettingsMetrics.padding) <= 1.0;
 }
 
 - (void)rebuildContent {
