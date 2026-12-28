@@ -288,6 +288,10 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
                     kSettingsMetrics.padding) <= 1.0;
 }
 
+- (BOOL)cardHasNoOuterBorderForTesting {
+    return settingsCard_ != nil && [settingsCard_ borderType] == NSNoBorder;
+}
+
 - (BOOL)controlsDoNotOverlapForTesting {
     [[[self window] contentView] layoutSubtreeIfNeeded];
     NSMutableArray<NSValue*>* bounds = [NSMutableArray array];
@@ -377,7 +381,7 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
                    std::max(kSettingsMetrics.rowHeight, 1.0f))];
     settingsCard_ = card;
     [card setBoxType:NSBoxCustom];
-    [card setBorderType:NSLineBorder];
+    [card setBorderType:NSNoBorder];
     [card setCornerRadius:kSettingsMetrics.cardRadius];
     [card setContentViewMargins:NSMakeSize(0.0, 0.0)];
     [card setTitlePosition:NSNoTitle];

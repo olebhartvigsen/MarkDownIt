@@ -22,5 +22,6 @@
 - (BOOL)categoryTitleIsLeftAlignedForTesting;
 - (BOOL)contentStartsAtTopForTesting;
 - (BOOL)controlsDoNotOverlapForTesting;
+- (BOOL)cardHasNoOuterBorderForTesting;
 
 @end
