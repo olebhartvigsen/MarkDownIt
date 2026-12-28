@@ -21,5 +21,6 @@
 - (BOOL)controlsAreRightAlignedForTesting;
 - (BOOL)categoryTitleIsLeftAlignedForTesting;
 - (BOOL)contentStartsAtTopForTesting;
+- (BOOL)controlsDoNotOverlapForTesting;
 
 @end

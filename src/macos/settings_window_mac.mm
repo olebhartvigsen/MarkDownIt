@@ -288,6 +288,29 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
                     kSettingsMetrics.padding) <= 1.0;
 }
 
+- (BOOL)controlsDoNotOverlapForTesting {
+    [[[self window] contentView] layoutSubtreeIfNeeded];
+    NSMutableArray<NSValue*>* bounds = [NSMutableArray array];
+    for (NSNumber* key in controls_) {
+        NSControl* control = [controls_ objectForKey:key];
+        const NSRect frame = [control convertRect:[control bounds] toView:nil];
+        [bounds addObject:[NSValue valueWithRect:frame]];
+    }
+    [bounds sortUsingComparator:^NSComparisonResult(NSValue* left,
+                                                    NSValue* right) {
+        const CGFloat ly = NSMinY([left rectValue]);
+        const CGFloat ry = NSMinY([right rectValue]);
+        return ly < ry ? NSOrderedAscending :
+               ly > ry ? NSOrderedDescending : NSOrderedSame;
+    }];
+    for (NSUInteger i = 1; i < [bounds count]; ++i) {
+        const NSRect previous = [[bounds objectAtIndex:i - 1] rectValue];
+        const NSRect current = [[bounds objectAtIndex:i] rectValue];
+        if (NSIntersectsRect(previous, current)) return NO;
+    }
+    return YES;
+}
+
 - (void)rebuildContent {
     if (!host_) return;
     [controls_ removeAllObjects];
@@ -360,25 +383,30 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
     [card setTitlePosition:NSNoTitle];
     [card setFillColor:[NSColor controlBackgroundColor]];
 
-    NSStackView* cardStack = [[NSStackView alloc] initWithFrame:
-        NSMakeRect(0.0, 0.0, contentWidth,
-                   kSettingsMetrics.rowHeight * std::max<size_t>(rows.size(), 1))];
-    [cardStack setOrientation:NSUserInterfaceLayoutOrientationVertical];
-    [cardStack setAlignment:NSLayoutAttributeWidth];
-    [cardStack setSpacing:0.0];
+    MdSettingsPageView* cardStack = [[MdSettingsPageView alloc] initWithFrame:
+        NSMakeRect(0.0, 0.0, contentWidth, 1.0)];
+    CGFloat rowY = 0.0;
     for (size_t i = 0; i < rows.size(); ++i) {
         if (i > 0) {
-            NSBox* divider = [[NSBox alloc] initWithFrame:NSZeroRect];
+            NSBox* divider = [[NSBox alloc] initWithFrame:
+                NSMakeRect(0.0, rowY, contentWidth, 1.0)];
             [divider setBoxType:NSBoxSeparator];
-            [cardStack addArrangedSubview:divider];
+            [cardStack addSubview:divider];
+            rowY += NSHeight([divider frame]);
         }
-        [cardStack addArrangedSubview:[self viewForRow:rows[i]]];
+
+        NSView* row = [self viewForRow:rows[i]];
+        [row setFrameSize:NSMakeSize(contentWidth, NSHeight([row frame]))];
+        [row layoutSubtreeIfNeeded];
+        const CGFloat rowHeight = std::max<CGFloat>(
+            kSettingsMetrics.rowHeight, [row fittingSize].height);
+        [row setFrame:NSMakeRect(0.0, rowY, contentWidth, rowHeight)];
+        [cardStack addSubview:row];
+        rowY += rowHeight;
     }
-    [cardStack layoutSubtreeIfNeeded];
-    const NSSize cardFit = [cardStack fittingSize];
     [cardStack setFrameSize:NSMakeSize(
         contentWidth,
-        std::max<CGFloat>(kSettingsMetrics.rowHeight, cardFit.height))];
+        std::max<CGFloat>(kSettingsMetrics.rowHeight, rowY))];
     [card setContentView:cardStack];
     [card setFrame:NSMakeRect(contentX, contentY,
                               contentWidth, NSHeight([cardStack frame]))];
