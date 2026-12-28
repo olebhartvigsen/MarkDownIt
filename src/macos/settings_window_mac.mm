@@ -24,8 +24,30 @@ NSString* CategorySymbol(settingsui::Category category) {
 
 }  // namespace
 
+@interface MdSettingsCardView : NSView
+@end
+
 @interface MdSettingsPageView : NSView
 @end
+
+@implementation MdSettingsCardView
+- (BOOL)isFlipped { return YES; }
+
+- (void)drawRect:(NSRect)dirtyRect {
+    (void)dirtyRect;
+    const NSRect bounds = NSInsetRect([self bounds], 0.5, 0.5);
+    NSBezierPath* path = [NSBezierPath
+        bezierPathWithRoundedRect:bounds
+                           xRadius:kSettingsMetrics.cardRadius
+                           yRadius:kSettingsMetrics.cardRadius];
+    [[NSColor controlBackgroundColor] setFill];
+    [path fill];
+    [[NSColor separatorColor] setStroke];
+    [path setLineWidth:1.0];
+    [path stroke];
+}
+@end
+
 
 @implementation MdSettingsPageView
 - (BOOL)isFlipped { return YES; }
@@ -41,7 +63,7 @@ NSString* CategorySymbol(settingsui::Category category) {
     NSMutableDictionary<NSNumber*, NSControl*>* controls_;
     NSView* categoryHeader_;
     NSTextField* categoryTitle_;
-    NSBox* settingsCard_;
+    MdSettingsCardView* settingsCard_;
     NSView* firstContent_;
 }
 
@@ -288,8 +310,18 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
                     kSettingsMetrics.padding) <= 1.0;
 }
 
-- (BOOL)cardHasNoOuterBorderForTesting {
-    return settingsCard_ != nil && [settingsCard_ borderType] == NSNoBorder;
+- (BOOL)cardHasFullOuterBorderForTesting {
+    if (![settingsCard_ isKindOfClass:[MdSettingsCardView class]]) return NO;
+    [settingsCard_ layoutSubtreeIfNeeded];
+    for (NSControl* control in [controls_ allValues]) {
+        const NSRect frame = [control convertRect:[control bounds]
+                                            toView:settingsCard_];
+        if (!NSContainsRect([settingsCard_ bounds], frame)) return NO;
+    }
+    const auto rows = settingsui::Rows(settingsui::Port::Mac,
+                                       selectedCategory_);
+    return NSHeight([settingsCard_ bounds]) >=
+        rows.size() * kSettingsMetrics.rowHeight;
 }
 
 - (BOOL)controlsDoNotOverlapForTesting {
@@ -376,16 +408,10 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
 
     const std::vector<settingsui::Row> rows =
         settingsui::Rows(settingsui::Port::Mac, selectedCategory_);
-    NSBox* card = [[NSBox alloc] initWithFrame:
+    MdSettingsCardView* card = [[MdSettingsCardView alloc] initWithFrame:
         NSMakeRect(contentX, contentY, contentWidth,
                    std::max(kSettingsMetrics.rowHeight, 1.0f))];
     settingsCard_ = card;
-    [card setBoxType:NSBoxCustom];
-    [card setBorderType:NSNoBorder];
-    [card setCornerRadius:kSettingsMetrics.cardRadius];
-    [card setContentViewMargins:NSMakeSize(0.0, 0.0)];
-    [card setTitlePosition:NSNoTitle];
-    [card setFillColor:[NSColor controlBackgroundColor]];
 
     MdSettingsPageView* cardStack = [[MdSettingsPageView alloc] initWithFrame:
         NSMakeRect(0.0, 0.0, contentWidth, 1.0)];
@@ -411,9 +437,10 @@ constrainMaxCoordinate:(CGFloat)proposedMaximumPosition
     [cardStack setFrameSize:NSMakeSize(
         contentWidth,
         std::max<CGFloat>(kSettingsMetrics.rowHeight, rowY))];
-    [card setContentView:cardStack];
     [card setFrame:NSMakeRect(contentX, contentY,
                               contentWidth, NSHeight([cardStack frame]))];
+    [card addSubview:cardStack];
+    [cardStack setFrame:[card bounds]];
     [page addSubview:card];
 
     const CGFloat height = std::max<CGFloat>(

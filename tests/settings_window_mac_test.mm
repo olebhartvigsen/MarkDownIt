@@ -51,7 +51,7 @@ TEST(SettingsWindowMac, EveryModelRowHasANativeControl) {
         EXPECT_TRUE([window categoryTitleIsLeftAlignedForTesting]);
         EXPECT_TRUE([window contentStartsAtTopForTesting]);
         EXPECT_TRUE([window controlsDoNotOverlapForTesting]);
-        EXPECT_TRUE([window cardHasNoOuterBorderForTesting]);
+        EXPECT_TRUE([window cardHasFullOuterBorderForTesting]);
     }
 }
 
